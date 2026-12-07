@@ -61,7 +61,7 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], organization_id=os
 </TabItem>
 </Tabs>
 
-With an API key, keep `organizationId` / `organization_id`. The TypeScript SDK sends it as `x-organization-id` on every request, which chat-ai (agents, Document AI) needs even with a key. The Python SDK sends that header only with an access token; with an API key, `organization_id` reaches the server only where a method puts it in the request (for example `stream_chat` and `list_chats`).
+With an API key, `organizationId` / `organization_id` is optional: the key names the organization. If you set it, the TypeScript SDK sends it as `x-organization-id` on every request. The Python SDK sends that header only with an access token; with an API key, `organization_id` reaches the server only where a method puts it in the request (for example `stream_chat` and `list_chats`).
 
 </AuthOnly>
 

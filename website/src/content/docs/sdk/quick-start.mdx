@@ -47,7 +47,7 @@ import AuthOnly from "../../../components/AuthOnly.astro";
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,         // api_... from GovernCore → Generate External Token
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional: the API key already names the organization
       env:            "cloud",
     })
     ```
@@ -62,7 +62,7 @@ import AuthOnly from "../../../components/AuthOnly.astro";
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],  # api_... from GovernCore → Generate External Token
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional: the API key already names the organization
         env="cloud",
     )
     ```

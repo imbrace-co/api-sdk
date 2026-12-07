@@ -43,7 +43,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 | `accessToken` / `access_token` | `x-access-token: acc_xxx...`（如果是 JWT（`eyJ...`）并同时设置了组织 id，则改为以 `Authorization: Bearer` 发送） |
 | `organizationId` / `organization_id` | `x-organization-id: <org id>` — 设置后，TypeScript 会在每个请求中发送它；Python 只在使用访问令牌时发送，使用 API Key 时不发送 |
 
-每个 API Key 和每个 `acc_` 访问令牌都属于恰好一个组织，网关会据此解析组织，因此对大多数调用来说 `organizationId` 是**可选的**。AI 代理（`chatAi`、`aiAgent`）和文档 AI 即使使用 API Key 也需要组织 id：使用它们时，请向构造函数传递 `organizationId`（TypeScript）或 `organization_id`（Python）。使用 API Key 时，Python SDK 不会发送该请求头，只会把这个 id 复制到需要它的 AI 代理请求体中。
+每个 API Key 和每个 `acc_` 访问令牌都属于恰好一个组织，网关会据此解析组织，因此 `organizationId` 是**可选的**。已于 2026-12-07 使用 API Key 验证：列出和读取 AI 代理、聊天、文档 AI 代理与模型以及 DocIQ submission，还有发起聊天，都不需要它。文档处理调用（`documentAi.process`、`documentAi.suggestSchema`、`chatAi.processDocument`）通过自己的参数接收组织 id。使用 API Key 时，Python SDK 不会发送该请求头，只会把这个 id 复制到需要它的 AI 代理请求体中。
 
 只传一种凭证。如果两者都设置了，TypeScript 会同时发送两个请求头，Python 只发送 `x-api-key`。`setAccessToken()`（以及下文的登录辅助方法）会让客户端从 API Key 切换为使用令牌。
 
@@ -60,7 +60,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选；AI 代理和文档 AI 需要
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选：API Key 已经指明了组织
       env:            "cloud",
     });
     ```
@@ -72,7 +72,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选；AI 代理和文档 AI 需要
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选：API Key 已经指明了组织
         env="cloud",
     )
     ```

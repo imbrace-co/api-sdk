@@ -61,7 +61,7 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], organization_id=os
 </TabItem>
 </Tabs>
 
-Khi dùng API key, hãy giữ `organizationId` / `organization_id`. TypeScript SDK gửi giá trị này dưới dạng `x-organization-id` với mọi yêu cầu, header mà chat-ai (agents, Document AI) cần kể cả khi dùng key. Python SDK chỉ gửi header đó khi dùng access token; với API key, `organization_id` chỉ đến được máy chủ ở những method đưa nó vào yêu cầu (ví dụ `stream_chat` và `list_chats`).
+Khi dùng API key, `organizationId` / `organization_id` là tùy chọn: key đã xác định tổ chức. Nếu bạn đặt giá trị này, TypeScript SDK gửi nó dưới dạng `x-organization-id` với mọi yêu cầu. Python SDK chỉ gửi header đó khi dùng access token; với API key, `organization_id` chỉ đến được máy chủ ở những method đưa nó vào yêu cầu (ví dụ `stream_chat` và `list_chats`).
 
 </AuthOnly>
 

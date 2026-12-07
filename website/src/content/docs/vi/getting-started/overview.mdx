@@ -48,7 +48,7 @@ Có hai loại thông tin xác thực:
 - **API key** (`api_...`) — cho server, script và CI. Mỗi tổ chức một key: tạo key trong iMBrace dashboard tại **GovernCore → Generate External Token** (key chỉ hiển thị một lần). Truyền nó dưới dạng `apiKey`. Xem [Lấy API Key](/guides/api-key/).
 - **Access token** (`acc_...`) — cho ứng dụng mà mỗi người dùng tự đăng nhập. Ứng dụng của bạn lấy token này bằng đăng nhập OTP qua email hoặc bằng mật khẩu của SDK, sau đó gọi `selectOrganization()`. Truyền nó dưới dạng `accessToken`. Xem [Xác thực](/sdk/authentication/).
 
-Các SDK không đọc biến môi trường: hãy nạp key của bạn từ `.env` (hoặc cấu hình của framework) rồi truyền vào. `organizationId` là tùy chọn với hầu hết các lời gọi, vì API key đã xác định tổ chức; hãy truyền nó khi dùng AI agent và document AI.
+Các SDK không đọc biến môi trường: hãy nạp key của bạn từ `.env` (hoặc cấu hình của framework) rồi truyền vào. `organizationId` là tùy chọn: API key đã xác định tổ chức. Các lời gọi xử lý tài liệu nhận id tổ chức qua một đối số riêng.
 
 MCP server và `imbrace-vibe-code` cũng có thể đăng nhập cho bạn qua trình duyệt, nên bạn không bao giờ phải sao chép key.
 
@@ -59,7 +59,7 @@ import { ImbraceClient } from "@imbrace/sdk"
 
 const client = new ImbraceClient({
   apiKey: process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // cần cho AI agent
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn: API key đã xác định tổ chức
   env: "cloud",
 })
 

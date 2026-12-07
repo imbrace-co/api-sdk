@@ -55,7 +55,7 @@ TypeScript 使用 camelCase 名称，Python 使用 snake_case。`<gw>` 是你所
 | `sessions` | `sessions` | 网关 | 会话 |
 | `api` | — | data-board、channel-service、platform、marketplace v3、工作流引擎 | 仅 TypeScript：生成的接口，见下文 |
 
-组织 ID：大多数命名空间仅凭 API Key 即可使用。AI 代理（`chatAi`、`aiAgent`）和 Document AI 调用还需要组织。无论是否使用 API Key，TypeScript 都会在每个请求中以 `x-organization-id` 发送 `organizationId`。Python 只在使用访问令牌时发送该请求头；使用 API Key 时，只有当方法把 `organization_id` 放进请求体时才会用到它（例如 `ai_agent.stream_chat`）。
+组织 ID：各命名空间仅凭 API Key 即可使用，因为密钥已经指明了组织；文档处理调用通过自己的参数接收组织 ID。如果设置了 `organizationId`，无论是否使用 API Key，TypeScript 都会在每个请求中以 `x-organization-id` 发送它。Python 只在使用访问令牌时发送该请求头；使用 API Key 时，只有当方法把 `organization_id` 放进请求体时才会用到它（例如 `ai_agent.stream_chat`）。
 
 ### 生成的接口 — `client.api`（TypeScript）
 

@@ -37,7 +37,7 @@ IMBRACE_API_KEY=your_api_key_here
 IMBRACE_ORGANIZATION_ID=your_org_id_here
 ```
 
-請參閱[認證](/sdk/authentication/)以了解何時使用 API 金鑰與存取權杖，以及[取得 API 金鑰](/guides/api-key/)以了解如何取得 API 金鑰。大多數呼叫不需要組織 ID，但即使使用 API 金鑰，AI 代理聊天和 Document AI 仍然需要它。
+請參閱[認證](/sdk/authentication/)以了解何時使用 API 金鑰與存取權杖，以及[取得 API 金鑰](/guides/api-key/)以了解如何取得 API 金鑰。使用 API 金鑰時可以省略組織 ID（金鑰本身已指定組織）；文件處理呼叫則透過自己的參數接收它。
 
 **3. 初始化用戶端**
 

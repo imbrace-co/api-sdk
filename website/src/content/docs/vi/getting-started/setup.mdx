@@ -147,8 +147,8 @@ SDK không tự động đọc biến môi trường — bạn truyền thông t
 IMBRACE_API_KEY=api_your_key_here
 IMBRACE_ACCESS_TOKEN=acc_your_token_here
 
-# ID tổ chức: tùy chọn với hầu hết các lời gọi (API key đã xác định
-# tổ chức), cần cho AI agent và document AI
+# ID tổ chức: tùy chọn (API key đã xác định tổ chức);
+# các lời gọi xử lý tài liệu nhận nó qua một đối số riêng
 IMBRACE_ORGANIZATION_ID=your_org_id_here
 ```
 
@@ -171,7 +171,7 @@ import { ImbraceClient } from "@imbrace/sdk";
 // Phía máy chủ — API Key
 const server = new ImbraceClient({
   apiKey:         process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn; cần cho AI agent và document AI
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn: API key đã xác định tổ chức
   env:            "cloud",
 });
 
@@ -205,7 +205,7 @@ from imbrace import ImbraceClient
 # Phía máy chủ — API Key
 client = ImbraceClient(
     api_key=os.environ["IMBRACE_API_KEY"],
-    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn; cần cho AI agent và document AI
+    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn: API key đã xác định tổ chức
     env="cloud",
 )
 

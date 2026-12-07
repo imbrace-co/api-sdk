@@ -37,7 +37,7 @@ IMBRACE_API_KEY=your_api_key_here
 IMBRACE_ORGANIZATION_ID=your_org_id_here
 ```
 
-请参见[认证](/sdk/authentication/)了解何时使用 API Key 与访问令牌，以及[获取 API Key](/guides/api-key/) 了解如何获取 API Key。组织 ID 对大多数调用是可选的，但 AI 代理聊天和 Document AI 即使使用 API Key 也需要它。
+请参见[认证](/sdk/authentication/)了解何时使用 API Key 与访问令牌，以及[获取 API Key](/guides/api-key/) 了解如何获取 API Key。使用 API Key 时组织 ID 是可选的（密钥已经指明了组织）；文档处理调用通过自己的参数接收它。
 
 **3. 初始化客户端**
 

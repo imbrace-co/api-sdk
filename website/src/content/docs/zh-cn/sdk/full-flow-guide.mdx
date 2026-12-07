@@ -50,7 +50,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
        const client = new ImbraceClient({
          apiKey:         process.env.IMBRACE_API_KEY,
-         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 即使使用 API Key，AI 代理调用也需要它
+         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选：API Key 已经指明了组织
          env:            "cloud",
        })
        ```
@@ -62,7 +62,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
        client = ImbraceClient(
            api_key=os.environ["IMBRACE_API_KEY"],
-           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # AI 代理聊天会把它放在请求体中发送
+           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选：API Key 已经指明了组织
            env="cloud",
        )
        ```
@@ -639,31 +639,23 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 2. **添加自定义字段**
 
-   字段类型包括 `ShortText`、`LongText`、`Number`、`Email`、`Date`、`SingleSelection`、`MultipleSelection`、`Checkbox` 等。`createField` 返回新创建的字段。要查看面板上的所有字段，请另外获取该面板。
+   字段类型包括 `ShortText`、`LongText`、`Number`、`Email`、`Date`、`SingleSelection`、`MultipleSelection`、`Checkbox` 等。新建的数据面板没有任何字段，因此请添加条目所需的字段。`createField` 返回新字段：请保存它的 `_id`，条目通过它引用字段。要查看面板上的所有字段，请另外获取该面板（`boards.get`）。
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.createField(board.id, {
+       const companyField = await client.boards.createField(board.id, {
          name: "Company",
          type: "ShortText",
        })
-
-       // 面板会自动创建一个标识符字段 — 获取面板以查看所有字段
-       const boardWithFields = await client.boards.get(board.id) as any
-       const identifierField = boardWithFields.fields?.find((f: any) => f.is_identifier)
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
-       client.boards.create_field(board["_id"], {
+       company_field = client.boards.create_field(board["_id"], {
            "name": "Company",
            "type": "ShortText",
        })
-
-       # 获取面板以查看所有字段（包括自动创建的标识符字段）
-       board_with_fields = client.boards.get(board["_id"])
-       identifier_field = next(f for f in board_with_fields.get("fields", []) if f.get("is_identifier"))
        ```
      </TabItem>
    </Tabs>
@@ -677,7 +669,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        ```typescript
        const item = await client.boards.createItem(board.id, {
          fields: [
-           { board_field_id: identifierField._id, value: "Acme Corp" },
+           { board_field_id: companyField._id, value: "Acme Corp" },
          ],
        })
        console.log("Item ID:", item.id)
@@ -687,7 +679,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        ```python
        item = client.boards.create_item(board["_id"], {
            "fields": [
-               {"board_field_id": identifier_field["_id"], "value": "Acme Corp"},
+               {"board_field_id": company_field["_id"], "value": "Acme Corp"},
            ],
        })
        print("Item ID:", item["_id"])
@@ -730,7 +722,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="TypeScript">
        ```typescript
        await client.boards.updateItem(board.id, item.id, {
-         data: [{ key: identifierField._id, value: "Acme Corp — Closed Won" }],
+         data: [{ key: companyField._id, value: "Acme Corp — Closed Won" }],
        })
 
        await client.boards.deleteItem(board.id, item.id)
@@ -739,7 +731,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="Python">
        ```python
        client.boards.update_item(board["_id"], item["_id"], {
-           "data": [{"key": identifier_field["_id"], "value": "Acme Corp — Closed Won"}],
+           "data": [{"key": company_field["_id"], "value": "Acme Corp — Closed Won"}],
        })
 
        client.boards.delete_item(board["_id"], item["_id"])

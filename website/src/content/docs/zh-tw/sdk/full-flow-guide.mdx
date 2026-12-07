@@ -50,7 +50,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
        const client = new ImbraceClient({
          apiKey:         process.env.IMBRACE_API_KEY,
-         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 即使使用 API 金鑰，AI 代理呼叫也需要它
+         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略：API 金鑰本身已指定組織
          env:            "cloud",
        })
        ```
@@ -62,7 +62,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
        client = ImbraceClient(
            api_key=os.environ["IMBRACE_API_KEY"],
-           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # AI 代理聊天會將它放在請求本文中送出
+           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可省略：API 金鑰本身已指定組織
            env="cloud",
        )
        ```
@@ -639,31 +639,23 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 2. **新增自訂欄位**
 
-   欄位類型包括 `ShortText`、`LongText`、`Number`、`Email`、`Date`、`SingleSelection`、`MultipleSelection`、`Checkbox` 等。`createField` 會回傳新建立的欄位。若要檢視 board 上的所有欄位，請另外擷取該 board。
+   欄位類型包括 `ShortText`、`LongText`、`Number`、`Email`、`Date`、`SingleSelection`、`MultipleSelection`、`Checkbox` 等。新的 board 沒有任何欄位，因此請新增項目需要的欄位。`createField` 會回傳新欄位：請保留它的 `_id`，項目會透過它參照欄位。若要檢視 board 上的所有欄位，請另外擷取該 board（`boards.get`）。
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.createField(board.id, {
+       const companyField = await client.boards.createField(board.id, {
          name: "Company",
          type: "ShortText",
        })
-
-       // Board 會自動建立識別欄位 — 擷取 board 以查看所有欄位
-       const boardWithFields = await client.boards.get(board.id) as any
-       const identifierField = boardWithFields.fields?.find((f: any) => f.is_identifier)
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
-       client.boards.create_field(board["_id"], {
+       company_field = client.boards.create_field(board["_id"], {
            "name": "Company",
            "type": "ShortText",
        })
-
-       # 擷取 board 以查看所有欄位（包括自動建立的識別欄位）
-       board_with_fields = client.boards.get(board["_id"])
-       identifier_field = next(f for f in board_with_fields.get("fields", []) if f.get("is_identifier"))
        ```
      </TabItem>
    </Tabs>
@@ -677,7 +669,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        ```typescript
        const item = await client.boards.createItem(board.id, {
          fields: [
-           { board_field_id: identifierField._id, value: "Acme Corp" },
+           { board_field_id: companyField._id, value: "Acme Corp" },
          ],
        })
        console.log("Item ID:", item.id)
@@ -687,7 +679,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        ```python
        item = client.boards.create_item(board["_id"], {
            "fields": [
-               {"board_field_id": identifier_field["_id"], "value": "Acme Corp"},
+               {"board_field_id": company_field["_id"], "value": "Acme Corp"},
            ],
        })
        print("Item ID:", item["_id"])
@@ -730,7 +722,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="TypeScript">
        ```typescript
        await client.boards.updateItem(board.id, item.id, {
-         data: [{ key: identifierField._id, value: "Acme Corp — Closed Won" }],
+         data: [{ key: companyField._id, value: "Acme Corp — Closed Won" }],
        })
 
        await client.boards.deleteItem(board.id, item.id)
@@ -739,7 +731,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="Python">
        ```python
        client.boards.update_item(board["_id"], item["_id"], {
-           "data": [{"key": identifier_field["_id"], "value": "Acme Corp — Closed Won"}],
+           "data": [{"key": company_field["_id"], "value": "Acme Corp — Closed Won"}],
        })
 
        client.boards.delete_item(board["_id"], item["_id"])

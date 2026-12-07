@@ -13,7 +13,7 @@ SDK 公開四個命名空間：
 - **`client.documentModels` / `client.document_models`** — DocIQ 的文件模型：要擷取哪些欄位、結果寫入哪張數據表、分類和擷取設定
 - **`client.documentAi` / `client.document_ai`** — 基於 agent 的文件處理、佇列工作、agent CRUD 和端到端編排
 
-請先初始化用戶端（請參閱[安裝](/sdk/installation/)或[快速入門](/sdk/quick-start/)）。使用 API 金鑰時，也請把 `organizationId` 傳給 TypeScript 用戶端：它會以 `x-organization-id` 送出，而 chat-ai（`chatAi`、`documentAi`）即使使用金鑰也需要這個標頭。Python SDK 只在使用存取權杖時才會送出該標頭；使用 API 金鑰時，組織只能透過 `process_document`、`process` 和 `suggest_schema` 放進請求本文的 `organization_id` 參數傳到伺服器。
+請先初始化用戶端（請參閱[安裝](/sdk/installation/)或[快速入門](/sdk/quick-start/)）。使用 API 金鑰時，建構函式的 `organizationId` 可以省略：金鑰本身已指定組織。處理呼叫會透過自己的參數接收組織 ID（TypeScript 的 `process` 和 `suggestSchema` 使用 `organizationId`；Python 的 `process_document`、`process` 和 `suggest_schema` 使用 `organization_id`），並將它放進請求本文。
 
 ---
 

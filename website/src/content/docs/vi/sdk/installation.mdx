@@ -77,7 +77,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     // Wrap Imbrace — Imbrace là một tính năng bên trong backend CỦA BẠN; người dùng của bạn không bao giờ thấy nó
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn; cần cho AI agent và document AI
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn: API key đã xác định tổ chức
       env:            "cloud",
     })
     ```
@@ -92,7 +92,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     # Wrap Imbrace — Imbrace là một tính năng bên trong backend CỦA BẠN; người dùng của bạn không bao giờ thấy nó
     with ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn; cần cho AI agent và document AI
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn: API key đã xác định tổ chức
         env="cloud",
     ) as client:
         me = client.platform.get_me()
@@ -132,10 +132,10 @@ SDK **không** tự động đọc biến môi trường. Truyền thông tin x�
 |---|---|---|
 | `IMBRACE_API_KEY` | `apiKey` / `api_key` | API key của bạn, `api_...` (thông tin xác thực cấp tổ chức). Lấy trong dashboard tại **GovernCore → Generate External Token** |
 | `IMBRACE_ACCESS_TOKEN` | `accessToken` / `access_token` | Access token của người dùng, `acc_...` (thông tin xác thực theo người dùng) |
-| `IMBRACE_ORGANIZATION_ID` | `organizationId` / `organization_id` | Tùy chọn; cần cho AI agent và document AI. Cách gửi: [Tham chiếu Header](/sdk/authentication/#header-reference) |
+| `IMBRACE_ORGANIZATION_ID` | `organizationId` / `organization_id` | Tùy chọn (API key đã xác định tổ chức); các lời gọi xử lý tài liệu nhận nó làm đối số. Cách gửi: [Tham chiếu Header](/sdk/authentication/#header-reference) |
 | `IMBRACE_GATEWAY_URL` | `baseUrl` / `base_url` | Chỉ dùng cho gateway on-premise hoặc gateway của khách hàng. Nếu không, hãy chọn `env`: `cloud` (mặc định), `sandbox` hoặc `develop` |
 
-Một API key thuộc về một tổ chức, và access token `acc_` cũng vậy, nên gateway đã biết tổ chức cho hầu hết các lời gọi. Hãy truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) khi bạn gọi AI agent hoặc document AI. Xem [Xác thực](/sdk/authentication/) để biết chi tiết.
+Một API key thuộc về một tổ chức, và access token `acc_` cũng vậy, nên gateway đã biết tổ chức. Việc truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) vào constructor là tùy chọn; các lời gọi xử lý tài liệu (`documentAi.process`, `documentAi.suggestSchema`, `chatAi.processDocument`) nhận nó làm đối số. Xem [Xác thực](/sdk/authentication/) để biết chi tiết.
 
 ---
 

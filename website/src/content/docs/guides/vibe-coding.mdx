@@ -37,7 +37,7 @@ IMBRACE_API_KEY=your_api_key_here
 IMBRACE_ORGANIZATION_ID=your_org_id_here
 ```
 
-See [Authentication](/sdk/authentication/) to learn when to use API Key vs Access Token, and [Getting an API Key](/guides/api-key/) for how to obtain an API key. The organization ID is optional for most calls, but AI agent chat and document AI need it even with an API key.
+See [Authentication](/sdk/authentication/) to learn when to use API Key vs Access Token, and [Getting an API Key](/guides/api-key/) for how to obtain an API key. The organization ID is optional with an API key (the key names the organization); document processing calls take it as an argument of their own.
 
 **3. Initialize the client**
 

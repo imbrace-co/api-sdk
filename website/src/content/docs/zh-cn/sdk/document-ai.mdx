@@ -13,7 +13,7 @@ SDK 暴露四个命名空间：
 - **`client.documentModels` / `client.document_models`** — DocIQ 的文档模型：要提取哪些字段、结果写入哪个数据面板、分类和提取设置
 - **`client.documentAi` / `client.document_ai`** — 基于代理的文档处理、排队任务、代理增删改查和端到端编排
 
-首先初始化客户端（参见[安装](/sdk/installation/)或[快速入门](/sdk/quick-start/)）。使用 API Key 时，还要向 TypeScript 客户端传入 `organizationId`：它会作为 `x-organization-id` 发送，而 chat-ai（`chatAi`、`documentAi`）即使使用 API Key 也需要这个请求头。Python SDK 只在使用访问令牌时发送该请求头；使用 API Key 时，组织信息只能通过 `process_document`、`process` 和 `suggest_schema` 放进请求体的 `organization_id` 参数到达服务器。
+首先初始化客户端（参见[安装](/sdk/installation/)或[快速入门](/sdk/quick-start/)）。使用 API Key 时，构造函数的 `organizationId` 是可选的：密钥已经指明了组织。处理调用通过自己的参数接收组织 ID（TypeScript 的 `process` 和 `suggestSchema` 使用 `organizationId`；Python 的 `process_document`、`process` 和 `suggest_schema` 使用 `organization_id`），并把它放进请求体。
 
 ---
 

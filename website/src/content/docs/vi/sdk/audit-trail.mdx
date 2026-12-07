@@ -105,7 +105,7 @@ with open("audit-2026-10.jsonl", "w", encoding="utf-8") as out:
 
 ## Đếm
 
-`summary()` nhận cùng bộ lọc và trả về `total`, `imports`, `byAction`, `byResource` và `byUser`.
+`summary()` nhận cùng bộ lọc và trả về `total`, `imports`, `byAction`, `byResource` và `byUser`, cùng với `range` (khoảng `from` / `to` mà các số đếm bao quát) và `archived` (các tháng đã lưu trữ được đọc, khi đặt `includeArchive`).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

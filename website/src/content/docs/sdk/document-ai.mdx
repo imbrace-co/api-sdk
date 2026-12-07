@@ -13,7 +13,7 @@ The SDK exposes four namespaces:
 - **`client.documentModels` / `client.document_models`** — DocIQ Document Models: which fields to extract, the board they land on, categories and extraction settings
 - **`client.documentAi` / `client.document_ai`** — agent-based document processing, queued jobs, agent CRUD, and end-to-end orchestration
 
-Initialize the client first (see [Installation](/sdk/installation/) or [Quick Start](/sdk/quick-start/)). With an API key, also pass `organizationId` to the TypeScript client: it is sent as `x-organization-id`, which chat-ai (`chatAi`, `documentAi`) needs even with a key. The Python SDK sends that header only with an access token; with an API key, the organization reaches the server only through the `organization_id` argument that `process_document`, `process` and `suggest_schema` put in the request body.
+Initialize the client first (see [Installation](/sdk/installation/) or [Quick Start](/sdk/quick-start/)). With an API key, the constructor's `organizationId` is optional: the key names the organization. The processing calls take the organization id as an argument of their own (`organizationId` for TypeScript `process` and `suggestSchema`; `organization_id` for Python `process_document`, `process` and `suggest_schema`), and put it in the request body.
 
 ---
 

@@ -77,7 +77,7 @@ import AuthOnly from "../../../components/AuthOnly.astro";
     // Wrap Imbrace — Imbrace is a feature inside YOUR backend; your users never see it
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional: the API key already names the organization
       env:            "cloud",
     })
     ```
@@ -92,7 +92,7 @@ import AuthOnly from "../../../components/AuthOnly.astro";
     # Wrap Imbrace — Imbrace is a feature inside YOUR backend; your users never see it
     with ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional: the API key already names the organization
         env="cloud",
     ) as client:
         me = client.platform.get_me()
@@ -132,10 +132,10 @@ The SDK does **not** auto-read environment variables. Pass credentials directly 
 |---|---|---|
 | `IMBRACE_API_KEY` | `apiKey` / `api_key` | Your API key, `api_...` (org-level credential). Get it in the dashboard under **GovernCore → Generate External Token** |
 | `IMBRACE_ACCESS_TOKEN` | `accessToken` / `access_token` | A user's access token, `acc_...` (per-user credential) |
-| `IMBRACE_ORGANIZATION_ID` | `organizationId` / `organization_id` | Optional; needed for AI agents and document AI. How it is sent: [Header reference](/sdk/authentication/#header-reference) |
+| `IMBRACE_ORGANIZATION_ID` | `organizationId` / `organization_id` | Optional (the API key already names the organization); document processing calls take it as an argument. How it is sent: [Header reference](/sdk/authentication/#header-reference) |
 | `IMBRACE_GATEWAY_URL` | `baseUrl` / `base_url` | Only for an on-premise or customer gateway. Otherwise pick `env` (`cloud`, the default, `sandbox` or `develop`) |
 
-An API key belongs to one organization, and so does an `acc_` access token, so the gateway already knows the organization for most calls. Pass `organizationId` (TypeScript) or `organization_id` (Python) when you call AI agents or document AI. See [Authentication](/sdk/authentication/) for details.
+An API key belongs to one organization, and so does an `acc_` access token, so the gateway already knows the organization. Passing `organizationId` (TypeScript) or `organization_id` (Python) to the constructor is optional; the document processing calls (`documentAi.process`, `documentAi.suggestSchema`, `chatAi.processDocument`) take it as an argument. See [Authentication](/sdk/authentication/) for details.
 
 ---
 

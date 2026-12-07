@@ -55,7 +55,7 @@ TypeScript dùng tên camelCase, Python dùng snake_case. `<gw>` là gateway c�
 | `sessions` | `sessions` | gateway | Phiên |
 | `api` | — | data-board, channel-service, platform, marketplace v3, workflow engine | Chỉ có trong TypeScript: bề mặt được sinh tự động, xem bên dưới |
 
-ID tổ chức: hầu hết các namespace hoạt động chỉ với API key. Các lời gọi AI agent (`chatAi`, `aiAgent`) và document AI cần thêm tổ chức. TypeScript gửi `organizationId` dưới dạng `x-organization-id` trong mọi yêu cầu, dù có dùng API key hay không. Python chỉ gửi header đó khi đi kèm access token; với API key, `organization_id` chỉ được dùng ở những phương thức đưa nó vào body của yêu cầu (ví dụ `ai_agent.stream_chat`).
+ID tổ chức: các namespace hoạt động chỉ với API key, vì key đã xác định tổ chức; các lời gọi xử lý tài liệu nhận id tổ chức qua một đối số riêng. Nếu bạn đặt `organizationId`, TypeScript gửi nó dưới dạng `x-organization-id` trong mọi yêu cầu, dù có dùng API key hay không. Python chỉ gửi header đó khi đi kèm access token; với API key, `organization_id` chỉ được dùng ở những phương thức đưa nó vào body của yêu cầu (ví dụ `ai_agent.stream_chat`).
 
 ### Bề mặt được sinh tự động — `client.api` (TypeScript)
 

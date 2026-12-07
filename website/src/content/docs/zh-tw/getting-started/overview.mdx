@@ -48,7 +48,7 @@ iMBrace 是一個客戶互動平台：聊天頻道、CRM 資料看板、AI 代�
 - **API 金鑰**（`api_...`）— 用於伺服器、指令碼和 CI。每個組織一把：在 iMBrace 儀表板的 **GovernCore → Generate External Token** 產生（只會顯示一次）。以 `apiKey` 傳入。請參閱[取得 API 金鑰](/guides/api-key/)。
 - **存取權杖**（`acc_...`）— 用於每位使用者各自登入的應用程式。你的應用程式透過 SDK 的電子郵件 OTP 或密碼登入取得權杖，再呼叫 `selectOrganization()`。以 `accessToken` 傳入。請參閱[認證](/sdk/authentication/)。
 
-SDK 不會讀取環境變數：請從 `.env`（或你的框架設定）載入金鑰再傳入。大多數呼叫不需要 `organizationId`，因為 API 金鑰本身已指定組織；AI 代理和 Document AI 則需要傳入。
+SDK 不會讀取環境變數：請從 `.env`（或你的框架設定）載入金鑰再傳入。`organizationId` 可以省略：API 金鑰本身已指定組織。文件處理呼叫則透過自己的參數接收組織 ID。
 
 MCP 伺服器和 `imbrace-vibe-code` 也能讓你在瀏覽器中登入，因此你完全不必複製金鑰。
 
@@ -59,7 +59,7 @@ import { ImbraceClient } from "@imbrace/sdk"
 
 const client = new ImbraceClient({
   apiKey: process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // AI 代理需要
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略：API 金鑰本身已指定組織
   env: "cloud",
 })
 

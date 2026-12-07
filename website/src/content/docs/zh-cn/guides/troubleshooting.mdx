@@ -19,7 +19,7 @@ IMBRACE_API_KEY=api_new_key
 
 ## 调用 AI 代理或 Document AI 时出现 `AuthError`（403）
 
-即使使用 API Key，AI 代理和 Document AI 也需要组织 ID。请向构造函数传入 `organizationId`（TypeScript）或 `organization_id`（Python）；它何时发送，请参见[请求头参考](/sdk/authentication/#header-reference)。服务器给出的原因位于错误消息中（TypeScript）或 `e.body` 中（Python）。
+使用 API Key 时，组织取自密钥本身，因此这些调用不传 `organizationId` 也能正常工作。请查看服务器给出的原因：它位于错误消息中（TypeScript）或 `e.body` 中（Python）。如果原因指出缺少组织，请向构造函数传入 `organizationId`（TypeScript）或 `organization_id`（Python）；它何时发送，请参见[请求头参考](/sdk/authentication/#header-reference)。文档处理调用通过参数接收组织 ID：请检查你是否传入了它。
 
 ---
 

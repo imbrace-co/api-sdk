@@ -105,7 +105,7 @@ with open("audit-2026-10.jsonl", "w", encoding="utf-8") as out:
 
 ## Count
 
-`summary()` takes the same filters and returns `total`, `imports`, `byAction`, `byResource` and `byUser`.
+`summary()` takes the same filters and returns `total`, `imports`, `byAction`, `byResource` and `byUser`, plus `range` (the `from` / `to` the counts cover) and `archived` (the archived months that were read, when `includeArchive` is set).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

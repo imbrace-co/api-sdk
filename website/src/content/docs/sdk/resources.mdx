@@ -55,7 +55,7 @@ TypeScript uses camelCase names, Python snake_case. `<gw>` is the gateway of you
 | `sessions` | `sessions` | gateway | Sessions |
 | `api` | — | data-board, channel-service, platform, marketplace v3, workflow engine | TypeScript only: the generated surface, below |
 
-Organization ID: most namespaces work with the API key alone. The AI agent (`chatAi`, `aiAgent`) and document AI calls also need the organization. TypeScript sends `organizationId` as `x-organization-id` on every request, API key or not. Python sends that header only together with an access token; with an API key, `organization_id` is used only where a method puts it in the request body (for example `ai_agent.stream_chat`).
+Organization ID: the namespaces work with the API key alone, because the key names the organization; document processing calls take the organization id as an argument of their own. If you set `organizationId`, TypeScript sends it as `x-organization-id` on every request, API key or not. Python sends that header only together with an access token; with an API key, `organization_id` is used only where a method puts it in the request body (for example `ai_agent.stream_chat`).
 
 ### Generated surface — `client.api` (TypeScript)
 

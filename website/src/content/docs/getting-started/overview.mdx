@@ -48,7 +48,7 @@ There are two credential types:
 - **API key** (`api_...`) — for servers, scripts and CI. One per organization: generate it in the iMBrace dashboard under **GovernCore → Generate External Token** (it is shown once). Pass it as `apiKey`. See [Get an API Key](/guides/api-key/).
 - **Access token** (`acc_...`) — for apps where each user signs in. Your app obtains it with the SDK's email OTP or password login, then `selectOrganization()`. Pass it as `accessToken`. See [Authentication](/sdk/authentication/).
 
-The SDKs do not read environment variables: load your key from `.env` (or your framework's config) and pass it in. `organizationId` is optional for most calls, because the API key already names the organization; pass it for AI agents and document AI.
+The SDKs do not read environment variables: load your key from `.env` (or your framework's config) and pass it in. `organizationId` is optional: the API key already names the organization. Document processing calls take the organization id as an argument of their own.
 
 The MCP server and `imbrace-vibe-code` can also sign you in in the browser, so you never copy a key.
 
@@ -59,7 +59,7 @@ import { ImbraceClient } from "@imbrace/sdk"
 
 const client = new ImbraceClient({
   apiKey: process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // needed for AI agents
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional: the API key already names the organization
   env: "cloud",
 })
 
