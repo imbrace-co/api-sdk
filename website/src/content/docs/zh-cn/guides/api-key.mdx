@@ -1,6 +1,6 @@
 ---
 title: 获取 API Key
-description: 如何获取 Imbrace API 密钥 — 通过 Portal UI 或使用 SDK 以编程方式获取。
+description: 如何获取 iMBrace API Key — 在控制台（GovernCore → Generate External Token）中生成，或使用 SDK 以编程方式获取。
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
@@ -9,15 +9,17 @@ import step1 from "../../../../assets/get_api_key_from_ui_step_1.png";
 import step2 from "../../../../assets/get_api_key_from_ui_step_2.png";
 import step3 from "../../../../assets/get_api_key_from_ui_step_3.png";
 
-API Key（`api_...`）让你的后端无需用户会话即可调用 Imbrace。关于何时使用 API Key 与访问令牌，请参见[认证](/zh-cn/sdk/authentication/)。
+API Key（`api_...`）让你的后端无需用户会话即可调用 Imbrace。它属于一个组织，以 `x-api-key` 请求头发送。关于何时使用 API Key 与访问令牌，请参见[认证](/sdk/authentication/)。
+
+密钥只在签发它的环境中有效：对于 `env: "cloud"`（默认），请在 [cloud.imbrace.co](https://cloud.imbrace.co) 中生成；对于 `env: "sandbox"`，请在 [sandbox.imbrace.co](https://sandbox.imbrace.co) 中生成。
 
 ---
 
 ## 从 UI 获取 API Key
 
-**步骤 1** — 登录 Imbrace 门户，然后导航到 **GovernCore → Generate External Token**。
+**步骤 1** — 登录 Imbrace 控制台，然后导航到 **GovernCore → Generate External Token**。
 
-<Image src={step1} alt="Imbrace 门户 — 侧边栏显示 GovernCore 菜单，含 Generate External Token 选项" />
+<Image src={step1} alt="Imbrace 控制台 — 侧边栏显示 GovernCore 菜单，含 Generate External Token 选项" />
 
 **步骤 2** — 点击 **Generate Token** 以签发新的 API Key。
 
@@ -31,31 +33,32 @@ API Key（`api_...`）让你的后端无需用户会话即可调用 Imbrace。�
 
 ## 通过 SDK 生成（编程方式）
 
-当你需要从代码中生成密钥时使用，例如在自动化预配期间。你必须首先通过 [OTP](/zh-cn/sdk/authentication/#otp-login-flow) 或[密码](/zh-cn/sdk/authentication/#password-login)使用访问令牌进行认证。
+当你需要从代码中生成密钥时使用，例如在自动化预配期间。你必须首先通过 [OTP](/sdk/authentication/#otp-login-flow) 或[密码](/sdk/authentication/#password-login)使用访问令牌进行认证。
 
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
     // 需要使用访问令牌初始化的客户端
-    const res = await client.auth.getThirdPartyToken(30) // 30 天后过期
+    const res = await client.auth.getThirdPartyToken(30) // 30 天后过期（默认 10 天）
     const apiKey = res.apiKey.apiKey  // "api_..."
     ```
   </TabItem>
   <TabItem label="Python">
     ```python
     # 需要使用访问令牌初始化的客户端
-    res = client.auth.get_third_party_token(expiration_days=30)
+    res = client.auth.get_third_party_token(expiration_days=30)  # 默认 10 天
     api_key = res["apiKey"]["apiKey"]  # "api_..."
     ```
   </TabItem>
 </Tabs>
 
-响应结构（完整字段如下 — 内部字段为简洁已省略）：
+响应结构（内部字段为简洁已省略）。服务器把密钥命名为 `token`；SDK 也会把它复制到 `apiKey` 中。对于永不过期的密钥，`expired_at` 和 `expires_in` 为 `null`：
 
 ```json
 {
   "apiKey": {
     "_id": "...",
+    "token": "api_...",
     "apiKey": "api_...",
     "organization_id": "...",
     "user_id": "...",
@@ -68,6 +71,8 @@ API Key（`api_...`）让你的后端无需用户会话即可调用 Imbrace。�
   "expires_in": 2592000
 }
 ```
+
+要为密钥命名或创建永不过期的密钥，请使用 `client.apiKeys.create({ name, expirationDays, neverExpire })`（Python：`client.api_keys.create({...})`）。它返回密钥对象，密钥本身位于 `token` 中（只显示一次；有效期默认为 365 天）。`apiKeys.list()` 和 `apiKeys.delete(id)` 用于管理调用者自己的密钥。
 
 ---
 
@@ -82,7 +87,7 @@ API Key（`api_...`）让你的后端无需用户会话即可调用 Imbrace。�
 
     const client = new ImbraceClient({
       apiKey: process.env.IMBRACE_API_KEY!,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选；AI 代理和 Document AI 需要
       env: "cloud",
     });
     ```
@@ -95,7 +100,7 @@ API Key（`api_...`）让你的后端无需用户会话即可调用 Imbrace。�
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选；AI 代理和 Document AI 需要
         env="cloud",
     )
     ```

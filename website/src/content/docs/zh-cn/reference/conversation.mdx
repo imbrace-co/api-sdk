@@ -5,7 +5,7 @@ description: client.conversations 的 schema 和方法参考 — 列出、搜索
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.conversations` 管理联系人与您的团队（或 AI 代理）之间的对话线程。每个对话属于一个 [Channel](/reference/channel/) 并链接到一个 [Contact](/reference/contact/)。
+`client.conversations` 管理联系人与你的团队（或 AI 代理）之间的对话线程。每个对话属于一个 [Channel](/reference/channel/) 并链接到一个 [Contact](/reference/contact/)。
 
 ---
 
@@ -33,31 +33,40 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 方法 | TypeScript | Python | 说明 |
 |--------|-----------|--------|------|
-| 列出 | `list` | `list` | 分页的对话列表 |
-| 获取 | `get` | `get` | 按内部 ID 获取对话 |
-| 按对话 ID 获取 | `getByConversationId` | — | 按公开对话 ID 获取 |
-| 搜索 | `search` | `search` | 在业务单元内全文搜索 |
-| 获取视图计数 | `getViewsCount` | `get_views_count` | 按视图/状态统计对话数量 |
-| 创建 | `create` | `create` | 创建新对话 |
+| 列出 | `list` | `list` | 某个业务单元的分页对话列表 — 参见 [list](#list--list) |
+| 获取 | `get` | `get` | 按内部 ID 获取对话（`/team_conversations/:id`） |
+| 获取对话 | `getConversation` | `get_conversation` | 通过 `/conversations/:id` 别名获取同一记录 |
+| 按对话 ID 获取 | `getByConversationId` | `get_by_conversation_id` | 旧版查询。TypeScript 发送 `type=conversation_id&q=<id>`，Python 发送 `conversationId=<id>`；两者都返回一页结果（`data`），而不是单个对话 |
+| 搜索 | `search` | `search` | 全文搜索（`businessUnitId` / `business_unit_id`、`q`、`limit`、`skip`） |
+| 获取视图计数 | `getViewsCount` | `get_views_count` | 按视图统计对话数量；传入业务单元 ID 可获取该业务单元范围（v2）的计数 |
+| 获取待处理对话 | `getOutstanding` | `get_outstanding` | 某个业务单元的待处理对话 |
+| 创建 | `create` | `create` | 创建新对话（Python 不接受请求体）— 参见 [create](#create--create) |
 | 加入 | `join` | `join` | 以团队成员身份加入对话 |
+| 申请加入 | `joinRequest` | `join_request` | 请求加入对话 |
 | 离开 | `leave` | `leave` | 离开对话 |
 | 更新状态 | `updateStatus` | `update_status` | 更改对话状态 |
-| 更新名称 | `updateName` | — | 重命名对话 |
-| 发起视频通话 | `initVideoCall` | — | 在对话中开始视频通话 |
-| 分配团队成员 | `assignTeamMember` | — | 分配团队成员到对话 |
-| 移除团队成员 | `removeTeamMember` | — | 移除团队成员 |
-| 获取可邀请用户 | `getInvitableUsers` | — | 列出可邀请的用户 |
+| 更新名称 | `updateName` | `update_name` | 重命名对话 |
+| 发起视频通话 | `initVideoCall` | `init_video_call` | 在对话中开始视频通话 |
+| 分配团队成员 | `assignTeamMember` | `assign_team_member` | 分配团队成员到对话 |
+| 移除团队成员 | `removeTeamMember` | `remove_team_member` | 移除团队成员 |
+| 获取可邀请用户 | `getInvitableUsers` | `get_invitable_users` | 列出可邀请的用户 |
 
 ---
 
 ## list / list
 
+`list` 读取 `GET /v2/team_conversations`，其范围限定在一个业务单元：传入 `type: "business_unit_id"`，并以 `q` 传入业务单元 ID。
+
+:::caution
+该服务在此路由上还要求 `channel_types`，缺少时会返回空页；但两个 SDK 的 `list` 都不会发送它。在 Python 中，不带参数调用 `list()` 会请求 `/v1/conversations`，而该服务不提供此路由。如需在 TypeScript 中获取整个组织范围的列表，请使用生成的客户端：`client.api.channel.listConversations({ status: "open", limit: 20 })`。
+:::
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const page = await client.conversations.list({
-  type: "open",
-  q: "billing",
+  type: "business_unit_id",
+  q: "bu_id",
   limit: 20,
   skip: 0,
 });
@@ -68,7 +77,7 @@ for (const conv of page.data) {
 </TabItem>
 <TabItem label="Python">
 ```python
-page = client.conversations.list(type="open", q="billing", limit=20, skip=0)
+page = client.conversations.list(type="business_unit_id", q="bu_id", limit=20, skip=0)
 for conv in page.get("data", []):
     print(conv["id"], conv.get("name"), conv.get("status"))
 ```
@@ -103,6 +112,8 @@ results = client.conversations.search(
 ---
 
 ## create / create
+
+两个 SDK 都会向 `/v1/conversations` 发送 POST 请求，而当前的 channel-service 不提供此路由；对话通常在联系人向渠道发送消息时创建。Python 方法不接受任何参数。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -164,7 +175,7 @@ client.conversations.update_status({
 
 ---
 
-## assignTeamMember
+## assignTeamMember / assign_team_member
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -177,7 +188,10 @@ await client.conversations.assignTeamMember({
 </TabItem>
 <TabItem label="Python">
 ```python
-# Python SDK 不提供
+client.conversations.assign_team_member({
+    "conversation_id": "conversation_id",
+    "user_id": "agent_user_id",
+})
 ```
 </TabItem>
 </Tabs>
@@ -201,18 +215,24 @@ client.conversations.leave({"conversation_id": "conversation_id"})
 
 ---
 
-## getByConversationId
+## getByConversationId / get_by_conversation_id
+
+一种旧版查询，返回一页对话（`data`），而不是单个对象。两个 SDK 发送的查询参数不同（参见方法表），因此在依赖结果之前请先检查。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const conversation = await client.conversations.getByConversationId("public_conversation_id");
-console.log(conversation.id, conversation.status);
+const result: any = await client.conversations.getByConversationId("public_conversation_id");
+for (const conv of result.data ?? []) {
+  console.log(conv.id, conv.status);
+}
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-# Python SDK 不提供
+result = client.conversations.get_by_conversation_id("public_conversation_id")
+for conv in result.get("data", []):
+    print(conv["id"], conv.get("status"))
 ```
 </TabItem>
 </Tabs>
@@ -221,24 +241,28 @@ console.log(conversation.id, conversation.status);
 
 ## getViewsCount / get_views_count
 
+不带参数时，返回整个组织按视图统计的数量。传入业务单元 ID 可获取该业务单元的计数。
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const counts = await client.conversations.getViewsCount({ type: "open" });
-console.log(counts);
+const counts = await client.conversations.getViewsCount();
+const buCounts = await client.conversations.getViewsCount({ businessUnitId: "bu_id" });
+console.log(counts, buCounts);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-counts = client.conversations.get_views_count(type="open")
-print(counts)
+counts = client.conversations.get_views_count()
+bu_counts = client.conversations.get_views_count(business_unit_id="bu_id")
+print(counts, bu_counts)
 ```
 </TabItem>
 </Tabs>
 
 ---
 
-## updateName
+## updateName / update_name
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -251,14 +275,17 @@ await client.conversations.updateName({
 </TabItem>
 <TabItem label="Python">
 ```python
-# Python SDK 不提供
+client.conversations.update_name({
+    "conversation_id": "conversation_id",
+    "name": "VIP Support Thread",
+})
 ```
 </TabItem>
 </Tabs>
 
 ---
 
-## removeTeamMember
+## removeTeamMember / remove_team_member
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -271,14 +298,17 @@ await client.conversations.removeTeamMember({
 </TabItem>
 <TabItem label="Python">
 ```python
-# Python SDK 不提供
+client.conversations.remove_team_member({
+    "conversation_id": "conversation_id",
+    "user_id": "agent_user_id",
+})
 ```
 </TabItem>
 </Tabs>
 
 ---
 
-## getInvitableUsers
+## getInvitableUsers / get_invitable_users
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -291,14 +321,15 @@ for (const u of users) {
 </TabItem>
 <TabItem label="Python">
 ```python
-# Python SDK 不提供
+users = client.conversations.get_invitable_users("conversation_id")
+print(users)
 ```
 </TabItem>
 </Tabs>
 
 ---
 
-## initVideoCall
+## initVideoCall / init_video_call
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -311,7 +342,8 @@ console.log(result.conversation);
 </TabItem>
 <TabItem label="Python">
 ```python
-# Python SDK 不提供
+result = client.conversations.init_video_call({"conversation_id": "conversation_id"})
+print(result.get("conversation"))
 ```
 </TabItem>
 </Tabs>

@@ -1,11 +1,13 @@
 ---
 title: Vibe Coding
-description: Sử dụng Imbrace SDK nhanh hơn bằng cách đưa llms.txt vào trợ lý lập trình AI của bạn — Claude, Cursor, Copilot, hoặc bất kỳ IDE hỗ trợ LLM nào.
+description: Dùng Imbrace SDK nhanh hơn bằng cách đưa llms.txt vào trợ lý lập trình AI của bạn, và để coding agent xây dựng và host cả một ứng dụng trên iMBrace bằng imbrace-vibe-code.
 ---
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-**Vibe Coding** có nghĩa là viết mã bằng cách cộng tác với trợ lý AI — mô tả những gì bạn muốn bằng ngôn ngữ tự nhiên và để AI tạo ra, giải thích hoặc tái cấu trúc mã cho bạn. Imbrace SDK đi kèm với tệp [`llms.txt`](https://developer.imbrace.co/llms.txt) để bất kỳ công cụ AI nào cũng có thể hiểu ngay SDK mà không bịa ra tên phương thức hoặc cấu trúc tham số.
+**Vibe Coding** có nghĩa là viết mã bằng cách cộng tác với trợ lý AI — mô tả những gì bạn muốn bằng ngôn ngữ tự nhiên và để AI tạo ra, giải thích hoặc tái cấu trúc mã cho bạn. Imbrace SDK đi kèm với tệp [`llms.txt`](https://engineer.imbrace.co/llms.txt) để bất kỳ công cụ AI nào cũng có thể hiểu ngay SDK mà không bịa ra tên phương thức hoặc cấu trúc tham số.
+
+Để coding agent xây dựng một ứng dụng **chạy trên iMBrace** (được host tại `<dashboard host>/<org>/<app>/`), xem [Xây dựng và host ứng dụng trên iMBrace](#build-and-host-an-app-on-imbrace) bên dưới.
 
 ## Thiết lập
 
@@ -35,7 +37,7 @@ IMBRACE_API_KEY=your_api_key_here
 IMBRACE_ORGANIZATION_ID=your_org_id_here
 ```
 
-Xem [Xác thực](/sdk/authentication/) để biết khi nào nên sử dụng API Key so với Access Token, và [Hướng dẫn Thiết lập](/getting-started/setup/#get-an-api-key) để biết cách lấy API key.
+Xem [Xác thực](/sdk/authentication/) để biết khi nào nên sử dụng API Key so với Access Token, và [Lấy API Key](/guides/api-key/) để biết cách lấy API key. ID tổ chức là tùy chọn với hầu hết các lời gọi, nhưng chat với AI agent và document AI vẫn cần nó ngay cả khi dùng API key.
 
 **3. Khởi tạo client**
 
@@ -65,7 +67,7 @@ client = ImbraceClient(
 
 **4. Lấy `llms.txt`**
 
-Tải xuống hoặc sao chép tệp tại [`https://developer.imbrace.co/llms.txt`](https://developer.imbrace.co/llms.txt) và đưa nó vào công cụ AI của bạn (xem [Cách sử dụng](#how-to-use-it) bên dưới).
+Tải xuống hoặc sao chép tệp tại [`https://engineer.imbrace.co/llms.txt`](https://engineer.imbrace.co/llms.txt) và đưa nó vào công cụ AI của bạn (xem [Cách sử dụng](#how-to-use-it) bên dưới).
 
 ---
 
@@ -73,22 +75,22 @@ Tải xuống hoặc sao chép tệp tại [`https://developer.imbrace.co/llms.t
 
 `llms.txt` là một tệp văn bản thuần (tương tự `robots.txt`) cung cấp cho các mô hình AI một bản tóm tắt chính xác, nhỏ gọn về thư viện — các client, resource, xác thực và các mẫu phổ biến của nó. Khi bạn dán nó vào cửa sổ ngữ cảnh AI, mô hình đã biết SDK và có thể viết mã chính xác ngay lần đầu tiên.
 
-**URL tệp:** [`https://developer.imbrace.co/llms.txt`](https://developer.imbrace.co/llms.txt)
+**URL tệp:** [`https://engineer.imbrace.co/llms.txt`](https://engineer.imbrace.co/llms.txt)
 
 ## Cách sử dụng
 
-### Claude (claude.ai or Claude Code)
+### Claude (claude.ai hoặc Claude Code)
 
 1. Mở một cuộc hội thoại mới.
 2. Dán nội dung của `llms.txt` ở đầu tin nhắn của bạn, sau đó mô tả tác vụ của bạn:
 
 ```
 <context>
-[dán llms.txt vào đây]
+[paste llms.txt here]
 </context>
 
-Viết một đoạn mã TypeScript để stream phản hồi chat từ trợ lý "asst_abc"
-và in mỗi delta văn bản ra console.
+Write a TypeScript snippet that streams a chat response from assistant "asst_abc"
+and prints each text delta to the console.
 ```
 
 ### Cursor / VS Code Copilot
@@ -96,9 +98,9 @@ và in mỗi delta văn bản ra console.
 Thêm URL vào ngữ cảnh AI của bạn qua **@ docs** hoặc tính năng "thêm ngữ cảnh" tương đương trong IDE của bạn. Cursor hỗ trợ `@URL` trực tiếp:
 
 ```
-@https://developer.imbrace.co/llms.txt
+@https://engineer.imbrace.co/llms.txt
 
-Làm thế nào để tải tệp lên và kích hoạt xử lý embedding?
+How do I upload a file to my AI agent's knowledge (RAG files)?
 ```
 
 ### Bất kỳ LLM nào khác
@@ -110,9 +112,9 @@ Sao chép nội dung tệp thô và dán nó ở đầu prompt của bạn trư�
 Khi AI đã có ngữ cảnh `llms.txt`, hãy thử các prompt như:
 
 - *"Chỉ cho tôi cách tạo AI agent và stream phản hồi chat trong Python."*
-- *"Tạo mã TypeScript để liệt kê tất cả các tệp embedding và xóa những tệp có trạng thái `error`."*
+- *"Tạo mã TypeScript để liệt kê các tệp RAG của tôi và xóa những tệp có trạng thái `error`."*
 - *"Sự khác biệt giữa `streamChat` và `streamSubAgentChat` là gì?"*
-- *"Viết một proxy xác thực Express.js cho Chat Client, theo mẫu trong hướng dẫn Tích hợp."*
+- *"Viết một API route Next.js liệt kê các board của tôi, theo mẫu trong hướng dẫn Tích hợp."*
 
 <Aside type="tip">
 Đối với các phiên dài, hãy ghim `llms.txt` như một **system prompt** hoặc **project instruction** để nó áp dụng tự động cho mọi tin nhắn.
@@ -137,10 +139,54 @@ imbrace workflow list --json
 
 # Tác nhân trích xuất Document AI
 imbrace document-ai list --json
+
+# Board DataIQ v2
+imbrace dataiq boards list --json
 ```
 
-Các lệnh resource (`data-board`, `ai-agent`, `workflow`, `document-ai`, `orchestrator`, `guardrail`) hỗ trợ `--json` để có đầu ra dạng máy đọc được. Mọi lệnh đều hỗ trợ `-h` / `--help` để xem hướng dẫn sử dụng. Xem [Lệnh CLI](/cli/commands/) để biết tài liệu tham khảo đầy đủ.
+Các lệnh resource (`data-board`, `dataiq`, `ai-agent`, `workflow`, `document-ai`, `orchestrator`, `guardrail`) hỗ trợ `--json` để có đầu ra dạng máy đọc được. Mọi lệnh đều hỗ trợ `--help` để xem hướng dẫn sử dụng, và `imbrace docs` in ra tài liệu tham khảo dành cho LLM của chính CLI. Xem [Lệnh CLI](/cli/commands/) để biết tài liệu tham khảo đầy đủ.
 
 ## Giữ nó luôn cập nhật
 
 Tệp được tạo lại mỗi lần phát hành. Tải lại URL nếu bạn nâng cấp SDK để nhận các phương thức mới hoặc chữ ký đã thay đổi.
+
+## Xây dựng và host ứng dụng trên iMBrace
+
+Các phần trên nói về việc tự viết mã dùng SDK. Để coding agent xây dựng cả một ứng dụng **chạy trên iMBrace**, hãy dùng [`imbrace-vibe-code`](https://www.npmjs.com/package/imbrace-vibe-code), một CLI trên npm (Node.js 18 trở lên). CLI này tải mã nguồn của ứng dụng (React/Vite + Hono, một trang tĩnh, hoặc từng function Python / Node.js / Go riêng lẻ) lên cụm Fission đứng sau một iMBrace dashboard; cụm sẽ build ứng dụng, không cần build cục bộ và không cần Docker image. Ứng dụng được phục vụ trên host của dashboard, dưới tổ chức của nó:
+
+```
+https://<dashboard host>/<org>/<app>/         UI
+https://<dashboard host>/<org>/<app>/api/...  API
+```
+
+Ví dụ `https://cloud.imbrace.co/<org>/<app>/` trên iMBrace Cloud hoặc `https://sandbox.imbrace.co/<org>/<app>/` trên sandbox.
+
+**Với coding agent** (Claude Code, Cursor, Codex — cần có terminal):
+
+- Dán `Read https://engineer.imbrace.co/skill.md and help me get started with iMBrace`. [`/skill.md`](https://engineer.imbrace.co/skill.md) là hướng dẫn đi kèm trong gói `imbrace-vibe-code` mới nhất.
+- Hoặc kết nối [MCP server](/mcp/overview/#vibe-code) hay cài [Agent Toolkit](/mcp/agent-toolkit/) rồi chỉ cần yêu cầu, ví dụ *"Làm trang đặt lịch cho tiệm spa của tôi và host nó trên iMBrace"*. Chúng chỉ cho agent tới CLI đã cài và hướng dẫn đi kèm của CLI.
+
+Agent hỏi tên ứng dụng và iMBrace bạn dùng trước khi tạo bất cứ thứ gì, và đăng nhập cho bạn bằng một đường link trình duyệt. Agent không bao giờ hỏi API key hay mật khẩu.
+
+**Các lệnh**, nếu bạn tự chạy:
+
+```bash
+npm install -g imbrace-vibe-code
+imbrace-vibe-code login --env cloud          # hoặc --env sandbox, hoặc --domain <your dashboard address>
+imbrace-vibe-code create my-app --template imbrace-app
+cd my-app
+npm run setup
+npm run login -- --env cloud                 # cùng lựa chọn như trên: ghi key, iMBrace và org vào dự án
+npm run deploy -- --name my-app --yes        # in địa chỉ của ứng dụng ở dòng `open`
+imbrace-vibe-code apps                       # các ứng dụng của bạn và URL của chúng
+imbrace-vibe-code --help                     # mọi lệnh, và hướng dẫn đi kèm phiên bản này
+```
+
+- `login` in ra một đường link tới trang đăng nhập riêng của môi trường; bạn đăng nhập và chọn tổ chức, và CLI giữ một API key của tổ chức hành động thay bạn (hiệu lực 90 ngày, được liệt kê trong dashboard tại mục External) trong `~/.imbrace-vibe-code-credentials.json`.
+- `--env` chỉ chọn nơi đăng nhập. `deploy` đi tới iMBrace mà dự án `imbrace-app` đã đăng nhập (`npm run login` trong dự án), hoặc tới `--your-server <dashboard host>` với bất kỳ thư mục nào khác (khi đó cần thêm `--org <org>`). Luôn đặt một trong hai: nếu không, CLI sẽ quay về server mặc định có sẵn của nó, vốn không phải iMBrace của bạn. `imbrace-vibe-code config` cho biết đích đến và nguồn của nó.
+- Trên iMBrace Cloud, trước khi deploy CLI sẽ kiểm tra xem tổ chức đã phê duyệt ứng dụng chưa; việc phê duyệt do Super Admin của tổ chức thực hiện trong dashboard.
+- Hãy đưa cho mọi người dòng `open` mà `deploy` in ra. Frontend phải dùng URL tương đối (`fetch("api/todos")`, không phải `fetch("/api/todos")`), vì ứng dụng nằm dưới `/<org>/<app>/`.
+
+<Aside type="note">
+`imbrace-vibe-code-v2` vẫn còn trên npm. Đó là dòng cũ, cấp cho mỗi ứng dụng một domain `<app>.apps.<env>.imbrace.co` riêng; các địa chỉ đó không còn phân giải được nữa. Hướng dẫn của `imbrace-vibe-code` coi v2 là đã được thay thế và giải thích cách chuyển một dự án v2 (mã của ứng dụng không đổi, địa chỉ của nó thì đổi).
+</Aside>

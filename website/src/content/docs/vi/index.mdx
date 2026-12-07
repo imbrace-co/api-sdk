@@ -31,16 +31,16 @@ import AgentSkill from "../../../components/AgentSkill.astro";
 
 <CardGrid>
   <Card title="An toàn kiểu dữ liệu" icon="approve-check-circle">
-    Đầy đủ định nghĩa TypeScript và type hint Python trên tất cả 27+ resource
-    namespaces. Phát hiện lỗi ở thời điểm biên dịch, không phải lúc chạy.
+    Đầy đủ định nghĩa TypeScript và type hint Python trên 40 resource
+    namespace. Phát hiện lỗi ở thời điểm biên dịch, không phải lúc chạy.
   </Card>
   <Card title="Tự động thử lại & Phục hồi" icon="random">
-    Exponential backoff tích hợp sẵn cho các phản hồi 429 và 5xx. Không cần cấu
-    hình — ứng dụng của bạn luôn hoạt động dưới tải.
+    Exponential backoff tích hợp sẵn: 429 và 503 được thử lại với mọi lời gọi, các
+    lỗi 5xx khác và lỗi mạng với các lời gọi an toàn (kiểu GET). Không cần cấu hình.
   </Card>
-  <Card title="Xác thực 3 tầng" icon="setting">
-    API Key, JWT Bearer, và access token cũ — tất cả đều được xử lý tự động.
-    Chuyển đổi chiến lược xác thực mà không cần thay đổi logic nghiệp vụ.
+  <Card title="Hai loại thông tin xác thực" icon="setting">
+    API key (`api_...`) cho server, script và CI, hoặc access token theo từng
+    người dùng (`acc_...`) cho ứng dụng mà mỗi người dùng tự đăng nhập. Cả hai đều dùng cùng một client.
   </Card>
   <Card title="Async-first Python" icon="rocket">
     `AsyncImbraceClient` song song cùng với client đồng bộ. Tích hợp vào FastAPI,
@@ -53,22 +53,22 @@ import AgentSkill from "../../../components/AgentSkill.astro";
 <AgentSkill
   titleTop="Nhờ AI agent"
   titleBottom="xây dựng trên iMBrace"
-  intro="Đưa cho Claude Code, Cursor hay bất kỳ coding agent nào một file skill, và nó sẽ hiểu iMBrace hoạt động ra sao."
-  detail="Từ đó agent tự tạo board, agent và workflow bằng cách gọi SDK thật với API key của bạn. Thử trên môi trường test trước khi chạy thật."
+  intro="Đưa cho Claude Code, Cursor hay bất kỳ coding agent nào một file skill, và nó sẽ biết cách xây dựng và host một ứng dụng trên iMBrace."
+  detail="Agent hỏi bạn tên ứng dụng và iMBrace của bạn, mời bạn đăng nhập qua trình duyệt (không cần sao chép API key), xây dựng ứng dụng trên board, agent và function của bạn, rồi triển khai nó dưới tổ chức của bạn trên host của dashboard (ví dụ sandbox.imbrace.co/acme/refunds/). Hãy thử trên iMBrace Sandbox trước khi chạy thật."
   promptBefore="Đọc"
-  promptAfter="và cài đặt iMBrace SDK cho tôi"
-  stepDone="Đã đọc skill & cài SDK"
-  stepAsk="Tạo agent xử lý yêu cầu hoàn tiền, dùng databoard làm dữ liệu"
-  stepResult="Đã tạo board, agent và workflow. Sẵn sàng để test."
+  promptAfter="và giúp tôi xây dựng một ứng dụng trên iMBrace"
+  stepDone="Đã đăng nhập & tạo dự án"
+  stepAsk="Tạo ứng dụng xử lý yêu cầu hoàn tiền, dùng một board làm dữ liệu"
+  stepResult="Đã triển khai: sandbox.imbrace.co/acme/refunds/"
   copyLabel="Sao chép prompt"
   copiedLabel="Đã sao chép!"
   openLabel="Mở SKILL.md"
-  hint="Đã kết nối MCP server iMBrace hoặc Agent Toolkit? Khỏi copy: chỉ cần nói với agent bạn muốn làm gì, hoặc chạy prompt vibe-code."
-  hintLink={{ label: "Xem cách dùng", href: "/vi/mcp/overview/#vibe-code" }}
+  hint="Bạn muốn tự viết code? Hãy dùng SDK với một API key. Muốn agent làm việc trực tiếp trên dữ liệu iMBrace của bạn? Hãy kết nối MCP server hoặc cài Agent Toolkit."
+  hintLink={{ label: "Chọn một hướng", href: "getting-started/overview/" }}
   features={[
-    { title: "Một dòng để bắt đầu", body: "Dán một prompt vào coding agent. Nó tự đọc skill và cài những gì cần thiết." },
-    { title: "Skill để đọc, SDK để chạy", body: "File skill dạy agent các khối xây dựng của iMBrace. SDK cho agent các lệnh để thao tác trên tài khoản của bạn." },
-    { title: "Kiểm thử trước khi ra mắt", body: "Để AI dựng và kiểm tra cấu hình trên tài khoản test trước khi đưa người dùng thật vào." },
+    { title: "Một dòng để bắt đầu", body: "Dán một prompt vào coding agent. Nó tự đọc skill và chạy CLI imbrace-vibe-code cho bạn." },
+    { title: "Đăng nhập qua trình duyệt", body: "Bạn đăng nhập vào iMBrace và chọn tổ chức của mình trên trình duyệt. Agent không bao giờ hỏi mật khẩu hay API key của bạn." },
+    { title: "Kiểm thử trước khi ra mắt", body: "Xây dựng và kiểm tra ứng dụng trên iMBrace Sandbox, rồi triển khai lên iMBrace Cloud cho người dùng thật." },
   ]}
 />
 
@@ -88,7 +88,7 @@ import AgentSkill from "../../../components/AgentSkill.astro";
 
     ```ts
     import { ImbraceClient } from "@imbrace/sdk";
-    const client = new ImbraceClient();
+    const client = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY });
     const me = await client.platform.getMe();
     ```
 
@@ -103,8 +103,9 @@ import AgentSkill from "../../../components/AgentSkill.astro";
     ```
 
     ```python
+    import os
     from imbrace import ImbraceClient
-    client = ImbraceClient()
+    client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"])
     me = client.platform.get_me()
     ```
 

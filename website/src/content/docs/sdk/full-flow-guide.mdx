@@ -50,7 +50,7 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
 
        const client = new ImbraceClient({
          apiKey:         process.env.IMBRACE_API_KEY,
-         organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // AI agent calls need it even with an API key
          env:            "cloud",
        })
        ```
@@ -62,7 +62,7 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
 
        client = ImbraceClient(
            api_key=os.environ["IMBRACE_API_KEY"],
-           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # AI agent chat sends it in the request body
            env="cloud",
        )
        ```
@@ -141,7 +141,7 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
      it only for agents that live behind your own code.
    </Aside>
 
-   `provider_id` and `model_id` are optional — the SDK auto-fills `{ provider_id: "default", model_id: "Default" }` when omitted. `"Default"` routes to whatever the org has configured as its system default model and is the org-portable choice. Pass them explicitly to override: `provider_id: "<uuid>"` to pin a custom LLM provider, or `model_id: "gpt-4o"` etc. — but a literal model name only works in orgs whose `default` provider actually exposes it. List your org's models with `client.ai.listModels()` (TypeScript) / `client.ai.list_models()` (Python) before hardcoding.
+   `provider_id` and `model_id` are optional — the SDK auto-fills `{ provider_id: "default", model_id: "Default" }` when omitted. `"Default"` routes to whatever the org has configured as its system default model and is the org-portable choice. Pass them explicitly to override: `provider_id: "<uuid>"` to pin a custom LLM provider, or `model_id: "gpt-4o"` etc. — but a literal model name only works in orgs whose `default` provider actually exposes it. List your org's providers and their models with `client.ai.listProviders()` (TypeScript) / `client.ai.list_providers()` (Python) before hardcoding.
 
    <Aside type="caution" title="Always pass streaming: true for chat UIs">
      Newly-created agents default to **`streaming: false`** on the server. With that default, `streamChat` returns the full reply as a single `text/plain` response — no `text-delta` events — so the `streamChatText` helper (and any other SSE parser) yields **zero chunks** and a chat UI shows nothing. Passing `streaming: true` at creation time makes the server emit the Vercel-AI-SDK UI-Message-Stream (`Content-Type: text/event-stream`) that `streamChatText` is designed to parse. You can also flip it later via `updateAiAgent(id, { streaming: true })`.
@@ -179,43 +179,46 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
    </Tabs>
 
    <Aside type="tip" title="Working with a non-streaming agent?">
-     If the agent has `streaming: false`, the server returns the full reply as one `text/plain` response — no `text-delta` events for `streamChatText` to parse, so it yields nothing. The pattern below handles both shapes by branching on `Content-Type`:
+     If the agent has `streaming: false`, the server returns the full reply as one `text/plain` response — no `text-delta` events for `streamChatText` to parse, so it yields nothing. The pattern below handles both kinds of agent by reading the agent's `streaming` flag first, so the message is sent only once:
 
      <Tabs syncKey="lang">
        <TabItem label="TypeScript">
          ```typescript
-         const res = await client.aiAgent.streamChat({
+         const body = {
            assistant_id: aiAgentId,
            messages: [{ role: "user", content: "How do I reset my password?" }],
-         })
-         if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`)
+         }
 
-         if ((res.headers.get("content-type") ?? "").includes("text/event-stream")) {
-           // streaming agent — re-parse via the SDK helper
-           for await (const chunk of client.aiAgent.streamChatText({ /* same body */ })) {
+         const agent = await client.chatAi.getAiAgent(aiAgentId)
+         if (agent.streaming) {
+           for await (const chunk of client.aiAgent.streamChatText(body)) {
              process.stdout.write(chunk)
            }
          } else {
-           process.stdout.write(await res.text())   // non-streaming agent
+           const res = await client.aiAgent.streamChat(body)  // error statuses throw AuthError / ApiError
+           process.stdout.write(await res.text())             // the whole reply as text/plain
          }
          ```
        </TabItem>
        <TabItem label="Python">
          ```python
-         res = client.ai_agent.stream_chat({
+         body = {
              "assistant_id": ai_agent_id,
              "messages": [{"role": "user", "content": "How do I reset my password?"}],
-         })
-         res.raise_for_status()
+         }
 
-         if "text/event-stream" in res.headers.get("content-type", ""):
-             for chunk in client.ai_agent.stream_chat_text({ "assistant_id": ai_agent_id, "messages": [...] }):
+         agent = client.chat_ai.get_ai_agent(ai_agent_id)
+         if agent.get("streaming"):
+             for chunk in client.ai_agent.stream_chat_text(body):
                  print(chunk, end="", flush=True)
          else:
-             print(res.text)
+             res = client.ai_agent.stream_chat(body)  # an httpx.Response
+             print(res.text)                          # the whole reply as text/plain
          ```
        </TabItem>
      </Tabs>
+
+     To branch on the response itself instead (one request, no agent lookup), see [AI Agent → Handling both streaming and non-streaming agents](/sdk/ai-agent/#handling-both-streaming-and-non-streaming-agents).
    </Aside>
 
 4. **Maintain conversation history (session ID)**
@@ -277,25 +280,25 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
 
 1. **Get your project ID**
 
-   Copy your Project ID from the Imbrace Dashboard → Workflows, or resolve it programmatically if your org already has flows:
+   Copy your Project ID from the Imbrace Dashboard → Workflows, or resolve it programmatically. `resolveProjectId()` asks the workflow engine for your organization's project, so it works before the org has any flows; on older engines without that route it falls back to the project of the first flow, and it throws if it finds none.
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       // Option A — hardcode from the Dashboard (recommended for new orgs)
-       const projectId = "your_project_id"
-
-       // Option B — resolve from an existing flow (throws if org has no flows yet)
+       // Option A — resolve it from the workflow engine
        const projectId = await client.workflows.resolveProjectId()
+
+       // Option B — hardcode the id from the Dashboard
+       // const projectId = "your_project_id"
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
-       # Option A — hardcode from the Dashboard (recommended for new orgs)
-       project_id = "your_project_id"
-
-       # Option B — resolve from an existing flow (throws if org has no flows yet)
+       # Option A — resolve it from the workflow engine
        project_id = client.workflows.resolve_project_id()
+
+       # Option B — hardcode the id from the Dashboard
+       # project_id = "your_project_id"
        ```
      </TabItem>
    </Tabs>
@@ -325,7 +328,7 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
 
 3. **Add a Webhook trigger and publish the flow**
 
-   A freshly created flow is in **DRAFT** with no trigger — the webhook URL doesn't exist yet, so `triggerFlow` would 404. Add the Webhook piece as the trigger, then publish:
+   A freshly created flow is in **DRAFT** with no trigger — the webhook URL doesn't exist yet, so `triggerFlow` would 404. Add the Webhook piece as the trigger, then publish. Every key in `input` needs a matching `propertySettings` entry, or the engine rejects the operation (in TypeScript, `buildFlow` fills these in for you — see [Workflows → Flow Builder](/sdk/workflows/#flow-builder--buildflow--addsteps)):
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
@@ -343,7 +346,7 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
              pieceVersion: "0.1.24",
              triggerName: "catch_webhook",
              input: { authType: "none" },
-             propertySettings: {},
+             propertySettings: { authType: { type: "MANUAL" } },
            },
          },
        })
@@ -370,7 +373,7 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
                    "pieceVersion": "0.1.24",
                    "triggerName": "catch_webhook",
                    "input": {"authType": "none"},
-                   "propertySettings": {},
+                   "propertySettings": {"authType": {"type": "MANUAL"}},
                },
            },
        })
@@ -429,14 +432,12 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
 
    Open your AI agent in the Imbrace dashboard, go to **Tools → Workflows**, and attach the flow. The AI agent will be able to trigger it during a conversation when appropriate.
 
-   Alternatively, update the AI agent to reference the workflow by name:
+   Alternatively, attach it from code. `updateAiAgent` changes only the fields you pass; the SDK re-sends every other field from the current agent:
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
        await client.chatAi.updateAiAgent(aiAgentId, {
-         name: "Support Bot",
-         workflow_name: "support_bot_v1",
          workflow_function_call: [{ flow_id: flow.id, description: "Update CRM on new lead" }],
        })
        ```
@@ -444,8 +445,6 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
      <TabItem label="Python">
        ```python
        client.chat_ai.update_ai_agent(ai_agent_id, {
-           "name": "Support Bot",
-           "workflow_name": "support_bot_v1",
            "workflow_function_call": [
                {"flow_id": flow["id"], "description": "Update CRM on new lead"}
            ],
@@ -492,20 +491,18 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
+       // organization_id defaults to your org, parent_folder_id to "root" (top level)
        const folder = await client.boards.createFolder({
          name: "Product Documentation",
-         organization_id: process.env.IMBRACE_ORGANIZATION_ID,
-         parent_id: "root",
        })
        console.log("Folder ID:", folder._id)
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
+       # organization_id defaults to your org, parent_folder_id to "root" (top level)
        folder = client.boards.create_folder({
            "name": "Product Documentation",
-           "organization_id": os.environ.get("IMBRACE_ORGANIZATION_ID"),
-           "parent_id": "root",
        })
        print("Folder ID:", folder["_id"])
        ```
@@ -523,10 +520,9 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
        const formData = new FormData()
        formData.append("file", new Blob([fileBuffer], { type: "application/pdf" }), "faq.pdf")
        formData.append("folder_id", folder._id)
-       formData.append("organization_id", process.env.IMBRACE_ORGANIZATION_ID ?? "")
 
        const uploaded = await client.boards.uploadFile(formData)
-       console.log("File uploaded:", uploaded.file_id)
+       console.log("File uploaded:", uploaded.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -537,24 +533,21 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
        files = {
            "file": (path.name, path.read_bytes(), "application/pdf"),
            "folder_id": (None, folder["_id"]),
-           "organization_id": (None, os.environ.get("IMBRACE_ORGANIZATION_ID")),
        }
        uploaded = client.boards.upload_file(files)
-       print("File uploaded:", uploaded.get("file_id") or uploaded.get("_id"))
+       print("File uploaded:", uploaded["id"])
        ```
      </TabItem>
    </Tabs>
 
 3. **Attach the folder to the AI agent**
 
-   Pass the folder `_id` in `folder_ids` — the AI agent retrieves from every file in that folder. Use `board_ids` to attach a CRM data-board (its items become a knowledge source — see [Resources → Boards & items](/sdk/databoard/#items)). The legacy `knowledge_hubs` field is deprecated.
+   Pass the folder `_id` in `folder_ids` — the AI agent retrieves from every file in that folder. Use `board_ids` to attach a CRM data-board (its items become a knowledge source — see [Data Boards → Items](/sdk/databoard/#items)). The legacy `knowledge_hubs` field is deprecated.
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
        await client.chatAi.updateAiAgent(aiAgentId, {
-         name: "Support Bot",
-         workflow_name: "support_bot_v1",
          folder_ids: [folder._id],
          // board_ids: [boardId],  // optional: attach a CRM data-board too
        })
@@ -563,8 +556,6 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
      <TabItem label="Python">
        ```python
        client.chat_ai.update_ai_agent(ai_agent_id, {
-           "name": "Support Bot",
-           "workflow_name": "support_bot_v1",
            "folder_ids": [folder["_id"]],
            # "board_ids": [board_id],  # optional: attach a CRM data-board too
        })
@@ -580,9 +571,9 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
        // Search folders
        const folders = await client.boards.searchFolders({ q: "Product" })
 
-       // Get folder with contents
+       // Get folder with contents: { folder, subfolders, files }
        const contents = await client.boards.getFolderContents(folder._id)
-       console.log("Files:", contents.files?.length)
+       console.log("Files:", (contents.files as unknown[] | undefined)?.length)
 
        // Rename a folder
        await client.boards.updateFolder(folder._id, { name: "Product Docs v2" })
@@ -634,7 +625,7 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
          name: "Sales Pipeline",
          description: "Track all active deals",
        })
-       console.log("Board ID:", board._id)
+       console.log("Board ID:", board.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -650,18 +641,18 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
 
 2. **Add a custom field**
 
-   Field types are `ShortText`, `LongText`, `Number`, `Dropdown`, `Date`, `Checkbox`, etc. `createField` returns the newly-created field. To inspect all fields on the board, fetch the board separately.
+   Field types include `ShortText`, `LongText`, `Number`, `Email`, `Date`, `SingleSelection`, `MultipleSelection`, `Checkbox`, etc. `createField` returns the newly-created field. To inspect all fields on the board, fetch the board separately.
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.createField(board._id, {
+       await client.boards.createField(board.id, {
          name: "Company",
          type: "ShortText",
        })
 
        // Boards auto-create an identifier field — fetch the board to see all fields
-       const boardWithFields = await client.boards.get(board._id) as any
+       const boardWithFields = await client.boards.get(board.id) as any
        const identifierField = boardWithFields.fields?.find((f: any) => f.is_identifier)
        ```
      </TabItem>
@@ -686,12 +677,12 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       const item = await client.boards.createItem(board._id, {
+       const item = await client.boards.createItem(board.id, {
          fields: [
            { board_field_id: identifierField._id, value: "Acme Corp" },
          ],
        })
-       console.log("Item ID:", item._id)
+       console.log("Item ID:", item.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -712,38 +703,39 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
      <TabItem label="TypeScript">
        ```typescript
        // Paginate through items
-       const { data: items } = await client.boards.listItems(board._id, { limit: 20, skip: 0 })
+       const { data: items } = await client.boards.listItems(board.id, { limit: 20, skip: 0 })
 
-       // Full-text search
-       const { data: results } = await client.boards.search(board._id, {
+       // Full-text search — returns { success, message: { hits, estimatedTotalHits, ... } }
+       const { message } = await client.boards.search(board.id, {
          q: "Acme",
          limit: 10,
        })
+       const hits = message.hits
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
        # Paginate through items
-       items = client.boards.list_items(board["_id"], limit=20, skip=0)
+       items = client.boards.list_items(board["_id"], limit=20, skip=0).get("data", [])
 
-       # Full-text search
-       results = client.boards.search(board["_id"], q="Acme", limit=10)
+       # Full-text search — returns {"success", "message": {"hits", "estimatedTotalHits", ...}}
+       hits = client.boards.search(board["_id"], q="Acme", limit=10)["message"]["hits"]
        ```
      </TabItem>
    </Tabs>
 
 5. **Update and delete items**
 
-   Update uses `{ data: [{ key, value }] }` (note: `key`, not `board_field_id`):
+   Update takes `{ data: [{ key, value }] }` (note: `key`, not `board_field_id`) or `{ fields: { [fieldId]: value } }`:
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.updateItem(board._id, item._id, {
+       await client.boards.updateItem(board.id, item.id, {
          data: [{ key: identifierField._id, value: "Acme Corp — Closed Won" }],
        })
 
-       await client.boards.deleteItem(board._id, item._id)
+       await client.boards.deleteItem(board.id, item.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -762,7 +754,7 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       const csv = await client.boards.exportCsv(board._id)
+       const csv = await client.boards.exportCsv(board.id)
        // csv is a string — write to a file or send as a download
        ```
      </TabItem>
@@ -781,7 +773,7 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
 ### Next steps
 
 - [Resources →](/sdk/resources/) — per-namespace method reference for all four workflows
-- [AI Agent →](/sdk/ai-agent/) — deeper dive into `streamChat`, embeddings, and parquet
+- [AI Agent →](/sdk/ai-agent/) — deeper dive into `streamChat`, tracing, and parquet
 - [Workflows →](/sdk/workflows/) — flow operations, MCP servers, and run history
 - [Document AI →](/sdk/document-ai/) — AI-powered document parsing and extraction
 - [Data Board →](/sdk/databoard/) — board fields, items, search, segments, and CSV

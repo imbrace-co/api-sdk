@@ -78,7 +78,7 @@ Các giá trị `resource` thường gặp:
 
 ## Xuất toàn bộ
 
-`iterate()` duyệt qua mọi mục khớp điều kiện, từng trang một, mới nhất trước.
+`iterate()` duyệt qua mọi mục khớp điều kiện, từng trang một (100 mục mỗi trang trừ khi bạn truyền `limit`), mới nhất trước, theo `pagination.nextCursor`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -228,7 +228,7 @@ Thời gian dài hơn được áp dụng ngay (`outcome: "increased"`). Thời 
 | Tải về, khôi phục, gia hạn, trả về | Admin |
 | Thay đổi thời gian lưu giữ | Owner của tổ chức hoặc admin |
 
-Các trường hợp bị từ chối trả về lỗi kèm `code`, ví dụ `live_month` (409: tháng đó vẫn đang hoạt động), `not_archived` (404), `purged` (410), `not_restored` (409).
+Khi bị từ chối, SDK ném `ApiError` với mã trạng thái HTTP trong `statusCode` (Python: `status_code`); body của response, có kèm trong thông báo lỗi, chứa một `code`, ví dụ `live_month` (409: tháng đó vẫn đang hoạt động), `not_archived` (404), `purged` (410), `not_restored` (409). Nếu thiếu quyền (401/403), SDK ném `AuthError` thay vào đó.
 
 ---
 

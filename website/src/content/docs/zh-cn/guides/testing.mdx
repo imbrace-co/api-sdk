@@ -15,12 +15,13 @@ cd py
 pip install -e ".[dev]"
 ```
 
-创建 `py/.env`（仅集成测试需要）：
+创建 `py/.env`（仅集成测试需要）。集成测试针对 `develop` 环境运行（iMBrace 内部使用，需要 VPN），因此 API Key 必须是在 `develop` 上签发的：
 
 ```env
 IMBRACE_API_KEY=api_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
+IMBRACE_GATEWAY_URL=https://app-gateway.dev.imbrace.co
 IMBRACE_ORGANIZATION_ID=org_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+# 可选，用于访问令牌测试：IMBRACE_ACCESS_TOKEN=acc_...
 ```
 
 ### TypeScript SDK
@@ -117,11 +118,13 @@ npx vitest run tests/unit/resources/contacts.test.ts
 npm run test:watch
 ```
 
-### 运行全部（单元 + 本地测试）
+### 运行所有测试文件
 
 ```bash
 npm run test:all
 ```
+
+`test:all` 就是对整个 `ts/` 文件夹执行 `vitest run`，因此它也会包含 `ts/__tests__/`。如果只想运行单元测试套件，请使用 `npm test`。
 
 > TypeScript 集成测试尚未可用 — 请参见 [`py/tests/integration/`](https://github.com/imbrace-co/api-sdk/tree/main/py/tests/integration) 获取实时 API 检查，或 [`test/test-local-pkg/ts/`](https://github.com/imbrace-co/api-sdk/tree/main/test/test-local-pkg/ts) 获取手动实时测试脚本。
 

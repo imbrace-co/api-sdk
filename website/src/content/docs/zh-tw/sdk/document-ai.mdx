@@ -13,7 +13,7 @@ SDK 公開四個命名空間：
 - **`client.documentModels` / `client.document_models`** — DocIQ 的文件模型：要擷取哪些欄位、結果寫入哪張數據表、分類和擷取設定
 - **`client.documentAi` / `client.document_ai`** — 基於 agent 的文件處理、佇列工作、agent CRUD 和端到端編排
 
-請先初始化用戶端（請參閱[安裝](/sdk/installation/)或[快速入門](/sdk/quick-start/)）。
+請先初始化用戶端（請參閱[安裝](/sdk/installation/)或[快速入門](/sdk/quick-start/)）。使用 API 金鑰時，也請把 `organizationId` 傳給 TypeScript 用戶端：它會以 `x-organization-id` 送出，而 chat-ai（`chatAi`、`documentAi`）即使使用金鑰也需要這個標頭。Python SDK 只在使用存取權杖時才會送出該標頭；使用 API 金鑰時，組織只能透過 `process_document`、`process` 和 `suggest_schema` 放進請求本文的 `organization_id` 參數傳到伺服器。
 
 ---
 
@@ -142,6 +142,8 @@ res = client.dociq.create_model_from_submission(submission_id, "Purchase order",
 ## `client.chatAi` — 處理文件
 
 ### 列出可用模型
+
+`listDocumentModels()` 會回傳該組織已設定的 LLM 供應商及其模型。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -534,7 +536,7 @@ result = client.document_ai.process(
 
 ## `client.documentAi` — 代理 CRUD
 
-Document AI Agent 儲存指示和模型設定以供重複使用。要擷取的欄位不放在 agent 上，而是定義為[文件模型](#clientdocumentmodels--document-models-dociq)，透過 `boardId` 傳入。
+Document AI Agent 儲存指示和模型設定以供重複使用。要擷取的欄位不放在 agent 上，而是定義為[文件模型](#clientdocumentmodels--document-models-dociq)，透過 `boardId` 傳入。類型為 `document_ai` 的 agent 已從 web 應用程式中停用；新的開發一般改用 [`client.dociq`](#clientdociq--upload-and-extract-dociq) 搭配文件模型。
 
 ### 列出 agent
 
@@ -603,9 +605,11 @@ agent = client.document_ai.create_agent(
 </TabItem>
 </Tabs>
 
-傳入 `schema` 會擲回錯誤：後端不會在 agent 上儲存結構定義。請改用[文件模型](#clientdocumentmodels--document-models-dociq)定義欄位。
+SDK 會設定 `agent_type: "document_ai"`；`provider_id` 預設為 `"system"`，`workflow_name` 預設為 `"document_extraction"`。傳入 `schema` 會擲回錯誤（Python：`ValueError`）：後端不會在 agent 上儲存結構定義。請改用[文件模型](#clientdocumentmodels--document-models-dociq)定義欄位。
 
 ### 更新 agent
+
+伺服器在更新時會取代整個 agent，因此 SDK 會先讀取目前的 agent，再把您的欄位合併上去。傳入 `{ mergeMode: "replace" }`（Python 為 `merge_mode="replace"`）則會原樣送出您的請求本文。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -645,7 +649,7 @@ client.document_ai.delete_agent("agent_id")
 
 ## `client.documentAi` — 使用 Agent 處理
 
-使用已設定的 agent 處理文件（從 agent 查詢模型 + 指示）。
+使用已設定的 agent 處理文件（從 agent 查詢模型 + 指示；指示會以 `additionalInstructions` 送出）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -699,7 +703,7 @@ result = client.document_ai.process(
 
 ## `client.documentAi` — 建議結構定義
 
-透過分析範例文件自動提出 JSON 結構定義。
+透過分析範例文件自動提出 JSON 結構定義。此功能屬暫行性質：它會以要求視覺模型產出結構定義的提示詞呼叫 `process()`，因此提議的結構定義會放在結果的 `data` 中回傳。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -726,7 +730,7 @@ schema = client.document_ai.suggest_schema(
 
 ## `client.documentAi` — 完整建立（Orchestrator）
 
-端到端 Document AI agent 建立（iMBRACE webapp 的做法）：建立包含提取結構定義的 board，然後建立與該 board 關聯的 UseCase + AI Agent。
+端到端 Document AI agent 建立（web 應用程式過去建立 Document AI agent 時使用的流程）：建立一個 `General` board 並將每個結構定義欄位加入其中，然後建立與該 board 關聯的 UseCase + AI Agent（`document_ai.board_id`）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -797,29 +801,34 @@ print(result["ai_agent_id"])   # 建立的 AI Agent 的 UUID
 <Tabs syncKey="lang">
 <TabItem label="AsyncImbraceClient">
 ```python
+import asyncio
+import os
 from imbrace import AsyncImbraceClient
 
-async with AsyncImbraceClient() as client:
-    # 直接處理（chat_ai）
-    models = await client.chat_ai.list_document_models()
-    result = await client.chat_ai.process_document(
-        model_name="gpt-4o",
-        url="https://example.com/invoice.pdf",
-        organization_id="org_xxx",
-    )
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        # 直接處理（chat_ai）
+        models = await client.chat_ai.list_document_models()
+        result = await client.chat_ai.process_document(
+            model_name="gpt-4o",
+            url="https://example.com/invoice.pdf",
+            organization_id="org_xxx",
+        )
 
-    # 基於 agent 的處理（document_ai）
-    agents = await client.document_ai.list_agents(document_ai_only=True)
-    result2 = await client.document_ai.process(
-        agent_id=agents[0]["_id"],
-        url="https://example.com/receipt.pdf",
-        organization_id="org_xxx",
-    )
-    if result2.get("job_id"):
-        job = await client.document_ai.get_job(result2["job_id"])
+        # 基於 agent 的處理（document_ai）
+        agents = await client.document_ai.list_agents(document_ai_only=True)
+        result2 = await client.document_ai.process(
+            agent_id=agents[0]["_id"],
+            url="https://example.com/receipt.pdf",
+            organization_id="org_xxx",
+        )
+        if result2.get("job_id"):
+            job = await client.document_ai.get_job(result2["job_id"])
 
-    # 文件模型（document_models）
-    models = await client.document_models.list(type="DocumentAI")
+        # 文件模型（document_models）
+        doc_models = await client.document_models.list(type="DocumentAI")
+
+asyncio.run(main())
 ```
 </TabItem>
 </Tabs>
@@ -828,6 +837,6 @@ async with AsyncImbraceClient() as client:
 
 ## 參閱
 
-- [文件模型](/zh-tw/learn/build-it-well/document-models/) — 選擇 DocIQ 要擷取的內容
+- [文件模型](/learn/build-it-well/document-models/) — 選擇 DocIQ 要擷取的內容
 - [完整流程指南 §3 — 知識中心](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent) — 上傳檔案以供 RAG 使用
-- [AI Agent — 嵌入與知識庫](/sdk/ai-agent/#embeddings--knowledge-base) — 管理用於檢索的嵌入檔案
+- [AI Agent — RAG 檔案](/sdk/ai-agent/#rag-files) — 使用 `client.ai` 管理用於檢索的檔案

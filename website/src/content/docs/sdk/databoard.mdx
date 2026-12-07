@@ -9,6 +9,8 @@ Boards are the core data store for CRM pipelines — leads, deals, tasks, or any
 
 Initialize the client first (see [Installation](/sdk/installation/) or [Quick Start](/sdk/quick-start/)).
 
+Every call here goes to the data-board service (`<gateway>/data-board`). `client.dataiq` is a separate API (DataIQ v2, `<gateway>/data-board/v2`) with its own data; it is not covered on this page, and both can be used side by side.
+
 ---
 
 ## Board CRUD
@@ -91,11 +93,12 @@ progress = client.boards.get_import_progress("board_id")
 
 # CSV export
 csv = client.boards.export_csv("board_id")
+
+# CSV export via email
+client.boards.export_csv_via_mail("board_id", {"email": "user@example.com"})
 ```
 </TabItem>
 </Tabs>
-
-Note: `exportCsvViaMail` is TypeScript-only.
 
 ---
 
@@ -116,8 +119,9 @@ const lead = await client.boards.createItem("board_id", {
   ],
 });
 
-// updateItem uses { data: [{ key, value }] } — note `key`, not `board_field_id`
-await client.boards.updateItem("board_id", lead._id, {
+// updateItem takes { data: [{ key, value }] } — note `key`, not `board_field_id` —
+// or { fields: { [fieldId]: value } }
+await client.boards.updateItem("board_id", lead.id, {
   data: [{ key: "status_field_id", value: "qualified" }],
 });
 
@@ -138,7 +142,8 @@ lead = client.boards.create_item("board_id", {
     ],
 })
 
-# update_item uses {"data": [{"key", "value"}]} — note "key", not "board_field_id"
+# update_item takes {"data": [{"key", "value"}]} — note "key", not "board_field_id" —
+# or {"fields": {field_id: value}}
 client.boards.update_item("board_id", lead["_id"], {
     "data": [{"key": "status_field_id", "value": "qualified"}],
 })
@@ -149,9 +154,9 @@ client.boards.bulk_delete_items("board_id", {"ids": ["item_1", "item_2", "item_3
 </TabItem>
 </Tabs>
 
-### Conflict detection
+### Unique values (409)
 
-Conflict checks are now surfaced inline: `updateItem` returns HTTP `409 Conflict` when the row has been modified since the caller's last read — catch the resulting `ApiError` (`statusCode === 409`) instead of calling a separate endpoint.
+`createItem` and `updateItem` fail with HTTP `409 Conflict` when the value for a field marked unique already exists on another item of the board. Catch the resulting `ApiError` (`statusCode === 409` in TypeScript, `status_code == 409` in Python); there is no separate check endpoint.
 
 ### Linked items (related boards)
 
@@ -185,12 +190,16 @@ client.boards.unlink_items("board_id", "item_id", "related_board_id", {"relatedI
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const results = await client.boards.search("board_id", { q: "enterprise" });
+// Meilisearch-style envelope: { success, message: { hits, estimatedTotalHits, ... } }
+const results = await client.boards.search("board_id", { q: "enterprise", limit: 20 });
+const hits = results.message.hits;
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-results = client.boards.search("board_id", q="enterprise")
+# Meilisearch-style envelope: {"success", "message": {"hits", "estimatedTotalHits", ...}}
+results = client.boards.search("board_id", q="enterprise", limit=20)
+hits = results["message"]["hits"]
 ```
 </TabItem>
 </Tabs>
@@ -264,12 +273,13 @@ client.boards.delete_segment("board_id", segment["_id"])
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// Search
+// List all folders of the org, or search them
+const all = await client.boards.listFolders();
 const folders = await client.boards.searchFolders({ q: "contracts" });
 
-// CRUD
+// CRUD — createFolder fills organization_id (your org) and parent_folder_id ("root") when omitted
 const folder = await client.boards.getFolder("folder_id", { recursive: true });
-const newFolder = await client.boards.createFolder({ name: "Contracts", parent_id: "parent_id" });
+const newFolder = await client.boards.createFolder({ name: "Contracts", parent_folder_id: "parent_id" });
 await client.boards.updateFolder("folder_id", { name: "Renamed" });
 await client.boards.deleteFolders({ ids: ["folder_id_1", "folder_id_2"] });
 
@@ -279,12 +289,13 @@ const contents = await client.boards.getFolderContents("folder_id");
 </TabItem>
 <TabItem label="Python">
 ```python
-# Search
+# List all folders of the org, or search them
+all_folders = client.boards.list_folders()
 folders = client.boards.search_folders(q="contracts")
 
-# CRUD
+# CRUD — create_folder fills organization_id (your org) and parent_folder_id ("root") when omitted
 folder = client.boards.get_folder("folder_id", recursive=True)
-new_folder = client.boards.create_folder({"name": "Contracts", "parent_id": "parent_id"})
+new_folder = client.boards.create_folder({"name": "Contracts", "parent_folder_id": "parent_id"})
 client.boards.update_folder("folder_id", {"name": "Renamed"})
 client.boards.delete_folders(["folder_id_1", "folder_id_2"])
 
@@ -308,9 +319,12 @@ const newFile = await client.boards.createFile({ name: "report.pdf", folder_id: 
 await client.boards.updateFile("file_id", { name: "renamed.pdf" });
 await client.boards.deleteFiles({ ids: ["file_id_1", "file_id_2"] });
 
-// Upload and download
-const uploaded = await client.boards.uploadFile(formData);
-const response = await client.boards.downloadFile("file_id");
+// Upload (multipart: the file plus the target folder_id) and download
+const formData = new FormData();
+formData.append("file", pdfFile);
+formData.append("folder_id", "folder_id");
+const uploaded = await client.boards.uploadFile(formData);  // uploaded.id is the new file's id
+const response = await client.boards.downloadFile("file_id");  // raw fetch Response
 ```
 </TabItem>
 <TabItem label="Python">
@@ -322,9 +336,12 @@ new_file = client.boards.create_file({"name": "report.pdf", "folder_id": "folder
 client.boards.update_file("file_id", {"name": "renamed.pdf"})
 client.boards.delete_files(["file_id_1", "file_id_2"])
 
-# Upload and download
-uploaded = client.boards.upload_file(files={"file": open("report.pdf", "rb")})
-response = client.boards.download_file("file_id")
+# Upload (multipart: the file plus the target folder_id) and download
+uploaded = client.boards.upload_file(files={
+    "file": open("report.pdf", "rb"),
+    "folder_id": (None, "folder_id"),
+})  # uploaded["id"] is the new file's id
+response = client.boards.download_file("file_id")  # raw httpx.Response
 ```
 </TabItem>
 </Tabs>
@@ -385,39 +402,87 @@ preview = client.boards.get_link_preview("https://example.com")
 
 ## External Drive
 
-OneDrive / Google Drive integration for Knowledge Hub.
+OneDrive / Google Drive integration for Knowledge Hub. The drive type is `"onedrive"` or `"google-drive"`. Every list and download call needs the `sessionId` from `initiateDriveAuth`; to list a sub-folder pass `folderId` (OneDrive) or `parentId` (Google Drive).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// Initiate OAuth flow
-const { auth_url } = await client.boards.initiateDriveAuth("onedrive");
+// Which drive providers the server has configured: [{ provider, configured }]
+const providers = await client.boards.listDriveProviders();
+
+// Start the OAuth flow: send the user to auth_url, keep session_id
+const { auth_url, session_id } = await client.boards.initiateDriveAuth("onedrive");
+
+// connected stays false until the user has finished signing in
+const { connected } = await client.boards.getDriveSessionStatus("onedrive", session_id);
 
 // List remote folders and files
-const folders = await client.boards.listDriveFolders("onedrive");
-const files = await client.boards.listDriveFiles("onedrive", { folder_id: "remote_folder_id" });
+const folders = await client.boards.listDriveFolders("onedrive", { sessionId: session_id });
+const files = await client.boards.listDriveFiles("onedrive", { sessionId: session_id, folderId: "remote_folder_id" });
 
-// Download a remote file
-const response = await client.boards.downloadDriveFile("onedrive", { file_id: "remote_file_id" });
+// Download a remote file (raw fetch Response)
+const response = await client.boards.downloadDriveFile("onedrive", { sessionId: session_id, fileId: "remote_file_id" });
 
-// Session status (OneDrive only)
-const { status } = await client.boards.getOneDriveSessionStatus();
+// Turn syncing of a Knowledge Hub folder linked to a drive on or off, and check sync state
+await client.boards.setFolderSync("folder_id", true);
+const sync = await client.boards.getDriveSyncStatus("onedrive");
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-# Initiate OAuth flow
+# Which drive providers the server has configured: [{"provider", "configured"}]
+providers = client.boards.list_drive_providers()
+
+# Start the OAuth flow: send the user to auth_url, keep session_id
 auth = client.boards.initiate_drive_auth("onedrive")
+session_id = auth["session_id"]
+
+# connected stays False until the user has finished signing in
+status = client.boards.get_drive_session_status("onedrive", session_id)
 
 # List remote folders and files
-folders = client.boards.list_drive_folders("onedrive")
-files = client.boards.list_drive_files("onedrive", {"folder_id": "remote_folder_id"})
+folders = client.boards.list_drive_folders("onedrive", {"sessionId": session_id})
+files = client.boards.list_drive_files("onedrive", {"sessionId": session_id, "folderId": "remote_folder_id"})
 
-# Download a remote file
-response = client.boards.download_drive_file("onedrive", {"file_id": "remote_file_id"})
+# Download a remote file (raw httpx.Response)
+response = client.boards.download_drive_file("onedrive", {"sessionId": session_id, "fileId": "remote_file_id"})
 
-# Session status (OneDrive only)
-status = client.boards.get_onedrive_session_status()
+# Turn syncing of a Knowledge Hub folder linked to a drive on or off, and check sync state
+client.boards.set_folder_sync("folder_id", True)
+sync = client.boards.get_drive_sync_status("onedrive")
+```
+</TabItem>
+</Tabs>
+
+`getOneDriveSessionStatus(sessionId)` / `get_onedrive_session_status(session_id)` still work but are deprecated aliases of the `"onedrive"` session-status call.
+
+---
+
+## Team access
+
+Which boards and Knowledge Hub folders a team can read or write. Boards and folders open to the whole organization are only counted in `open`. Changing access is for organization owners and admins.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+// { team_id, boards: [{ id, name, access }], folders: [...], open: { boards, folders } }
+const access = await client.boards.getTeamAccess("team_id");
+
+await client.boards.updateTeamAccess("team_id", [
+  { kind: "board", id: "board_id", access: "write" },
+  { kind: "folder", id: "folder_id", access: "none" },
+]);
+```
+</TabItem>
+<TabItem label="Python">
+```python
+# {"team_id", "boards": [{"id", "name", "access"}], "folders": [...], "open": {"boards", "folders"}}
+access = client.boards.get_team_access("team_id")
+
+client.boards.update_team_access("team_id", [
+    {"kind": "board", "id": "board_id", "access": "write"},
+    {"kind": "folder", "id": "folder_id", "access": "none"},
+])
 ```
 </TabItem>
 </Tabs>

@@ -1,11 +1,13 @@
 ---
 title: Vibe Coding
-description: 將 llms.txt 放入你的 AI 程式設計助手（Claude、Cursor、Copilot 或任何 LLM 驅動的 IDE）中，更快地使用 Imbrace SDK。
+description: 將 llms.txt 放入你的 AI 程式設計助手，更快地使用 Imbrace SDK；並透過 imbrace-vibe-code 讓程式碼代理在 iMBrace 上建置並託管整個應用程式。
 ---
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-**Vibe Coding** 是指透過與 AI 助手協作來編寫程式碼 — 用淺白的語言描述您想要的內容，然後讓 AI 為您產生、解釋或重構程式碼。Imbrace SDK 隨附一個 [`llms.txt`](https://developer.imbrace.co/llms.txt) 檔案，讓任何 AI 工具都能立即理解 SDK，而不會憑空捏造方法名稱或參數形狀。
+**Vibe Coding** 是指透過與 AI 助手協作來編寫程式碼 — 用淺白的語言描述您想要的內容，然後讓 AI 為您產生、解釋或重構程式碼。Imbrace SDK 隨附一個 [`llms.txt`](https://engineer.imbrace.co/llms.txt) 檔案，讓任何 AI 工具都能立即理解 SDK，而不會憑空捏造方法名稱或參數形狀。
+
+若要讓程式碼代理建置一個**在 iMBrace 上執行**的應用程式（託管於 `<dashboard host>/<org>/<app>/`），請參閱下方的[在 iMBrace 上建置並託管應用程式](#build-and-host-an-app-on-imbrace)。
 
 ## 設定
 
@@ -35,7 +37,7 @@ IMBRACE_API_KEY=your_api_key_here
 IMBRACE_ORGANIZATION_ID=your_org_id_here
 ```
 
-請參閱[認證](/sdk/authentication/)以了解何時使用 API 金鑰與存取權杖，以及[設定指南](/getting-started/setup/#get-an-api-key)以了解如何取得 API 金鑰。
+請參閱[認證](/sdk/authentication/)以了解何時使用 API 金鑰與存取權杖，以及[取得 API 金鑰](/guides/api-key/)以了解如何取得 API 金鑰。大多數呼叫不需要組織 ID，但即使使用 API 金鑰，AI 代理聊天和 Document AI 仍然需要它。
 
 **3. 初始化用戶端**
 
@@ -65,7 +67,7 @@ client = ImbraceClient(
 
 **4. 取得 `llms.txt`**
 
-從 [`https://developer.imbrace.co/llms.txt`](https://developer.imbrace.co/llms.txt) 下載或複製檔案，然後將其放入您的 AI 工具中（請參閱下方的[如何使用](#how-to-use-it)）。
+從 [`https://engineer.imbrace.co/llms.txt`](https://engineer.imbrace.co/llms.txt) 下載或複製檔案，然後將其放入您的 AI 工具中（請參閱下方的[如何使用](#how-to-use-it)）。
 
 ---
 
@@ -73,7 +75,7 @@ client = ImbraceClient(
 
 `llms.txt` 是一個純文字檔案（類似 `robots.txt`），為 AI 模型提供一個簡潔、準確的函式庫摘要 — 包括其用戶端、資源、認證和常見模式。當您將其貼入 AI 上下文視窗時，模型已經了解 SDK，可以在第一次嘗試時就寫出正確的程式碼。
 
-**檔案 URL：** [`https://developer.imbrace.co/llms.txt`](https://developer.imbrace.co/llms.txt)
+**檔案 URL：** [`https://engineer.imbrace.co/llms.txt`](https://engineer.imbrace.co/llms.txt)
 
 ## 如何使用
 
@@ -84,7 +86,7 @@ client = ImbraceClient(
 
 ```
 <context>
-[在此貼上 llms.txt]
+[paste llms.txt here]
 </context>
 
 Write a TypeScript snippet that streams a chat response from assistant "asst_abc"
@@ -96,9 +98,9 @@ and prints each text delta to the console.
 透過 **@ docs** 或 IDE 中等效的「新增上下文」功能，將 URL 加入您的 AI 上下文。Cursor 直接支援 `@URL`：
 
 ```
-@https://developer.imbrace.co/llms.txt
+@https://engineer.imbrace.co/llms.txt
 
-How do I upload a file and trigger embedding processing?
+How do I upload a file to my AI agent's knowledge (RAG files)?
 ```
 
 ### 任何其他 LLM
@@ -109,10 +111,10 @@ How do I upload a file and trigger embedding processing?
 
 一旦 AI 有了 `llms.txt` 上下文，請嘗試以下提示詞：
 
-- *「示範如何用 Python 建立 AI agent 並串流聊天回應。」*
-- *「產生 TypeScript 程式碼，列出所有嵌入檔案並刪除狀態為 `error` 的檔案。」*
+- *「示範如何用 Python 建立 AI 代理並串流聊天回應。」*
+- *「產生 TypeScript 程式碼，列出我的 RAG 檔案並刪除狀態為 `error` 的檔案。」*
 - *「`streamChat` 和 `streamSubAgentChat` 有什麼差別？」*
-- *「依照整合指南的模式，為 Chat Client 撰寫一個 Express.js 認證代理。」*
+- *「依照整合指南的模式，撰寫一個列出我的 boards 的 Next.js API 路由。」*
 
 <Aside type="tip">
 在長時間的工作階段中，請將 `llms.txt` 固定為**系統提示詞**或**專案指示**，這樣它會自動套用於每一則訊息。
@@ -129,18 +131,62 @@ imbrace data-board list --json
 # 建立項目
 imbrace data-board create-item <boardId> --fields '<json>' --json
 
-# 列出 AI agent
+# 列出 AI 代理
 imbrace ai-agent list --json
 
 # 管理工作流程
 imbrace workflow list --json
 
-# Document AI 提取 agent
+# Document AI 擷取代理
 imbrace document-ai list --json
+
+# DataIQ v2 boards
+imbrace dataiq boards list --json
 ```
 
-資源指令（`data-board`、`ai-agent`、`workflow`、`document-ai`、`orchestrator`、`guardrail`）支援 `--json` 以輸出機器可讀的結果。每個指令都支援 `-h` / `--help` 檢視使用說明。請參閱 [CLI 指令](/cli/commands/)以取得完整參考。
+資源指令（`data-board`、`dataiq`、`ai-agent`、`workflow`、`document-ai`、`orchestrator`、`guardrail`）支援 `--json` 以輸出機器可讀的結果。每個指令都支援 `--help` 檢視使用說明，而 `imbrace docs` 會印出 CLI 自己的 LLM 參考文件。請參閱 [CLI 指令](/cli/commands/)以取得完整參考。
 
 ## 保持更新
 
 該檔案在每次發佈時都會重新產生。如果您升級 SDK，請重新擷取 URL 以取得新的方法或變更後的簽章。
+
+## 在 iMBrace 上建置並託管應用程式
+
+上面幾節說明的是針對 SDK 撰寫您自己的程式碼。若要讓程式碼代理建置一個**在 iMBrace 上執行**的完整應用程式，請使用 [`imbrace-vibe-code`](https://www.npmjs.com/package/imbrace-vibe-code)，這是 npm 上的一個 CLI（需要 Node.js 18 或更新版本）。它會把應用程式的原始碼（React/Vite + Hono、靜態網站，或單一的 Python / Node.js / Go 函式）上傳到 iMBrace 儀表板背後的 Fission 叢集；由叢集負責建置，不需要在本機建置，也不需要 Docker 映像檔。應用程式會在儀表板的主機上、其組織底下提供服務：
+
+```
+https://<dashboard host>/<org>/<app>/         UI
+https://<dashboard host>/<org>/<app>/api/...  API
+```
+
+例如在 iMBrace Cloud 上是 `https://cloud.imbrace.co/<org>/<app>/`，在 sandbox 上是 `https://sandbox.imbrace.co/<org>/<app>/`。
+
+**搭配程式碼代理**（Claude Code、Cursor、Codex — 需要終端機）：
+
+- 貼上 `Read https://engineer.imbrace.co/skill.md and help me get started with iMBrace`。[`/skill.md`](https://engineer.imbrace.co/skill.md) 是隨最新版 `imbrace-vibe-code` 套件附帶的指南。
+- 或者連線 [MCP 伺服器](/mcp/overview/#vibe-code)，或安裝 [Agent Toolkit](/mcp/agent-toolkit/)，然後直接提出要求，例如 *「為我的 spa 建立一個預約頁面，並託管在 iMBrace 上」*。它們會把代理導向已安裝的 CLI 及其內附的指南。
+
+代理在建立任何東西之前，會先詢問應用程式名稱以及您使用哪個 iMBrace，並透過瀏覽器連結讓您登入。它絕不會向您索取 API 金鑰或密碼。
+
+**指令**（如果您要自己執行）：
+
+```bash
+npm install -g imbrace-vibe-code
+imbrace-vibe-code login --env cloud          # 或 --env sandbox，或 --domain <您的儀表板位址>
+imbrace-vibe-code create my-app --template imbrace-app
+cd my-app
+npm run setup
+npm run login -- --env cloud                 # 與上面相同的選擇：把金鑰、iMBrace 與組織寫入專案
+npm run deploy -- --name my-app --yes        # 以 `open` 那一行印出應用程式的位址
+imbrace-vibe-code apps                       # 您的應用程式及其 URL
+imbrace-vibe-code --help                     # 所有指令，以及隨此版本附帶的指南
+```
+
+- `login` 會印出一個連到該環境自身登入頁面的連結；您登入並選擇組織後，CLI 會把一把代表您行事的組織 API 金鑰（有效期 90 天，列在儀表板的 External 底下）保存在 `~/.imbrace-vibe-code-credentials.json`。
+- `--env` 只決定在哪裡登入。`deploy` 會部署到 `imbrace-app` 專案所登入的 iMBrace（在專案中執行 `npm run login`），若是其他資料夾則部署到 `--your-server <dashboard host>`（此時還需要 `--org <org>`）。請務必設定其中之一：否則 CLI 會退回其內建的預設伺服器，而那並不是您的 iMBrace。`imbrace-vibe-code config` 會顯示目標以及它的來源。
+- 在 iMBrace Cloud 上，部署前會先檢查組織是否已核准該應用程式；核准由組織的 Super Admin 在儀表板中進行。
+- 把 `deploy` 印出的 `open` 那一行提供給使用者。前端必須使用相對 URL（`fetch("api/todos")`，而非 `fetch("/api/todos")`），因為應用程式位於 `/<org>/<app>/` 底下。
+
+<Aside type="note">
+`imbrace-vibe-code-v2` 仍在 npm 上。它是較舊的版本線，會為每個應用程式提供專屬的 `<app>.apps.<env>.imbrace.co` 網域；這些位址已無法解析。`imbrace-vibe-code` 的指南將 v2 視為已被取代，並說明如何遷移 v2 專案（應用程式的程式碼不變，改變的是它的位址）。
+</Aside>

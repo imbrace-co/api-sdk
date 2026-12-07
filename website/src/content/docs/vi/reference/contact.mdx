@@ -7,6 +7,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 `client.contacts` quản lý các liên hệ — khách hàng tiềm năng, khách hàng, hoặc người dùng giao tiếp qua các kênh của bạn. Mỗi liên hệ có thể có các hội thoại, comments, files, và lịch sử hoạt động liên kết.
 
+:::caution[Các method không khớp với channel-service]
+- `search` gửi `GET /contacts/_search`, nhưng service chỉ phục vụ `POST /contacts/_search` (body `{ query, limit?, offset? }`). Trong TypeScript, hãy dùng `client.api.channel.searchContacts({ body: { query: "alice" } })` thay thế.
+- `exportCsv` / `export_csv` (`/contacts/_export_csv`) và `uploadAvatar` / `upload_avatar` (`/contacts/_fileupload`) gọi tới các route mà service không phục vụ.
+- `markNotificationsRead` (TypeScript) gửi các ID dưới dạng `notification_id`; service lại đọc chúng từ `ids`, nên lệnh gọi sẽ đánh dấu **tất cả** thông báo là đã đọc, giống method Python.
+:::
+
 ---
 
 ## Schema
@@ -25,13 +31,29 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | `created_at` | string | ISO 8601 thời gian tạo |
 | `updated_at` | string | ISO 8601 thời gian cập nhật |
 
+`get` và `update` trả về liên hệ được bọc trong `{ data: Contact }`; `list` trả về `{ data: Contact[], total }`.
+
+### CreateContactInput
+
+Mọi trường đều tùy chọn; `channel_type` mặc định là `web`.
+
+| Trường | Kiểu | Mô tả |
+|-------|------|-------|
+| `display_name`, `first_name`, `last_name` | string | Tên |
+| `email`, `phone_number` | string | Thông tin liên lạc |
+| `channel_id`, `channel_type` | string | Kênh mà liên hệ thuộc về |
+| `time_zone`, `avatar_url`, `provider_user_id`, `bu_id` | string | Các thuộc tính khác |
+
 ### UpdateContactInput
 
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |-------|------|----------|-------|
-| `name` | string | | Cập nhật tên hiển thị |
-| `email` | string | | Cập nhật địa chỉ email |
-| `phone` | string | | Cập nhật số điện thoại |
+| `display_name` | string | | Tên hiển thị |
+| `email` | string | | Địa chỉ email |
+| `phone_number` | string | | Số điện thoại |
+| `labels` | array | | Các nhãn của liên hệ |
+
+Kiểu TypeScript còn liệt kê `name` và `phone`; service đọc `display_name` và `phone_number`.
 
 ### ContactComment
 
@@ -56,18 +78,20 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | Phương thức | TypeScript | Python | Mô tả |
 |--------|-----------|--------|-------|
-| Danh sách | `list` | `list` | Danh sách liên hệ có phân trang |
+| Danh sách | `list` | `list` | Danh sách liên hệ có phân trang (`limit`, `skip`; TypeScript có thêm `sort`) |
 | Lấy | `get` | `get` | Lấy liên hệ theo ID |
+| Tạo | `create` | `create` | Tạo liên hệ |
 | Cập nhật | `update` | `update` | Cập nhật trường liên hệ |
-| Tìm kiếm | `search` | `search` | Tìm kiếm toàn văn trên các liên hệ |
-| Xuất CSV | `exportCsv` | `export_csv` | Tải xuống tất cả liên hệ dưới dạng CSV |
+| Xóa | `delete` | `delete` | Xóa liên hệ |
+| Tìm kiếm | `search` | `search` | Tìm kiếm toàn văn trên các liên hệ (TypeScript `{ q, limit, skip, sort, type }`, Python `search(query)`) — xem cảnh báo ở trên |
+| Xuất CSV | `exportCsv` | `export_csv` | Tải xuống tất cả liên hệ dưới dạng CSV (TypeScript trả về text, Python trả về bytes) — xem cảnh báo ở trên |
 | Lấy hội thoại | `getConversations` | `get_conversations` | Danh sách hội thoại của liên hệ |
 | Lấy comment | `getComments` | `get_comments` | Danh sách comments nội bộ trên liên hệ |
 | Lấy file | `getFiles` | `get_files` | Danh sách files đính kèm với liên hệ |
 | Lấy hoạt động | `getActivities` | `get_activities` | Nhật ký hoạt động hội thoại |
-| Tải lên avatar | `uploadAvatar` | `upload_contacts` | Tải lên file cho liên hệ (avatar / import file) |
+| Tải lên avatar | `uploadAvatar` | `upload_avatar` (alias `upload_contacts`) | Tải lên file cho liên hệ — xem cảnh báo ở trên |
 | Danh sách thông báo | `listNotifications` | `list_notifications` | Danh sách thông báo cho người dùng hiện tại |
-| Đánh dấu thông báo đã đọc | `markNotificationsRead` | `mark_notifications_read` | Đánh dấu thông báo đã đọc |
+| Đánh dấu thông báo đã đọc | `markNotificationsRead(ids)` | `mark_notifications_read()` | Đánh dấu thông báo đã đọc (method Python không nhận ID và đánh dấu tất cả) |
 | Bỏ qua thông báo | `dismissNotification` | `dismiss_notification` | Bỏ qua một thông báo |
 | Bỏ qua tất cả thông báo | `dismissAllNotifications` | `dismiss_all_notifications` | Xóa tất cả thông báo |
 
@@ -97,18 +121,46 @@ for contact in page.get("data", []):
 
 ## search / search
 
+`client.contacts.search()` dùng một route mà service không phục vụ (xem cảnh báo ở trên). Trong TypeScript, hãy tìm kiếm qua client sinh tự động:
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const results = await client.contacts.search({
-  q: "alice@example.com",
-  limit: 10,
+const results = await client.api.channel.searchContacts({
+  body: { query: "alice@example.com", limit: 10 },
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-results = client.contacts.search("alice@example.com")
+# client.contacts.search("alice@example.com") gửi GET /contacts/_search,
+# route mà service không phục vụ (xem cảnh báo ở trên).
+# Python SDK không có client sinh tự động để dùng thay thế.
+```
+</TabItem>
+</Tabs>
+
+---
+
+## create / create
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+const contact = await client.contacts.create({
+  display_name: "Alice Smith",
+  email: "alice@example.com",
+  phone_number: "+84912345678",
+});
+```
+</TabItem>
+<TabItem label="Python">
+```python
+contact = client.contacts.create({
+    "display_name": "Alice Smith",
+    "email": "alice@example.com",
+    "phone_number": "+84912345678",
+})
 ```
 </TabItem>
 </Tabs>
@@ -120,20 +172,20 @@ results = client.contacts.search("alice@example.com")
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const contact = await client.contacts.update("contact_id", {
-  name: "Alice Smith",
+const { data: contact } = (await client.contacts.update("contact_id", {
+  display_name: "Alice Smith",
   email: "alice@example.com",
-  phone: "+84912345678",
-});
+  phone_number: "+84912345678",
+})) as any;
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 contact = client.contacts.update("contact_id", {
-    "name": "Alice Smith",
+    "display_name": "Alice Smith",
     "email": "alice@example.com",
-    "phone": "+84912345678",
-})
+    "phone_number": "+84912345678",
+})["data"]
 ```
 </TabItem>
 </Tabs>
@@ -226,11 +278,13 @@ page = client.contacts.list_notifications(limit=20, skip=0)
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
+// Xem cảnh báo ở trên: với SDK 1.10.1, lệnh này đánh dấu tất cả thông báo là đã đọc.
 await client.contacts.markNotificationsRead(["notif_id_1", "notif_id_2"]);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
+# Không nhận ID: đánh dấu tất cả thông báo là đã đọc.
 client.contacts.mark_notifications_read()
 ```
 </TabItem>
@@ -238,7 +292,9 @@ client.contacts.mark_notifications_read()
 
 ---
 
-## uploadAvatar / upload_contacts
+## uploadAvatar / upload_avatar
+
+Gửi POST tới `/contacts/_fileupload`, route mà service không phục vụ (xem cảnh báo ở trên).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -252,7 +308,7 @@ console.log(result.url);
 <TabItem label="Python">
 ```python
 with open("avatar.png", "rb") as f:
-    result = client.contacts.upload_contacts(files={"file": f})
+    result = client.contacts.upload_avatar(files={"file": f})
 print(result)
 ```
 </TabItem>

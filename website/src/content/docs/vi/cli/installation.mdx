@@ -13,30 +13,11 @@ import { Aside } from "@astrojs/starlight/components";
 npm install -g @imbrace/cli
 ```
 
-### Từ mã nguồn
-
-Clone kho lưu trữ và chạy script cài đặt:
-
-```bash
-git clone https://github.com/imbrace-co/imbrace-cli.git
-cd imbrace-cli
-./install.sh
-```
-
-`install.sh` chạy `bun install` (hoặc `npm install` nếu không có Bun), `npm run build`, `npm link`, sau đó tạo symlink `imbrace` vào `/opt/homebrew/bin` (Apple Silicon) hoặc `/usr/local/bin` (Intel).
-
-### Biên dịch thủ công
-
-```bash
-cd cli
-npm install
-npm run build
-npm link
-```
+Gói này là [@imbrace/cli trên npm](https://www.npmjs.com/package/@imbrace/cli); kho mã nguồn là private, nên hãy cài từ npm. Kiểm tra việc cài đặt bằng `imbrace --version`.
 
 ## Xác thực
 
-Các lệnh tài nguyên (ai-agent, data-board, document-ai, guardrail, orchestrator, workflow) sẽ tự động yêu cầu đăng nhập nếu chưa được xác thực với profile đã xác định. Các lệnh xác thực và quản lý profile (`login`, `logout`, `whoami`, `docs`, `profile`) không tự động yêu cầu đăng nhập.
+Các lệnh tài nguyên (ai-agent, data-board, dataiq, document-ai, guardrail, orchestrator, workflow) sẽ tự động yêu cầu đăng nhập nếu chưa được xác thực với profile đã xác định. Các lệnh còn lại (`login`, `logout`, `whoami`, `docs`, `update`, `mcp`, `profile`) không tự động yêu cầu đăng nhập.
 
 Thông tin xác thực và cấu hình môi trường được lưu trong các **profile**. Thứ tự ưu tiên: cờ `--profile` > biến môi trường `IMBRACE_PROFILE` > cấu hình `active_profile` > `"default"`.
 
@@ -48,19 +29,20 @@ Không truyền cờ nào để được hỏi tương tác:
 imbrace login
 ```
 
-Bạn sẽ được yêu cầu chọn phương thức (API Key hoặc Email + Mật khẩu), và tùy chọn đặt tên profile cùng môi trường SDK.
+Bạn sẽ được yêu cầu chọn phương thức (API Key hoặc Email + Mật khẩu), tên profile và môi trường SDK: `stable` (mặc định, iMBrace Cloud), `sandbox`, `develop`, `prodv2` (cùng gateway với `stable`), hoặc **other** để nhập URL gateway của một bản triển khai on-premise hoặc của khách hàng (tương đương `--base-url`). Khi không có terminal (CI, shell của một tác nhân lập trình) thì không thể hỏi tương tác: hãy truyền `--api-key`, hoặc `--email` và `--password`.
 
 ### Đăng nhập với API Key
 
-Khuyến nghị cho CI/CD và các tác nhân lập trình:
+Khuyến nghị cho CI/CD và các tác nhân lập trình. CLI kiểm tra key bằng một lời gọi trước khi lưu:
 
 ```bash
 imbrace login --api-key api_xxx...
 imbrace login --api-key api_xxx... --profile work
 imbrace login --api-key api_xxx... --profile dev --env sandbox --org-id org_xxx
+imbrace login --api-key api_xxx... --base-url https://app-gateway.customer.example.com
 ```
 
-Các cờ bổ sung: `--base-url`, `--timeout`, `--check-health`, `--services`.
+`--env` nhận `stable` (mặc định, iMBrace Cloud), `sandbox`, `develop` và `prodv2`; không có giá trị `cloud`. Một API key chỉ hoạt động trên môi trường đã cấp nó, vì vậy hãy chọn `--env` hoặc `--base-url` tương ứng. Các cờ bổ sung: `--timeout`, `--check-health`, `--services`.
 
 ### Đăng nhập với Email + Mật khẩu
 
@@ -93,7 +75,7 @@ imbrace logout --profile work
 ```
 
 <Aside type="tip">
-  Nếu một lệnh trả về 401, hãy chạy `imbrace login --api-key api_xxx...` lại.
+  Nếu một lệnh trả về 401, hãy chạy lại `imbrace login --api-key api_xxx...`, kèm `--env` hoặc `--base-url` của môi trường đã cấp key.
 </Aside>
 
 ## Cập nhật CLI

@@ -1,13 +1,17 @@
 ---
 title: AI Agent
-description: Tham chiếu schema và method cho client.aiAgent / client.ai_agent — chat, embeddings, parquet, và distributed tracing.
+description: Tham chiếu schema và method cho client.aiAgent / client.ai_agent — chat streaming, lịch sử chat, parquet, và distributed tracing.
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.aiAgent` (TypeScript) / `client.ai_agent` (Python) cung cấp chat streaming, quản lý embedding, sinh parquet, và distributed tracing cho AI agents.
+`client.aiAgent` (TypeScript) / `client.ai_agent` (Python) cung cấp chat streaming, lịch sử chat, sinh parquet, và distributed tracing cho AI agents. File của kho tri thức không còn được xử lý ở đây: hãy dùng các method file RAG trên `client.ai` (xem [Các method embedding đã ngừng hoạt động](#retired-embedding-methods)).
 
 Để xem hướng dẫn chi tiết, tham khảo [AI Agent trong hướng dẫn SDK](/sdk/ai-agent/).
+
+:::note
+`streamChat` / `stream_chat` và `streamSubAgentChat` / `stream_sub_agent_chat` gửi tổ chức của client làm `organization_id`, trừ khi body đã đặt giá trị này, vì vậy hãy tạo client với `organizationId` (Python `organization_id`) khi dùng các method này.
+:::
 
 ---
 
@@ -21,13 +25,14 @@ Tham số để khởi tạo một phiên chat streaming.
 |-------|------|----------|-------|
 | `assistant_id` | string | ✓ | ID của AI agent để chat |
 | `messages` | array | ✓ | Lịch sử hội thoại (cặp role + content) |
-| `id` | string | | ID phiên chat có sẵn để tiếp tục |
+| `id` | string | | ID phiên chat để tiếp tục. Mặc định là một UUID mới |
 | `model_id` | string | | Ghi đè mô hình LLM mặc định của agent |
 | `provider_id` | string | | Ghi đè nhà cung cấp LLM mặc định của agent |
-| `user_id` | string | | Định danh người dùng bên ngoài |
+| `user_id` | string | | ID người dùng chat. Khi bỏ trống, SDK sẽ tra cứu người dùng chat của bên gọi trước (`POST /chat-client/auth/user`) |
+| `organization_id` | string | | Mặc định là tổ chức của client |
 
 :::note
-Định dạng phản hồi phụ thuộc vào trường `streaming` của **agent** (được đặt khi tạo qua `createAiAgent`), không phụ thuộc vào bất kỳ giá trị nào trong body này. Agent được tạo với `streaming: true` trả về `Content-Type: text/event-stream` (SSE — có thể phân tích bằng `streamChatText` / `stream_chat_text`). Agent với `streaming: false` (mặc định cho agent mới tạo) trả về `Content-Type: text/plain` với toàn bộ câu trả lời trong một chuỗi duy nhất.
+Định dạng phản hồi phụ thuộc vào trường `streaming` của **agent** (được đặt khi tạo agent bằng `client.chatAi.createAiAgent` / `client.chat_ai.create_ai_agent`), không phụ thuộc vào bất kỳ giá trị nào trong body này. Agent được tạo với `streaming: true` trả về `Content-Type: text/event-stream` (SSE — có thể phân tích bằng `streamChatText` / `stream_chat_text`). Agent với `streaming: false` (mặc định cho agent mới tạo) trả về `Content-Type: text/plain` với toàn bộ câu trả lời trong một chuỗi duy nhất.
 :::
 
 ### StreamSubAgentChatBody
@@ -38,41 +43,72 @@ Tham số để khởi tạo một phiên chat streaming.
 | `session_id` | string | ✓ | ID phiên cha |
 | `chat_id` | string | ✓ | ID chat trong phiên |
 | `messages` | array | ✓ | Tin nhắn hội thoại |
+| `organization_id` | string | | Mặc định là tổ chức của client |
 
 ---
 
 ## Phương thức
 
+### Chat
+
 | Phương thức | TypeScript | Python | Mô tả |
 |--------|-----------|--------|-------|
-| Stream chat | `streamChat` | `stream_chat` | Bắt đầu phiên chat streaming với AI agent — trả về `Response` thô |
+| Stream chat | `streamChat` | `stream_chat` | Bắt đầu một lượt chat với AI agent — trả về response thô (`Response` / `httpx.Response`) |
 | Stream chat (văn bản đã phân tích) | `streamChatText` | `stream_chat_text` | Bao bọc `streamChat` và trả về từng đoạn văn bản thuần được phân tích từ luồng sự kiện SSE (yêu cầu agent có `streaming: true`) |
 | Stream chat sub-agent | `streamSubAgentChat` | `stream_sub_agent_chat` | Streaming chat trong phạm vi phiên sub-agent |
 | Lấy lịch sử sub-agent | `getSubAgentHistory` | `get_sub_agent_history` | Lấy lịch sử tin nhắn của sub-agent chat |
-| Danh sách chat | `listChats` | `list_chats` | Danh sách phiên chat của tổ chức |
-| Lấy chat | `getChat` | `get_chat` | Lấy một phiên chat |
-| Xóa chat | `deleteChat` | `delete_chat` | Xóa một phiên chat |
-| Gợi ý prompt | `getAgentPromptSuggestion` | `get_agent_prompt_suggestion` | Lấy gợi ý prompt cho agent |
-| Phân loại file | `classifyFile` | `classify_file` | Phân loại file vào danh mục |
+| Gợi ý prompt | `getAgentPromptSuggestion` | `get_agent_prompt_suggestion` | Lấy gợi ý prompt cho agent (`assistantId`) |
+
+### Lịch sử chat
+
+Các method này đọc kho dữ liệu chat-client (`/chat-client/chats`).
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
+| Danh sách chat | `listChats` | `list_chats` | Danh sách chat; `organization_id` mặc định là tổ chức của client, `user_id` bị bỏ qua |
+| Lấy chat | `getChat` | `get_chat` | Lấy một chat (đối số thứ hai `includeMessages` bị bỏ qua) |
+| Xóa chat | `deleteChat` | `delete_chat` | Xóa một chat |
+| Liệt kê / xóa tất cả client chat | `listClientChats` / `deleteAllClientChats` | `list_client_chats` / `delete_all_client_chats` | Danh sách có phân trang (`limit`, `starting_after`, `ending_before`); xóa mọi chat của một tổ chức |
+| Tạo / lấy / cập nhật / xóa client chat | `createClientChat` / `getClientChat` / `updateClientChat` / `deleteClientChat` | `create_client_chat` / `get_client_chat` / `update_client_chat` / `delete_client_chat` | Quản lý một bản ghi chat |
+| Luồng trạng thái chat | `streamClientChatStatus` | `stream_client_chat_status` | Response SSE thô chứa trạng thái của chat |
+| Tạo tiêu đề | `generateClientChatTitle` | `generate_client_chat_title` | Yêu cầu server đặt tiêu đề cho một chat |
+| Tin nhắn | `persistClientMessage` / `listClientMessages` / `deleteTrailingMessages` | `persist_client_message` / `list_client_messages` / `delete_trailing_messages` | Lưu, liệt kê hoặc cắt bớt tin nhắn chat |
+| Bình chọn | `getVotes` / `updateVote` | `get_votes` / `update_vote` | Phản hồi cho tin nhắn |
+| Tài liệu | `createDocument` / `getDocument` / `getDocumentLatest` / `getDocumentLatestByKind` / `getDocumentPublic` / `getDocumentSuggestions` / `deleteDocument` | `create_document` / `get_document` / `get_document_latest` / `get_document_latest_by_kind` / `get_document_public` / `get_document_suggestions` / `delete_document` | Tài liệu được tạo trong chat |
+| Xác thực chat-client | `verifyChatClientCredentials` / `registerChatClient` / `getChatClientUser` | `verify_chat_client_credentials` / `register_chat_client` / `get_chat_client_user` | Tài khoản người dùng chat-client |
+
+### Dữ liệu, parquet và tracing
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
 | Gợi ý kiểu trường | `suggestFieldTypes` | `suggest_field_types` | Gợi ý JSON schema từ tài liệu mẫu |
-| Xử lý embedding | `processEmbedding` | `process_embedding` | Nhúng file vào kho tri thức |
-| Danh sách file embedding | `listEmbeddingFiles` | `list_embedding_files` | Danh sách các file đã nhúng |
-| Lấy file embedding | `getEmbeddingFile` | `get_embedding_file` | Lấy một file đã nhúng |
-| Xem trước file embedding | `previewEmbeddingFile` | `preview_embedding_file` | Xem trước nội dung đã nhúng |
-| Cập nhật trạng thái embedding | `updateEmbeddingFileStatus` | `update_embedding_file_status` | Cập nhật trạng thái nhúng file |
-| Xóa file embedding | `deleteEmbeddingFile` | `delete_embedding_file` | Xóa file khỏi kho tri thức |
 | Sinh parquet | `generateParquet` | `generate_parquet` | Chuyển đổi mảng dữ liệu thành file parquet |
 | Danh sách file parquet | `listParquetFiles` | `list_parquet_files` | Danh sách file parquet đã sinh |
 | Xóa file parquet | `deleteParquetFile` | `delete_parquet_file` | Xóa file parquet theo tên |
 | Lấy traces | `getTraces` | `get_traces` | Truy vấn distributed traces |
 | Lấy trace | `getTrace` | `get_trace` | Lấy một trace theo ID |
 | Lấy dịch vụ trace | `getTraceServices` | `get_trace_services` | Danh sách dịch vụ phát ra traces |
+| Tag của trace | `getTraceTags` / `getTraceTagValues` | `get_trace_tags` / `get_trace_tag_values` | Liệt kê tên tag, hoặc các giá trị của một tag |
+| Tìm kiếm TraceQL | `searchTraceQL` | `search_traceql` (alias `search_trace_ql`) | Chạy một truy vấn TraceQL |
+
+### Hệ thống và hướng dẫn quản trị
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
+| Cấu hình / health / phiên bản | `getConfig` / `getHealth` / `getVersion` | `get_config` / `get_health` / `get_version` | Thông tin dịch vụ; `getHealth(true)` trả về kết quả kiểm tra chi tiết |
+| Hướng dẫn quản trị | `listAdminGuides` / `getAdminGuide` | `list_admin_guides` / `get_admin_guide` | Liệt kê các hướng dẫn, hoặc tải xuống một hướng dẫn (response PDF thô) |
+
+### Đã ngừng hoạt động
+
+`processEmbedding`, `listEmbeddingFiles`, `getEmbeddingFile`, `previewEmbeddingFile`, `updateEmbeddingFileStatus`, `deleteEmbeddingFile` và `classifyFile` (Python: `process_embedding`, `list_embedding_files`, `get_embedding_file`, `preview_embedding_file`, `update_embedding_file_status`, `delete_embedding_file`, `classify_file`) vẫn tồn tại nhưng ném `ImbraceError` mà không gửi request nào, vì các route embedding của ai-agent đã bị gỡ bỏ. Xem [Các method embedding đã ngừng hoạt động](#retired-embedding-methods).
 
 ---
 
 ## streamChat / stream_chat
 
-Trả về một HTTP `Response` thô. Body có dạng `text/event-stream` (khi agent có `streaming: true`) hoặc `text/plain` (khi `streaming: false`). Với trường hợp SSE, nên dùng helper `streamChatText` bên dưới — nó sẽ phân tích giúp bạn.
+Trả về response HTTP thô. Body có dạng `text/event-stream` (khi agent có `streaming: true`) hoặc `text/plain` (khi `streaming: false`). Với trường hợp SSE, nên dùng helper `streamChatText` bên dưới — nó sẽ phân tích giúp bạn.
+
+Trong TypeScript, truyền `{ signal }` làm đối số thứ hai để hủy một lượt chat: việc abort sẽ đóng luồng và yêu cầu server dừng lượt chạy của agent. Trong Python, `stream_chat` trả về một `httpx.Response` mà body đã được đọc toàn bộ, nên các dòng (và các chunk của `stream_chat_text`) chỉ có sẵn sau khi câu trả lời đã hoàn tất.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -178,21 +214,15 @@ response = client.ai_agent.stream_sub_agent_chat({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const { data: chats } = await client.aiAgent.listChats({
-  organization_id: "org_id",
-  user_id: "user_123",
-  limit: 20,
-});
+// organization_id mặc định là tổ chức của client
+const { chats, hasMore } = await client.aiAgent.listChats({ limit: 20 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-result = client.ai_agent.list_chats(
-    organization_id="org_id",
-    user_id="user_123",
-    limit=20,
-)
-chats = result.get("data", [])
+# organization_id mặc định là tổ chức của client
+result = client.ai_agent.list_chats(limit=20)
+chats = result.get("chats", [])
 ```
 </TabItem>
 </Tabs>
@@ -222,49 +252,17 @@ history = client.ai_agent.get_sub_agent_history(
 
 ---
 
-## processEmbedding / process_embedding
+## Các method embedding đã ngừng hoạt động
 
-Nhúng file vào kho tri thức của agent.
+Dịch vụ ai-agent không còn phục vụ các route embedding, nên các method embedding và phân loại file trên `client.aiAgent` / `client.ai_agent` sẽ ném `ImbraceError` ("…is no longer available…") mà không gửi request. Hãy quản lý file của kho tri thức (RAG) bằng `client.ai`:
 
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.processEmbedding({
-  fileId: "file_id",
-  options: { chunk_size: 512 },
-});
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.process_embedding(
-    file_id="file_id",
-    options={"chunk_size": 512},
-)
-```
-</TabItem>
-</Tabs>
-
----
-
-## classifyFile / classify_file
-
-Phân loại file vào danh mục định sẵn dựa trên nội dung.
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.classifyFile({ fileId: "file_id" });
-console.log(result.category);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.classify_file(file_id="file_id")
-print(result.get("category"))
-```
-</TabItem>
-</Tabs>
+| Đã ngừng hoạt động | Dùng thay thế (TypeScript / Python) |
+|---------|-----------------------------------|
+| `processEmbedding` / `process_embedding` | `client.ai.uploadRagFile(formData)` / `client.ai.upload_rag_file(files=...)` |
+| `listEmbeddingFiles` / `list_embedding_files` | `client.ai.listRagFiles()` / `client.ai.list_rag_files()` |
+| `getEmbeddingFile` / `get_embedding_file` | `client.ai.getRagFile(fileId)` / `client.ai.get_rag_file(file_id)` |
+| `deleteEmbeddingFile` / `delete_embedding_file` | `client.ai.deleteRagFile(fileId)` / `client.ai.delete_rag_file(file_id)` |
+| `previewEmbeddingFile`, `updateEmbeddingFileStatus`, `classifyFile` (và các method tương ứng trong Python) | Không có method thay thế |
 
 ---
 
@@ -287,48 +285,6 @@ schema = client.ai_agent.suggest_field_types(
     file_urls=["https://example.com/invoice.pdf"],
 )
 print(schema)
-```
-</TabItem>
-</Tabs>
-
----
-
-## previewEmbeddingFile / preview_embedding_file
-
-Xem trước nội dung của file đã nhúng trước khi xử lý.
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const preview = await client.aiAgent.previewEmbeddingFile({ fileId: "file_id" });
-console.log(preview);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-preview = client.ai_agent.preview_embedding_file(file_id="file_id")
-print(preview)
-```
-</TabItem>
-</Tabs>
-
----
-
-## updateEmbeddingFileStatus / update_embedding_file_status
-
-Cập nhật trạng thái xử lý của một file nhúng.
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.updateEmbeddingFileStatus("file_id", "completed");
-console.log(result);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.update_embedding_file_status("file_id", "completed")
-print(result)
 ```
 </TabItem>
 </Tabs>

@@ -5,7 +5,7 @@ description: client.boards 的 schema 和方法参考 — CRM 管道、字段、
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.boards` 是 CRM 管道的核心数据存储 — 潜在客户、交易、任务或任何结构化数据。每个面板都有自定义字段和条目。面板也可以链接到知识中心以进行 AI 驱动的搜索。
+`client.boards` 是 CRM 管道的核心数据存储 — 潜在客户、交易、任务或任何结构化数据。每个数据面板都有自定义字段和条目。数据面板也可以链接到知识中心以进行 AI 驱动的搜索。
 
 如需逐步指南，请参阅 [SDK 指南中的数据面板](/sdk/databoard/)。
 
@@ -18,12 +18,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | 字段 | 类型 | 说明 |
 |-------|------|------|
 | `object_name` | string? | 对象类型标识符 |
-| `id` | string | 唯一面板 ID |
+| `id` | string | 唯一数据面板 ID |
 | `organization_id` | string | 所属组织 |
-| `name` | string | 面板显示名称 |
+| `name` | string | 数据面板显示名称 |
 | `description` | string? | 可选描述 |
 | `workflow_id` | string? | 关联的工作流 ID |
-| `hidden` | boolean? | 面板是否隐藏 |
+| `hidden` | boolean? | 数据面板是否隐藏 |
 | `team_ids` | string[]? | 有访问权限的团队 |
 | `created_at` | string | ISO 8601 创建时间戳 |
 | `updated_at` | string | ISO 8601 更新时间戳 |
@@ -34,18 +34,29 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |-------|------|------|
 | `_id` | string | 唯一字段 ID |
 | `name` | string | 字段显示名称 |
-| `type` | string | 字段类型（text, number, date, select 等） |
-| `options` | object[]? | 类型特定配置 |
+| `type` | string | 字段类型，例如 `ShortText`、 `LongText`、`Number`、`Email`、`Phone`、`Date`、`SingleSelection`、`MultipleSelection`、`Checkbox`、`Currency` |
+| `data` | object[]? | 选择类字段的选项：`{ value, color?, order? }` |
+| `options` | unknown[]? | 类型特定配置 |
 | `required` | boolean? | 字段是否必填 |
+
+### BoardItem
+
+| 字段 | 类型 | 说明 |
+|-------|------|------|
+| `id` | string | 唯一条目 ID |
+| `board_id` | string | 此条目所属的数据面板 |
+| `fields` | object | 以字段 ID 为键的字段值 |
+| `created_at` | string | ISO 8601 创建时间戳 |
+| `updated_at` | string | ISO 8601 更新时间戳 |
 
 ### CreateBoardInput
 
 | 字段 | 类型 | 必填 | 说明 |
 |-------|------|----------|------|
-| `name` | string | ✓ | 面板名称 |
+| `name` | string | ✓ | 数据面板名称 |
 | `description` | string | | 可选描述 |
-| `type` | string | | 面板类型 |
-| `fields` | object[] | | 初始字段定义 |
+| `type` | string | | 数据面板类型，例如 `"DocumentAI"`、`"Contacts"`、`"Opportunities"`。省略则为默认数据面板 |
+| `fields` | object[] | | 初始字段定义（`name`、`type`，可选的 `data`、`description` 等） |
 | `team_ids` | string[] | | 有访问权限的团队 ID |
 | `show_id` | boolean | | 显示 ID 列 |
 
@@ -53,31 +64,33 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 ## 方法
 
-### 面板增删改查
+### 数据面板增删改查
 
 | 方法 | TypeScript | Python | 说明 |
 |--------|-----------|--------|------|
-| 列出面板 | `list` | `list` | 列出所有面板 |
-| 获取面板 | `get` | `get` | 按 ID 获取面板 |
-| 创建面板 | `create` | `create` | 创建新面板 |
-| 更新面板 | `update` | `update` | 更新面板名称/描述 |
-| 删除面板 | `delete` | `delete` | 删除面板 |
-| 重新排序面板 | `reorder` | `reorder` | 更改显示顺序 |
+| 列出数据面板 | `list` | `list` | 列出所有数据面板 |
+| 获取数据面板 | `get` | `get` | 按 ID 获取数据面板 |
+| 创建数据面板 | `create` | `create` | 创建新数据面板 |
+| 更新数据面板 | `update` | `update` | 更新数据面板名称/描述 |
+| 删除数据面板 | `delete` | `delete` | 删除数据面板 |
+| 重新排序数据面板 | `reorder` | `reorder` | 更改显示顺序 |
 
 ### 导入 / 导出
 
 | 方法 | TypeScript | Python | 说明 |
 |--------|-----------|--------|------|
-| 导出 CSV | `exportCsv` | `export_csv` | 将所有条目导出为 CSV |
+| 导出 CSV | `exportCsv` | `export_csv` | 将所有条目导出为 CSV 文本 |
+| 通过邮件导出 CSV | `exportCsvViaMail` | `export_csv_via_mail` | 让服务器通过电子邮件发送 CSV 导出文件 |
 | 导入 CSV | `importCsv` | `import_csv` | 从 CSV 文件导入条目 |
 | 导入 Excel | `importExcel` | `import_excel` | 从 Excel 文件导入条目 |
 | 获取导入进度 | `getImportProgress` | `get_import_progress` | 轮询进行中导入的状态 |
+| 上传数据面板文件 | `uploadBoardFile` / `uploadBoardFileV2` | `upload_board_file` / `upload_board_file_v2` | 为附件字段上传文件；返回 `{ url }` |
 
 ### 字段
 
 | 方法 | TypeScript | Python | 说明 |
 |--------|-----------|--------|------|
-| 创建字段 | `createField` | `create_field` | 向面板添加列 |
+| 创建字段 | `createField` | `create_field` | 向数据面板添加列 |
 | 更新字段 | `updateField` | `update_field` | 修改字段配置 |
 | 删除字段 | `deleteField` | `delete_field` | 移除字段 |
 | 重新排序字段 | `reorderFields` | `reorder_fields` | 更改列顺序 |
@@ -87,14 +100,15 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 方法 | TypeScript | Python | 说明 |
 |--------|-----------|--------|------|
-| 列出条目 | `listItems` | `list_items` | 分页的面板条目列表 |
+| 列出条目 | `listItems` | `list_items` | 分页的数据面板条目列表 |
 | 获取条目 | `getItem` | `get_item` | 获取单个条目 |
-| 创建条目 | `createItem` | `create_item` | 向面板添加条目 |
+| 创建条目 | `createItem` | `create_item` | 向数据面板添加条目 |
 | 更新条目 | `updateItem` | `update_item` | 更新条目字段值 |
 | 删除条目 | `deleteItem` | `delete_item` | 移除条目 |
 | 批量删除 | `bulkDeleteItems` | `bulk_delete_items` | 按 ID 删除多个条目 |
-| 搜索 | `search` | `search` | 在面板内进行全文搜索 |
-| 链接条目 | `linkItems` | `link_items` | 将条目链接到相关面板条目 |
+| 搜索 | `search` | `search` | 在数据面板内进行全文搜索 |
+| 获取相关条目 | `getRelatedItems` | `get_related_items` | 与某条目链接的另一个数据面板中的条目 |
+| 链接条目 | `linkItems` | `link_items` | 将条目链接到相关数据面板中的条目（`relatedItemIds`） |
 | 取消链接条目 | `unlinkItems` | `unlink_items` | 移除条目间的链接 |
 
 ### 分段
@@ -106,9 +120,45 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | 更新分段 | `updateSegment` | `update_segment` | 更新分段的筛选条件 |
 | 删除分段 | `deleteSegment` | `delete_segment` | 移除分段 |
 
+### 知识中心文件夹和文件
+
+| 方法 | TypeScript | Python | 说明 |
+|--------|-----------|--------|------|
+| 列出 / 搜索文件夹 | `listFolders` / `searchFolders` | `list_folders` / `search_folders` | 组织的所有文件夹，或按 `q` 搜索 |
+| 获取文件夹 / 内容 | `getFolder` / `getFolderContents` | `get_folder` / `get_folder_contents` | 文件夹元数据，或文件夹及其子文件夹和文件 |
+| 创建 / 更新文件夹 | `createFolder` / `updateFolder` | `create_folder` / `update_folder` | `organization_id`、`source_type` 和 `parent_folder_id` 分别默认为调用者的组织、`"upload"` 和 `"root"` |
+| 删除文件夹 | `deleteFolders({ ids })` | `delete_folders(ids)` | 删除多个文件夹 |
+| 文件夹同步 | `setFolderSync` | `set_folder_sync` | 开启或关闭外部（Drive）文件夹的同步 |
+| 搜索 / 获取文件 | `searchFiles({ folderId })` / `getFile` | `search_files(folder_id)` / `get_file` | 文件夹中的文件，或单个文件 |
+| 创建 / 上传 / 更新文件 | `createFile` / `uploadFile` / `updateFile` | `create_file` / `upload_file` / `update_file` | `uploadFile` 返回文件记录；请使用其 `id` |
+| 下载文件 | `downloadFile` | `download_file` | 包含文件内容的原始响应 |
+| 删除文件 | `deleteFiles({ ids })` | `delete_files(ids)` | 删除多个文件 |
+| AI 标签 | `generateAiTags` | `generate_ai_tags` | 为文件或文本推荐标签 |
+| 链接预览 | `getLinkPreview` | `get_link_preview` | URL 的标题、描述和图片 |
+
+### 团队访问权限
+
+| 方法 | TypeScript | Python | 说明 |
+|--------|-----------|--------|------|
+| 获取团队访问权限 | `getTeamAccess` | `get_team_access` | 某个团队对每个受限数据面板和文件夹可执行的操作 |
+| 更新团队访问权限 | `updateTeamAccess` | `update_team_access` | 按数据面板或文件夹设置 `none` / `read` / `write`（仅限组织所有者和管理员） |
+
+### 外部驱动器（Google Drive、OneDrive）
+
+| 方法 | TypeScript | Python | 说明 |
+|--------|-----------|--------|------|
+| 列出提供方 | `listDriveProviders` | `list_drive_providers` | 服务器已配置的驱动器提供方 |
+| 开始登录 | `initiateDriveAuth` | `initiate_drive_auth` | 返回 `auth_url` 和 `session_id` |
+| 会话状态 | `getDriveSessionStatus` | `get_drive_session_status` | 在用户完成登录前为 `connected: false`。取代已弃用的 `getOneDriveSessionStatus` / `get_onedrive_session_status` |
+| 浏览驱动器 | `listDriveFolders` / `listDriveFiles` | `list_drive_folders` / `list_drive_files` | 参数中需要 `sessionId` |
+| 同步状态 | `getDriveSyncStatus` | `get_drive_sync_status` | 驱动器的后台同步状态 |
+| 下载驱动器文件 | `downloadDriveFile` | `download_drive_file` | 包含文件内容的原始响应 |
+
 ---
 
 ## list / list
+
+TypeScript 接受 `limit`、`skip`、`sort`、`hidden` 和 `types`；Python 接受 `limit`（默认 20）和 `skip`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -139,9 +189,13 @@ const board = await client.boards.create({
   name: "Enterprise Leads",
   description: "Leads from the enterprise segment",
   fields: [
-    { name: "Company", type: "text" },
-    { name: "Deal Size", type: "number" },
-    { name: "Stage", type: "select", options: { choices: ["Prospect", "Qualified", "Closed"] } },
+    { name: "Company", type: "ShortText" },
+    { name: "Deal Size", type: "Number" },
+    {
+      name: "Stage",
+      type: "SingleSelection",
+      data: [{ value: "Prospect" }, { value: "Qualified" }, { value: "Closed" }],
+    },
   ],
 });
 ```
@@ -152,9 +206,13 @@ board = client.boards.create(
     "Enterprise Leads",
     description="Leads from the enterprise segment",
     fields=[
-        {"name": "Company", "type": "text"},
-        {"name": "Deal Size", "type": "number"},
-        {"name": "Stage", "type": "select", "options": {"choices": ["Prospect", "Qualified", "Closed"]}},
+        {"name": "Company", "type": "ShortText"},
+        {"name": "Deal Size", "type": "Number"},
+        {
+            "name": "Stage",
+            "type": "SingleSelection",
+            "data": [{"value": "Prospect"}, {"value": "Qualified"}, {"value": "Closed"}],
+        },
     ],
 )
 ```
@@ -165,7 +223,7 @@ board = client.boards.create(
 
 ## createItem / create_item
 
-传递一个 `fields` 数组，每个条目包含 `board_field_id`（`BoardField` 的 `_id`）和对应的 `value`。
+传递一个 `fields` 数组，每个条目包含 `board_field_id`（`BoardField` 的 `_id`）和对应的 `value`。也可以传入以字段 ID 为键的对象（`{ fields: { [fieldId]: value } }`）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -215,7 +273,7 @@ print(f"{len(page['data'])} of {page['total']} items")
 
 ## search
 
-在面板的条目中进行全文搜索。
+在数据面板的条目中进行全文搜索。返回 `{ success, message: { hits, estimatedTotalHits, ... } }`，其中 `hits` 是数据面板条目。TypeScript 还接受 `filter` 和 `sort`；Python 接受 `q`、`limit`（默认 100）和 `offset`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -260,13 +318,15 @@ print(result)
 
 ## createField / create_field
 
+服务器会返回整个数据面板；SDK 返回新建的字段。
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const field = await client.boards.createField("board_id", {
   name: "Priority",
-  type: "select",
-  options: { choices: ["Low", "Medium", "High"] },
+  type: "SingleSelection",
+  data: [{ value: "Low" }, { value: "Medium" }, { value: "High" }],
 });
 ```
 </TabItem>
@@ -274,8 +334,8 @@ const field = await client.boards.createField("board_id", {
 ```python
 field = client.boards.create_field("board_id", {
     "name": "Priority",
-    "type": "select",
-    "options": {"choices": ["Low", "Medium", "High"]},
+    "type": "SingleSelection",
+    "data": [{"value": "Low"}, {"value": "Medium"}, {"value": "High"}],
 })
 ```
 </TabItem>

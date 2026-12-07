@@ -78,6 +78,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | `updated` | string | ISO 8601 thời gian cập nhật |
 | `projectId` | string | ID dự án |
 | `name` | string? | Tên server |
+| `token` | string? | Secret dùng trong URL SSE của server |
+| `tools` | McpServerTool[]? | Các tool được mở: `{ type: "PIECE", toolName, pieceMetadata }` hoặc `{ type: "FLOW", toolName, flowId }` |
+
+### Phân trang
+
+Các method danh sách trả về `{ data, next, previous }`. Truyền lại giá trị `next` làm `cursor` để lấy trang tiếp theo. Các method danh sách trong Python mặc định `limit=10`.
 
 ---
 
@@ -89,18 +95,38 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |--------|-----------|--------|-------|
 | Danh sách flow | `listFlows` | `list_flows` | Danh sách flows có phân trang |
 | Lấy flow | `getFlow` | `get_flow` | Lấy một flow theo ID |
-| Tạo flow | `createFlow` | `create_flow` | Tạo flow mới |
+| Tạo flow | `createFlow` | `create_flow` | Tạo flow mới (`projectId` là tùy chọn trong TypeScript, `project_id` là bắt buộc trong Python) |
 | Xóa flow | `deleteFlow` | `delete_flow` | Xóa flow |
 | Áp dụng thao tác flow | `applyFlowOperation` | `apply_flow_operation` | Áp dụng thao tác (vd: publish, enable) cho flow |
+| Dựng flow | `buildFlow` | — | Tạo flow cùng trigger và các step (lồng nhau) trong một lần gọi; tự điền `propertySettings` và vị trí của step |
+| Thêm step | `addSteps` | — | Nối thêm step vào flow có sẵn, với cùng cơ chế tự điền |
 | Kích hoạt flow | `triggerFlow` | `trigger_flow` | Kích hoạt flow bất đồng bộ |
 | Kích hoạt flow đồng bộ | `triggerFlowSync` | `trigger_flow_sync` | Kích hoạt flow và chờ kết quả |
+| Lấy project ID | `resolveProjectId` | `resolve_project_id` | Project ID workflow của tổ chức (có cache) |
+| Automation của kênh | `listChannelAutomation` | `list_channel_automation` | Các workflow automation của kênh, có thể lọc theo `channelType` / `channel_type` |
 
 ### Lượt chạy flow
 
 | Phương thức | TypeScript | Python | Mô tả |
 |--------|-----------|--------|-------|
-| Danh sách run | `listRuns` | `list_runs` | Danh sách lịch sử chạy |
+| Danh sách run | `listRuns` | `list_runs` | Danh sách lịch sử chạy (TypeScript còn lọc được theo `tags`, `createdAfter`, `createdBefore`) |
 | Lấy run | `getRun` | `get_run` | Lấy một run theo ID |
+
+### Piece và trigger
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
+| Danh sách piece | `listPieces` | `list_pieces` | Các tích hợp (piece) có sẵn |
+| Trạng thái chạy trigger | `getTriggerRunStatus` | `get_trigger_run_status` | Số lần thành công và thất bại theo ngày của từng piece |
+| Kiểm thử trigger | `testTrigger` | `test_trigger` | Chạy thử một trigger |
+
+### Bảng
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
+| Danh sách bảng | `listTables` | `list_tables` | Danh sách các bảng workflow |
+| Lấy bảng | `getTable` | `get_table` | Lấy bảng theo ID |
+| Danh sách bản ghi | `listRecords` | `list_records` | Các bản ghi của một bảng (bắt buộc `tableId` / `table_id`) |
 
 ### Thư mục
 
@@ -125,11 +151,19 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | Phương thức | TypeScript | Python | Mô tả |
 |--------|-----------|--------|-------|
-| Danh sách MCP server | `listMcpServers` | `list_mcp_servers` | Danh sách MCP servers |
+| Danh sách MCP server | `listMcpServers` | `list_mcp_servers` | Danh sách MCP server; project ID được tự động xác định khi bỏ trống |
 | Lấy MCP server | `getMcpServer` | `get_mcp_server` | Lấy server theo ID |
-| Tạo MCP server | `createMcpServer` | `create_mcp_server` | Đăng ký MCP server mới |
+| Tạo MCP server | `createMcpServer` | `create_mcp_server` | Đăng ký MCP server mới; `projectId` được tự động xác định khi bỏ trống |
+| Cập nhật MCP server | `updateMcpServer` | `update_mcp_server` | Đổi tên server hoặc thay toàn bộ danh sách `tools` |
 | Xóa MCP server | `deleteMcpServer` | `delete_mcp_server` | Xóa server |
 | Xoay vòng token | `rotateMcpToken` | `rotate_mcp_token` | Xoay vòng token xác thực của server |
+
+### Lời mời người dùng
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
+| Danh sách lời mời | `listInvitations` | `list_invitations` | Bắt buộc có `type`: `"PLATFORM"` hoặc `"PROJECT"` |
+| Xóa lời mời | `deleteInvitation` | `delete_invitation` | Xóa một lời mời |
 
 ---
 
@@ -270,18 +304,16 @@ conn = client.workflows.upsert_connection({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const server = await client.workflows.createMcpServer({
-  name: "My MCP Server",
-  projectId: "project_id",
-});
+// projectId là tùy chọn: SDK tự xác định project của tổ chức khi bỏ trống
+const server = await client.workflows.createMcpServer({ name: "My MCP Server" });
+console.log(server.id, server.token);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-server = client.workflows.create_mcp_server({
-    "name": "My MCP Server",
-    "projectId": "project_id",
-})
+# "projectId" là tùy chọn: SDK tự xác định project của tổ chức khi bỏ trống
+server = client.workflows.create_mcp_server({"name": "My MCP Server"})
+print(server["id"], server.get("token"))
 ```
 </TabItem>
 </Tabs>

@@ -904,7 +904,7 @@ html[data-has-hero] .hero .actions {
 }
 
 /* ============================================================
-   AUTH + VERSION TOGGLES (header dropdowns)
+   AUTH TOGGLE (sidebar dropdown)
    ============================================================ */
 
 /* Hide blocks that don't match the currently-selected auth mode. */
@@ -913,17 +913,9 @@ html[data-has-hero] .hero .actions {
   display: none !important;
 }
 
-/* Hide blocks that don't match the currently-selected version. */
-:root[data-version='1.0.2'] [data-version-only]:not([data-version-only='1.0.2']) {
-  display: none !important;
-}
-
-/* Default state before the inline boot script sets data-auth/data-version
-   (FOUC guard) — show only the access-token / 1.0.2 defaults. */
+/* Default state before the inline boot script sets data-auth
+   (FOUC guard) — show only the access-token default. */
 :root:not([data-auth]) [data-auth-only='api-key'] {
-  display: none !important;
-}
-:root:not([data-version]) [data-version-only]:not([data-version-only='1.0.2']) {
   display: none !important;
 }
 

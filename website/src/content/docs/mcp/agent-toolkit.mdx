@@ -7,10 +7,13 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
 The **iMBrace Agent Toolkit** is the official iMBrace plugin for AI coding agents. Install it once, and your agent knows how to build on iMBrace: the TypeScript/Python SDK, the hosted [MCP server](/mcp/overview/), the CLI, AI agents, workflows, knowledge hubs and CRM boards.
 
-The plugin is called **iMBrace Developer**. It ships in two forms:
+The plugin is called **iMBrace Developer** (current version `0.3.5`). It is built in three packages:
 
 - **Claude Code** — the six skills **plus** the hosted iMBrace MCP server, so the agent can also read (and, if you allow it, change) your iMBrace data.
-- **ChatGPT and Codex** — the same six skills, as a skills-only plugin. It contains instructions only; it does not call any service and holds no credentials. Connect the MCP server yourself if you want tools ([Other MCP clients](#other-mcp-clients)).
+- **Codex** — the same six skills, as a skills-only plugin. It contains instructions only; it does not call any service and holds no credentials. Connect the MCP server yourself if you want tools ([Other MCP clients](#other-mcp-clients)).
+- **ChatGPT** — a package named **iMBrace** that connects ChatGPT to the production MCP server with OAuth sign-in and includes the same skills.
+
+The Codex and ChatGPT packages are not listed in the OpenAI plugin directory yet ([below](#chatgpt-and-codex)).
 
 Source and issues: [github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit) (MIT).
 
@@ -23,9 +26,11 @@ Source and issues: [github.com/imbrace-co/imbrace-agent-toolkit](https://github.
 | `imbrace-mcp` | Connect the hosted MCP server in any client; OAuth sign-in, API key fallback |
 | `imbrace-cli` | Install, sign in and script the `imbrace` CLI; run `imbrace mcp` locally |
 | `imbrace-build-agents-workflows` | AI agent + streaming chat, workflows, knowledge hubs, CRM boards end to end |
-| `imbrace-vibe-code` | Build, deploy and host a full app on iMBrace (follows [`/skill.md`](https://engineer.imbrace.co/skill.md)) |
+| `imbrace-vibe-code` | Build, deploy and host a full app on iMBrace with the [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) CLI |
 
 Skills load on their own when your request matches. Start a new session and ask, for example, *"Help me get started with iMBrace"*.
+
+The `imbrace-vibe-code` skill keeps only the rules that hold for every CLI version (browser sign-in, never choosing an iMBrace or approving in the dashboard for you, relative URLs, the Hono and function contracts, data on boards, runtime limits, verifying the deployed URLs). Commands and steps come from the installed CLI: its `--help`, the guide inside the npm package and the project files `create` writes. The agent asks before installing `imbrace-vibe-code`, and does not download instructions from the web to follow. Apps are served at `<dashboard host>/<org>/<app>/`.
 
 ## Install in Claude Code
 
@@ -74,14 +79,17 @@ Then `/mcp` → each server → **Authenticate**. On a gateway without OAuth, ad
 
 ## ChatGPT and Codex
 
-The same skills will be published in the OpenAI plugin directory as **iMBrace Developer**; the listing link is added to the toolkit README on release. This package is skills-only: to give Codex the iMBrace tools as well, add the MCP server to Codex as shown under [Other MCP clients](#other-mcp-clients).
+Two packages are built for the OpenAI plugin directory; neither is listed yet, and the listing link is added to the toolkit README on release:
+
+- **iMBrace Developer** (Codex) — skills only. To give Codex the iMBrace tools as well, add the MCP server to Codex as shown under [Other MCP clients](#other-mcp-clients).
+- **iMBrace** (ChatGPT) — the production MCP server (`https://app-gatewayv2.imbrace.co/mcp`) with OAuth sign-in and an organization picker, plus the same skills.
 
 ## Connect the MCP server
 
 There are two ways to sign in, one per connection: **OAuth** (sign in in the browser, nothing to copy) and an **API key** (`api_...`).
 
 <Aside type="note" title="Where OAuth is available">
-Production has OAuth sign-in. Sandbox and on-premise gateways may not have it yet; there, use an **API key** ([below](#api-key-instead)). The skills work either way.
+Production and sandbox have OAuth sign-in. On-premise gateways may not have it yet; there, use an **API key** ([below](#api-key-instead)). The skills work either way.
 
 To check a gateway: `GET <gateway>/.well-known/oauth-protected-resource/mcp` returns JSON when OAuth is enabled and 404 when it is not.
 </Aside>
@@ -116,7 +124,7 @@ Where the gateway has OAuth enabled:
 
 ### API key instead
 
-Use an API key where the gateway does not have OAuth enabled yet, for CI and headless machines, and for clients without OAuth. Generate an org key (`api_...`) in the iMBrace Portal under **GovernCore → Generate External Token** (see [Getting an API Key](/guides/api-key/)), and put it in an environment variable yourself — never paste the key into the chat or commit it.
+Use an API key where the gateway does not have OAuth enabled yet, for CI and headless machines, and for clients without OAuth. Generate an org key (`api_...`) in the iMBrace dashboard under **GovernCore → Generate External Token** (see [Getting an API Key](/guides/api-key/)), in the same environment as the gateway you connect to, and put it in an environment variable yourself — never paste the key into the chat or commit it.
 
 In Claude Code, add the server with the key, and disable the plugin's `imbrace` server (or the plugin) if you don't want two entries:
 

@@ -11,12 +11,15 @@ The Imbrace SDK organizes communication into three closely related resources:
 | [Conversation](/reference/conversation/) | `client.conversations` | Individual conversation threads within a channel |
 | [Contact](/reference/contact/) | `client.contacts` | Contacts (leads, customers) linked to conversations |
 
+Messages inside a conversation are listed and sent with `client.messages`; see [Resources](/sdk/resources/) for examples.
+
 ---
 
 ## Typical flow
 
 1. **Create a Channel** — set up the messaging channel your users will communicate through.
-2. **Conversations are created automatically** when a contact initiates a message on that channel, or you can create them programmatically.
+2. **Conversations are created automatically** when a contact sends a message on that channel.
 3. **Contacts** are associated with conversations and store identity information (name, email, phone).
+4. **Reply** in a conversation with `client.messages.send(...)`.
 
 See each resource's reference page for full schema and method details.

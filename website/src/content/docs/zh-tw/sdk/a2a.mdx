@@ -41,7 +41,7 @@ print(card["name"], [s["name"] for s in card.get("skills", [])])
 
 ## 執行一個 agent
 
-`ask()` 回傳答案文字。當你需要 task 的 `status`、`artifacts` 或 `contextId` 時，用 `sendMessage()` / `send_message()` 取回原始的 A2A Task。
+`ask()` 回傳答案文字。當你需要 task 的 `status`、`artifacts` 或 `contextId` 時，用 `sendMessage()` / `send_message()` 取回原始的 A2A Task（若 agent 以 Message 回應，則取回該 Message）。兩者也都接受 `metadata`，會以 `params.metadata` 傳給 agent。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -51,7 +51,7 @@ const answer = await client.a2a.ask(agentId, "Summarise this week's open deals")
 const task = await client.a2a.sendMessage(agentId, "And the closed ones?", {
   contextId: previousTask.contextId,   // 延續同一個 A2A context
 })
-console.log(task.status.state)         // "completed"
+if (task.kind === "task") console.log(task.status.state)   // "completed"；agent 也可能改以 Message 回應
 ```
 </TabItem>
 <TabItem label="Python">
@@ -61,7 +61,8 @@ answer = client.a2a.ask(agent_id, "Summarise this week's open deals")
 task = client.a2a.send_message(
     agent_id, "And the closed ones?", context_id=previous_task["contextId"]
 )
-print(task["status"]["state"])
+if task.get("kind") == "task":
+    print(task["status"]["state"])
 ```
 </TabItem>
 </Tabs>
@@ -70,7 +71,7 @@ print(task["status"]["state"])
 
 ## 讓別的 agent 呼叫你的 agent
 
-交給對方兩樣東西：`listAgents()` 回傳的 agent `url`，以及一把限定在你組織範圍內的 API key。
+交給對方兩樣東西：`listAgents()` 回傳的 agent `url`，以及一把屬於你組織的 API key。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -85,7 +86,7 @@ token = client.api_keys.create({"expirationDays": 7})["token"]
 </TabItem>
 </Tabs>
 
-對方把該 key 放在 `x-access-token` 或 `x-api-key` 標頭裡；你的 agent card 會在 `securitySchemes` 中宣告這一點。這把 key 帶著你組織的權限，而且只會顯示一次 —— 請給它夠用的最短有效期。
+對方把該 key 放在 `x-access-token` 或 `x-api-key` 標頭裡；你的 agent card 會在 `securitySchemes` 中宣告這一點。這把 key 屬於你：它以你在此組織中的存取權限行事。它只會顯示一次（`expirationDays` 預設為 365），因此請給它夠用的最短有效期。
 
 ## 呼叫 iMBrace 之外的 agent
 
@@ -111,7 +112,11 @@ const verdict = await reviewer.ask("Review the diff on branch feat/checkout")
 import os
 from imbrace import A2AClient
 
-reviewer = A2AClient("https://reviewer.example.com", api_key=os.environ["REVIEWER_KEY"])
+reviewer = A2AClient(
+    "https://reviewer.example.com",
+    api_key=os.environ["REVIEWER_KEY"],
+    timeout=120.0,                      # 秒，預設值
+)
 print([s["name"] for s in reviewer.list_skills()])
 verdict = reviewer.ask("Review the diff on branch feat/checkout")
 ```
@@ -133,7 +138,11 @@ if (!probe.healthy) throw new Error("iMBrace cannot reach that agent")
 </TabItem>
 <TabItem label="Python">
 ```python
+import os
+
 probe = client.a2a.discover("https://reviewer.example.com", os.environ["REVIEWER_KEY"])
+if not probe.get("healthy"):
+    raise RuntimeError("iMBrace cannot reach that agent")
 ```
 </TabItem>
 </Tabs>
@@ -166,7 +175,7 @@ text = extract_a2a_text(task)
 
 ## 錯誤
 
-agent 回傳的 JSON-RPC 錯誤、非 2xx 的 card 請求，以及格式錯誤的 card，都會擲出 `ImbraceError`。請參閱[錯誤處理](/sdk/error-handling/)。
+agent 回傳的 JSON-RPC 錯誤、非 2xx 的 card 請求或 `message/send`，以及格式錯誤的 card，都會擲出 `ImbraceError`。在 `client.a2a` 上，平台回傳的非 2xx 回應會擲出 `ApiError` 或 `AuthError`，兩者都是 `ImbraceError` 的子類別。`A2AClient` 中的逾時或網路失敗不會被包裝：TypeScript 會擲出 `fetch` 的錯誤（超過 `timeoutMs` 後為 `TimeoutError`），Python 則擲出 `httpx` 的例外。請參閱[錯誤處理](/sdk/error-handling/)。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

@@ -5,11 +5,9 @@ description: Cài đặt Imbrace SDK cho TypeScript hoặc Python.
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 import AuthOnly from "../../../../components/AuthOnly.astro";
-import VersionOnly from "../../../../components/VersionOnly.astro";
 
 ### Cài đặt
 
-<VersionOnly version="1.4.0">
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```bash
@@ -32,7 +30,6 @@ import VersionOnly from "../../../../components/VersionOnly.astro";
     Yêu cầu Python 3.9+.
   </TabItem>
 </Tabs>
-</VersionOnly>
 
 ### Khởi tạo client
 
@@ -77,10 +74,10 @@ import VersionOnly from "../../../../components/VersionOnly.astro";
     ```typescript
     import { ImbraceClient } from "@imbrace/sdk"
 
-    // Wrap Imbrace — Imbrace là một tính năng bên trong backend CỦA BẠN, người dùng của bạn
+    // Wrap Imbrace — Imbrace là một tính năng bên trong backend CỦA BẠN; người dùng của bạn không bao giờ thấy nó
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn; cần cho AI agent và document AI
       env:            "cloud",
     })
     ```
@@ -92,10 +89,10 @@ import VersionOnly from "../../../../components/VersionOnly.astro";
     import os
     from imbrace import ImbraceClient
 
-    # Wrap Imbrace — Imbrace là một tính năng bên trong backend CỦA BẠN, người dùng của bạn
+    # Wrap Imbrace — Imbrace là một tính năng bên trong backend CỦA BẠN; người dùng của bạn không bao giờ thấy nó
     with ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn; cần cho AI agent và document AI
         env="cloud",
     ) as client:
         me = client.platform.get_me()
@@ -131,14 +128,14 @@ import VersionOnly from "../../../../components/VersionOnly.astro";
 
 SDK **không** tự động đọc biến môi trường. Truyền thông tin xác thực trực tiếp vào constructor và sử dụng trình tải (`dotenv` / trình xử lý env của framework của bạn) nếu bạn lưu chúng trong `.env`.
 
-| Biến | Mục đích |
-|---|---|
-| `IMBRACE_API_KEY` | API key của bạn (thông tin xác thực cấp tổ chức) |
-| `IMBRACE_ACCESS_TOKEN` | Access token của người dùng (thông tin xác thực theo phiên) |
-| `IMBRACE_ORGANIZATION_ID` | ID tổ chức — được truyền dưới dạng `x-organization-id` trong mỗi yêu cầu |
-| `IMBRACE_GATEWAY_URL` | Ghi đè URL gateway (mặc định: `https://app-gatewayv2.imbrace.co`) |
+| Biến | Truyền dưới dạng | Mục đích |
+|---|---|---|
+| `IMBRACE_API_KEY` | `apiKey` / `api_key` | API key của bạn, `api_...` (thông tin xác thực cấp tổ chức). Lấy trong dashboard tại **GovernCore → Generate External Token** |
+| `IMBRACE_ACCESS_TOKEN` | `accessToken` / `access_token` | Access token của người dùng, `acc_...` (thông tin xác thực theo người dùng) |
+| `IMBRACE_ORGANIZATION_ID` | `organizationId` / `organization_id` | Tùy chọn; cần cho AI agent và document AI. Cách gửi: [Tham chiếu Header](/sdk/authentication/#header-reference) |
+| `IMBRACE_GATEWAY_URL` | `baseUrl` / `base_url` | Chỉ dùng cho gateway on-premise hoặc gateway của khách hàng. Nếu không, hãy chọn `env`: `cloud` (mặc định), `sandbox` hoặc `develop` |
 
-Org id được mã hóa bên trong cả API keys và access tokens. Bạn có thể tùy chọn ghi đè bằng cách truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) vào constructor. Xem [Xác thực](/sdk/authentication/) để biết chi tiết.
+Một API key thuộc về một tổ chức, và access token `acc_` cũng vậy, nên gateway đã biết tổ chức cho hầu hết các lời gọi. Hãy truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) khi bạn gọi AI agent hoặc document AI. Xem [Xác thực](/sdk/authentication/) để biết chi tiết.
 
 ---
 

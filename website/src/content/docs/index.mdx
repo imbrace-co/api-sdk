@@ -31,16 +31,16 @@ import AgentSkill from "../../components/AgentSkill.astro";
 
 <CardGrid>
   <Card title="Type-safe by Design" icon="approve-check-circle">
-    Full TypeScript definitions and Python type hints across all 27+ resource
+    Full TypeScript definitions and Python type hints across 40 resource
     namespaces. Catch errors at compile time, not runtime.
   </Card>
   <Card title="Auto-retry & Resilience" icon="random">
-    Built-in exponential backoff for 429 and 5xx responses. Zero configuration
-    needed — your app stays alive under load.
+    Built-in exponential backoff: 429 and 503 are retried for every call, other
+    5xx and network errors for safe (GET-style) calls. No configuration needed.
   </Card>
-  <Card title="3-Tier Authentication" icon="setting">
-    API Key, JWT Bearer, and legacy access token — all handled transparently.
-    Switch auth strategy without changing business logic.
+  <Card title="Two Credential Types" icon="setting">
+    An API key (`api_...`) for servers, scripts and CI, or a per-user access
+    token (`acc_...`) for apps where each user signs in. Same client either way.
   </Card>
   <Card title="Async-first Python" icon="rocket">
     Parallel `AsyncImbraceClient` alongside the sync client. Drop into FastAPI,
@@ -53,22 +53,22 @@ import AgentSkill from "../../components/AgentSkill.astro";
 <AgentSkill
   titleTop="Ask your AI agent"
   titleBottom="to build on iMBrace"
-  intro="Point Claude Code, Cursor or any coding agent at one skill file and it learns how iMBrace works."
-  detail="From there your agent creates boards, agents and workflows by calling the real SDK with your API key. Try it in a sandbox before going live."
+  intro="Point Claude Code, Cursor or any coding agent at one skill file and it learns how to build and host an app on iMBrace."
+  detail="Your agent asks for an app name and your iMBrace, has you sign in in the browser (no API key to copy), builds the app on your boards, agents and functions, and deploys it under your organization on the dashboard host (e.g. sandbox.imbrace.co/acme/refunds/). Try it on iMBrace Sandbox before going live."
   promptBefore="Read"
-  promptAfter="and set up the iMBrace SDK for me"
-  stepDone="Skill loaded & SDK installed"
-  stepAsk="Build a refund-request agent backed by a databoard"
-  stepResult="Board, agent and workflow created. Ready to test."
+  promptAfter="and help me build an app on iMBrace"
+  stepDone="Signed in & project created"
+  stepAsk="Build a refund-request app backed by a board"
+  stepResult="Deployed: sandbox.imbrace.co/acme/refunds/"
   copyLabel="Copy prompt"
   copiedLabel="Copied!"
   openLabel="Open SKILL.md"
-  hint="Already connected the iMBrace MCP server or the Agent Toolkit? Skip the copy: just tell your agent what to build, or run the vibe-code prompt."
-  hintLink={{ label: "How it works", href: "/mcp/overview/#vibe-code" }}
+  hint="Writing your own code instead? Use the SDK with an API key. Want your agent to work on your iMBrace data directly? Connect the MCP server or install the Agent Toolkit."
+  hintLink={{ label: "Pick a path", href: "getting-started/overview/" }}
   features={[
-    { title: "One line to start", body: "Paste one prompt into your coding agent. It reads the skill and installs what it needs." },
-    { title: "A skill to read, an SDK to run", body: "The skill file teaches your agent the iMBrace building blocks. The SDK gives it the calls to act on your account." },
-    { title: "Test before you launch", body: "Let AI build and check your setup against a test account before you switch real users over." },
+    { title: "One line to start", body: "Paste one prompt into your coding agent. It reads the skill and runs the imbrace-vibe-code CLI for you." },
+    { title: "Browser sign-in", body: "You sign in to iMBrace and pick your organization in the browser. Your agent never asks for a password or an API key." },
+    { title: "Test before you launch", body: "Build and check the app on iMBrace Sandbox, then deploy it to iMBrace Cloud for real users." },
   ]}
 />
 
@@ -88,7 +88,7 @@ import AgentSkill from "../../components/AgentSkill.astro";
 
     ```ts
     import { ImbraceClient } from "@imbrace/sdk";
-    const client = new ImbraceClient();
+    const client = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY });
     const me = await client.platform.getMe();
     ```
 
@@ -103,8 +103,9 @@ import AgentSkill from "../../components/AgentSkill.astro";
     ```
 
     ```python
+    import os
     from imbrace import ImbraceClient
-    client = ImbraceClient()
+    client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"])
     me = client.platform.get_me()
     ```
 

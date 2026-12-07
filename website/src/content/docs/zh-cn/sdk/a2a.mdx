@@ -14,7 +14,7 @@ A2A 是一个开放协议，让一个代理把工作委托给另一个代理：�
 独立客户端只发送你交给它的那个 key，因此即使把它指向外部主机也不会泄露你的平台令牌。对于不属于你的代理，请使用它而不是 `client.a2a`。
 </Aside>
 
-一次 A2A 调用是一个**阻塞**回合：与 [`aiAgent.streamChat`](/zh-cn/sdk/ai-agent/) 不同，它只在代理完成后才返回。远端代理会跑完一整轮工具调用循环，因此请预留一分钟以上。
+一次 A2A 调用是一个**阻塞**回合：与 [`aiAgent.streamChat`](/sdk/ai-agent/) 不同，它只在代理完成后才返回。远端代理会跑完一整轮工具调用循环，因此请预留一分钟以上。
 
 ## 列出你的代理
 
@@ -41,7 +41,7 @@ print(card["name"], [s["name"] for s in card.get("skills", [])])
 
 ## 运行一个代理
 
-`ask()` 返回答案文本。当你需要任务的 `status`、`artifacts` 或 `contextId` 时，用 `sendMessage()` / `send_message()` 取回原始的 A2A Task。
+`ask()` 返回答案文本。当你需要任务的 `status`、`artifacts` 或 `contextId` 时，用 `sendMessage()` / `send_message()` 取回原始的 A2A Task（如果代理用 Message 作答，则返回该 Message）。两者都接受 `metadata`，它会作为 `params.metadata` 传给代理。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -51,7 +51,7 @@ const answer = await client.a2a.ask(agentId, "Summarise this week's open deals")
 const task = await client.a2a.sendMessage(agentId, "And the closed ones?", {
   contextId: previousTask.contextId,   // 延续同一个 A2A context
 })
-console.log(task.status.state)         // "completed"
+if (task.kind === "task") console.log(task.status.state)   // "completed"；代理也可能改用 Message 作答
 ```
 </TabItem>
 <TabItem label="Python">
@@ -61,7 +61,8 @@ answer = client.a2a.ask(agent_id, "Summarise this week's open deals")
 task = client.a2a.send_message(
     agent_id, "And the closed ones?", context_id=previous_task["contextId"]
 )
-print(task["status"]["state"])
+if task.get("kind") == "task":
+    print(task["status"]["state"])
 ```
 </TabItem>
 </Tabs>
@@ -70,7 +71,7 @@ print(task["status"]["state"])
 
 ## 让别的代理调用你的代理
 
-交给对方两样东西：`listAgents()` 返回的代理 `url`，以及一个限定在你组织范围内的 API key。
+交给对方两样东西：`listAgents()` 返回的代理 `url`，以及一个属于你组织的 API Key。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -85,7 +86,7 @@ token = client.api_keys.create({"expirationDays": 7})["token"]
 </TabItem>
 </Tabs>
 
-对方把该 key 放在 `x-access-token` 或 `x-api-key` 请求头里；你的代理 card 会在 `securitySchemes` 中声明这一点。这个 key 带着你组织的权限，且只显示一次 —— 请给它够用的最短有效期。
+对方把该 key 放在 `x-access-token` 或 `x-api-key` 请求头里；你的代理 card 会在 `securitySchemes` 中声明这一点。这个 key 是你的：它以你在该组织中的权限行事。它只显示一次（`expirationDays` 默认为 365），所以请给它够用的最短有效期。
 
 ## 调用 iMBrace 之外的代理
 
@@ -111,7 +112,11 @@ const verdict = await reviewer.ask("Review the diff on branch feat/checkout")
 import os
 from imbrace import A2AClient
 
-reviewer = A2AClient("https://reviewer.example.com", api_key=os.environ["REVIEWER_KEY"])
+reviewer = A2AClient(
+    "https://reviewer.example.com",
+    api_key=os.environ["REVIEWER_KEY"],
+    timeout=120.0,                      # 单位为秒，默认值
+)
 print([s["name"] for s in reviewer.list_skills()])
 verdict = reviewer.ask("Review the diff on branch feat/checkout")
 ```
@@ -133,7 +138,11 @@ if (!probe.healthy) throw new Error("iMBrace cannot reach that agent")
 </TabItem>
 <TabItem label="Python">
 ```python
+import os
+
 probe = client.a2a.discover("https://reviewer.example.com", os.environ["REVIEWER_KEY"])
+if not probe.get("healthy"):
+    raise RuntimeError("iMBrace cannot reach that agent")
 ```
 </TabItem>
 </Tabs>
@@ -160,13 +169,13 @@ text = extract_a2a_text(task)
 ## 限制
 
 - **仅文本。** 只发送和读取 text part；file part 和 data part 不作处理。
-- **不支持流式。** 不支持 `message/stream` 和推送通知 —— 本平台公布的 card 声明 `streaming: false`。若要从你自己的代理逐 token 输出，请用 [`aiAgent.streamChat`](/zh-cn/sdk/ai-agent/)。
+- **不支持流式。** 不支持 `message/stream` 和推送通知 —— 本平台公布的 card 声明 `streaming: false`。若要从你自己的代理逐 token 输出，请用 [`aiAgent.streamChat`](/sdk/ai-agent/)。
 - **只有一个方法。** 仅 `message/send`。没有 `tasks/get` 轮询，因此先返回 `submitted` 任务、稍后才完成的代理无法继续跟踪。
-- **只支持 bearer 和请求头 API key。** card 要求 OAuth2 或 OIDC 的代理暂不支持。
+- **只支持 bearer 和请求头 API Key。** card 要求 OAuth2 或 OIDC 的代理暂不支持。
 
 ## 错误
 
-代理返回的 JSON-RPC 错误、非 2xx 的 card 请求、以及格式错误的 card，都会抛出 `ImbraceError`。参见[错误处理](/zh-cn/sdk/error-handling/)。
+代理返回的 JSON-RPC 错误、非 2xx 的 card 请求或 `message/send` 请求、以及格式错误的 card，都会抛出 `ImbraceError`。在 `client.a2a` 上，平台返回的非 2xx 响应会抛出 `ApiError` 或 `AuthError`，两者都是 `ImbraceError` 的子类。`A2AClient` 中的超时或网络故障不会被包装：TypeScript 抛出 `fetch` 的错误（超过 `timeoutMs` 后为 `TimeoutError`），Python 抛出 `httpx` 异常。参见[错误处理](/sdk/error-handling/)。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

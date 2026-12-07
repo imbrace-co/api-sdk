@@ -1,6 +1,6 @@
 ---
 title: AI 代理
-description: chatAi / chat_ai（AI Agent 管理）、aiAgent / ai_agent（串流聊天、嵌入、parquet、追蹤）以及與 OpenAI 相容的 client.ai 服務的參考文件。
+description: chatAi / chat_ai（AI Agent 管理）、aiAgent / ai_agent（串流聊天、聊天用戶端、parquet、追蹤）以及與 OpenAI 相容的 client.ai 服務的參考文件。
 ---
 
 import { Tabs, TabItem, Aside } from "@astrojs/starlight/components";
@@ -9,9 +9,9 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 此頁面涵蓋兩個相關的 AI 命名空間：
 
 - **`chatAi` / `chat_ai`** — 建立和管理 AI agent、文件/檔案處理，以及 Document AI。
-- **`aiAgent` / `ai_agent`** — 串流聊天（SSE）、嵌入管理、Parquet 資料、分散式追蹤，以及聊天用戶端子 API。
+- **`aiAgent` / `ai_agent`** — 串流聊天（SSE）、Parquet 資料、分散式追蹤，以及聊天用戶端子 API。
 
-AI Agent 資源連接到一個專用服務，該服務執行在與主 API 閘道不同的基礎 URL 上。
+它們都與 SDK 的其他部分走同一個 API 閘道：`aiAgent` 呼叫位於 `<gateway>/ai-agent` 的 AI Agent 服務，而 `chatAi` 與 `client.ai` 呼叫位於 `<gateway>/v3/ai` 的 chat-ai 服務。
 
 如需將這些功能結合在一起的端到端範例，請參閱[完整流程指南 §1](/sdk/full-flow-guide/#1-create-an-ai-agent-and-start-chatting)。
 
@@ -60,6 +60,9 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], organization_id=os
 ```
 </TabItem>
 </Tabs>
+
+使用 API 金鑰時，請保留 `organizationId` / `organization_id`。TypeScript SDK 會在每個請求中以 `x-organization-id` 送出它，而 chat-ai（代理、Document AI）即使使用金鑰也需要這個標頭。Python SDK 只在使用存取權杖時才會送出該標頭；使用 API 金鑰時，`organization_id` 只有在方法把它放進請求時才會到達伺服器（例如 `stream_chat` 和 `list_chats`）。
+
 </AuthOnly>
 
 同步（`ImbraceClient`）和非同步（`AsyncImbraceClient`）用戶端都公開相同的方法表面 — 非同步方法需要 await，用戶端在底層使用 `AsyncAiAgentResource`。
@@ -94,7 +97,7 @@ const agent = await client.chatAi.getAiAgent("9f77692f-33d0-436a-8138-2efb268838
 // 省略時 SDK 會自動填入 { provider_id: "default", model_id: "Default" }；
 // "Default" 會導向組織設定的預設模型，可跨組織通用。像 "gpt-4o" 這類
 // 字面名稱只有在該組織的 system 提供者確實公開該模型時才有效 —
-// `client.ai.listModels()` 會列出可用的模型。請傳入 `streaming: true`，讓
+// `client.ai.getLlmModels()` 會列出它的模型。請傳入 `streaming: true`，讓
 // /v2/chat 發出 `streamChatText`（見下文）可解析的 text-delta SSE 事件；
 // 若未設定，伺服器會以單一 text/plain 回應傳回完整回覆，SSE 解析器將什麼也拿不到。
 const created = await client.agent.createUseCase({
@@ -148,7 +151,7 @@ agent = client.chat_ai.get_ai_agent("9f77692f-33d0-436a-8138-2efb268838e6")
 # 省略時 SDK 會自動填入 {"provider_id": "default", "model_id": "Default"}；
 # "Default" 會導向組織設定的預設模型，可跨組織通用。像 "gpt-4o" 這類
 # 字面名稱只有在該組織的 system 提供者確實公開該模型時才有效 —
-# `client.ai.list_models()` 會列出可用的模型。請傳入 `streaming: True`，讓
+# `client.ai.get_llm_models()` 會列出它的模型。請傳入 `streaming: True`，讓
 # /v2/chat 發出 `stream_chat_text`（見下文）可解析的 text-delta SSE 事件；
 # 若未設定，伺服器會以單一 text/plain 回應傳回完整回覆，SSE 解析器將什麼也拿不到。
 use_case = client.agent.create_use_case({
@@ -184,6 +187,41 @@ client.chat_ai.update_ai_agent_instructions(
 
 # 同時刪除卡片和代理
 client.agent.delete_use_case(use_case["_id"])
+```
+</TabItem>
+</Tabs>
+
+`client.chatAi.createAiAgent` 與 `client.chatAi.deleteAiAgent`（Python 為 `create_ai_agent`、`delete_ai_agent`）仍保留，供僅透過 API 使用的代理使用。
+
+### Orchestrator 與工具伺服器
+
+Orchestrator（代理類型 `team_lead`）會把問題交給它的子代理；聊天時能否委派，取決於組織的方案（Orchestrator 功能）。`setSubAgents` 會取代代理的子代理，並將它設為 team lead。`createOrchestrator` 也存在，但與 `createAiAgent` 一樣不會建立儀表板卡片：若要有卡片，請用 `createUseCase`（`agent_type: "team_lead"`）建立代理，再呼叫 `setSubAgents`。
+
+`setToolServers` 會取代代理可呼叫的 MCP 或 OpenAPI 工具伺服器（儲存在其 `metadata.tool_servers` 中）；若是工作流程 MCP 伺服器，`url` 為其 SSE URL。`listToolServers` 可讀回這些設定。
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+// 讓某個代理成為兩個現有代理的 team lead
+await client.chatAi.setSubAgents(agentId, [billingAgentId, shippingAgentId]);
+
+// 讓代理可以呼叫 MCP 伺服器
+await client.chatAi.setToolServers(agentId, [
+  { enabled: true, type: "mcp", url: "https://my-tools.example.com/mcp", auth_type: "bearer", key: "secret" },
+]);
+const servers = await client.chatAi.listToolServers(agentId);
+```
+</TabItem>
+<TabItem label="Python">
+```python
+# 讓某個代理成為兩個現有代理的 team lead
+client.chat_ai.set_sub_agents(agent_id, [billing_agent_id, shipping_agent_id])
+
+# 讓代理可以呼叫 MCP 伺服器
+client.chat_ai.set_tool_servers(agent_id, [
+    {"enabled": True, "type": "mcp", "url": "https://my-tools.example.com/mcp", "auth_type": "bearer", "key": "secret"},
+])
+servers = client.chat_ai.list_tool_servers(agent_id)
 ```
 </TabItem>
 </Tabs>
@@ -247,13 +285,16 @@ models = client.chat_ai.list_document_models()
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// 上傳 agent 專用的檔案
+// 上傳 agent 專用的檔案（fileBuffer 為 Blob）
 const formData = new FormData();
 formData.append("file", fileBuffer, "report.pdf");
+formData.append("agent_id", "asst_abc");
 const uploaded = await client.chatAi.uploadAgentFile(formData);
 
-// 從上傳的檔案中提取內容
-const extracted = await client.chatAi.extractFile(formData);
+// 提取檔案內容
+const toExtract = new FormData();
+toExtract.append("file", fileBuffer, "report.pdf");
+const extracted = await client.chatAi.extractFile(toExtract);
 ```
 </TabItem>
 <TabItem label="Python">
@@ -261,7 +302,7 @@ const extracted = await client.chatAi.extractFile(formData);
 # 上傳 agent 專用的檔案
 uploaded = client.chat_ai.upload_agent_file(files={"file": open("report.pdf", "rb")}, agent_id="asst_abc")
 
-# 從上傳的檔案中提取內容
+# 提取檔案內容
 extracted = client.chat_ai.extract_file(files={"file": open("report.pdf", "rb")})
 ```
 </TabItem>
@@ -269,7 +310,7 @@ extracted = client.chat_ai.extract_file(files={"file": open("report.pdf", "rb")}
 
 ### Chat v1 工作階段
 
-用於持久化對話歷史記錄的舊版 REST 聊天端點。可在 TypeScript 和 Python 的 `client.ai_agent` 上使用。請參閱下方的[舊版 v1 聊天](#legacy-v1-chat)。
+舊的聊天歷史方法（`listChats`、`getChat`、`deleteChat`）位於 `client.aiAgent` / `client.ai_agent`，現在改為讀取聊天用戶端的儲存區。請參閱下方的[舊版 v1 聊天](#legacy-v1-chat)。
 
 ### 知識中心 — 資料夾與知識庫
 
@@ -278,8 +319,6 @@ extracted = client.chat_ai.extract_file(files={"file": open("report.pdf", "rb")}
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-import { type CreateFolderInput } from "@imbrace/sdk";
-
 // 資料夾
 const folders = await client.boards.searchFolders({ organizationId: "org_xxx" });
 const folder  = await client.boards.createFolder({ name: "Q1 Reports" });
@@ -588,7 +627,7 @@ client.ai.delete_rag_file(uploaded["_id"])
 
 ### AI 代理（透過 `client.ai`）
 
-`client.ai` 命名空間上的其他 AI agent 讀取/更新端點。如需完整的建立/刪除 CRUD，請使用上方的 [`client.chatAi`](#ai-agents--chatai--chat_ai)。
+`client.ai` 命名空間上的其他 AI agent 讀取/更新端點。若要建立或刪除代理，請參閱上方的 [AI 代理 CRUD](#ai-agent-crud)。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -635,7 +674,9 @@ client.ai.patch_instructions("asst_abc", {
 
 ### AI 代理應用程式（透過 `client.ai`）
 
-AI Agent 應用程式將 AI agent 連結到工作流程或應用程式設定。與 `chatAi.createAiAgent` 一樣，`createAiAgentApp` 只建立代理本身，沒有儀表板卡片；要建立能在 AgentIQ 中看到的代理，請使用 `client.agent.createUseCase`（見上方「AI 代理 CRUD」）。
+AI Agent 應用程式將 AI agent 連結到工作流程或應用程式設定。與 `chatAi.createAiAgent` 一樣，`createAiAgentApp` 只建立代理本身，沒有儀表板卡片；要建立能在 AgentIQ 中看到的代理，請使用 `client.agent.createUseCase`（[AI 代理 CRUD](#ai-agent-crud)）。
+
+`updateAiAgentApp` 會取代整個代理：伺服器會拒絕缺少 `name` 和 `workflow_name` 的請求本文，而您省略的欄位會回復為預設值。若要部分更新，請使用 `client.chatAi.updateAiAgent`，它會替您補上省略的欄位。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -649,8 +690,13 @@ const app = await client.ai.createAiAgentApp({
   provider_id: "default",
 });
 
-// 更新和刪除
-await client.ai.updateAiAgentApp(app._id, { name: "Support App v2" });
+// 更新（送出完整的代理）和刪除
+await client.ai.updateAiAgentApp(app._id, {
+  name: "Support App v2",
+  workflow_name: "support_workflow_v1",
+  model_id: "Default",
+  provider_id: "default",
+});
 await client.ai.deleteAiAgentApp(app._id);
 
 // 僅更新工作流程定義
@@ -674,8 +720,13 @@ app = client.ai.create_ai_agent_app({
     "provider_id": "default",
 })
 
-# 更新和刪除
-client.ai.update_ai_agent_app(app["_id"], {"name": "Support App v2"})
+# 更新（送出完整的代理）和刪除
+client.ai.update_ai_agent_app(app["_id"], {
+    "name": "Support App v2",
+    "workflow_name": "support_workflow_v1",
+    "model_id": "Default",
+    "provider_id": "default",
+})
 client.ai.delete_ai_agent_app(app["_id"])
 
 # 僅更新工作流程定義
@@ -721,7 +772,13 @@ if result["success"]:
 
 ### 建議做法：`streamChatText` / `stream_chat_text`
 
-這些便利輔助方法包裝了 `streamChat`，會解析 SSE 事件串流並逐一產出純文字差異片段。它們假設代理是以 `streaming: true` 建立的。
+這些便利輔助方法包裝了 `streamChat`，會解析 SSE 事件串流並逐一產出純文字差異片段。它們假設代理是以 `streaming: true` 建立的。如果伺服器串流傳回 `error` 事件（例如模型無效），它們會拋出 `ImbraceError`。
+
+在請求本文中，`id`（聊天 id）為選填：SDK 會自動產生。省略 `user_id` 時，SDK 會先依您的憑證查詢它（`POST /chat-client/auth/user`）。`organization_id` 預設為用戶端的 `organizationId`。
+
+<Aside type="note" title="Python 會先讀取完整回覆">
+Python 傳輸層會在回傳前讀取完整回應，因此 `stream_chat_text` 要等代理完成後才會產出片段。TypeScript 輔助方法則會在每個片段到達時立即產出。
+</Aside>
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -753,7 +810,7 @@ for chunk in client.ai_agent.stream_chat_text({
 
 ### 同時處理串流與非串流代理
 
-當你無法控制代理的建立方式時，請依 `Content-Type` 分流：
+當你無法控制代理的建立方式時，請依 `Content-Type` 分流，並讀取你手上已有的回應。（此時再呼叫 `streamChatText` 會把訊息再送出一次。）
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -764,20 +821,37 @@ const body = {
   messages: [{ role: "user", content: "What can you do?" }],
 };
 
+// 若回應不是 2xx，這裡已經拋出 ApiError / AuthError。
 const res = await client.aiAgent.streamChat(body);
-if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
 const contentType = res.headers.get("content-type") ?? "";
 let reply = "";
 
-if (contentType.includes("text/event-stream")) {
-  // 串流代理 — 透過 SDK 輔助方法重新解析
-  for await (const chunk of client.aiAgent.streamChatText(body)) {
-    reply += chunk;
-    process.stdout.write(chunk);   // 邊收到邊呈現
+if (contentType.includes("text/event-stream") && res.body) {
+  // 串流代理：讀取此回應的 SSE 事件
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      let evt: any;
+      try { evt = JSON.parse(data); } catch { continue; } // 心跳訊息
+      if (evt.type === "text-delta") {
+        reply += evt.delta;
+        process.stdout.write(evt.delta);   // 邊收到邊呈現
+      }
+    }
   }
 } else {
-  // 非串流代理 — body 即為完整回覆
+  // 非串流代理：body 即為完整回覆
   reply = await res.text();
   process.stdout.write(reply);
 }
@@ -785,21 +859,33 @@ if (contentType.includes("text/event-stream")) {
 </TabItem>
 <TabItem label="Python">
 ```python
+import json
+
 body = {
     "id": "chat_id",
     "assistant_id": "asst_abc",
     "messages": [{"role": "user", "content": "What can you do?"}],
 }
 
+# 若回應不是 2xx，這裡已經引發 ApiError / AuthError。
 res = client.ai_agent.stream_chat(body)
-res.raise_for_status()
 
 if "text/event-stream" in res.headers.get("content-type", ""):
-    # 串流代理 — 透過 SDK 輔助方法重新解析
-    for chunk in client.ai_agent.stream_chat_text(body):
-        print(chunk, end="", flush=True)
+    # 串流代理：讀取此回應的 SSE 事件
+    for line in res.iter_lines():
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if not data or data == "[DONE]":
+            continue
+        try:
+            evt = json.loads(data)
+        except ValueError:
+            continue  # 心跳訊息
+        if evt.get("type") == "text-delta":
+            print(evt["delta"], end="", flush=True)
 else:
-    # 非串流代理 — body 即為完整回覆
+    # 非串流代理：body 即為完整回覆
     print(res.text)
 ```
 
@@ -807,10 +893,14 @@ else:
 
 ```python
 import asyncio
+import os
 from imbrace import AsyncImbraceClient
 
 async def main():
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(
+        api_key=os.environ["IMBRACE_API_KEY"],
+        organization_id=os.environ["IMBRACE_ORGANIZATION_ID"],
+    ) as client:
         res = await client.ai_agent.stream_chat({
             "id": "chat_id",
             "assistant_id": "asst_abc",
@@ -909,77 +999,43 @@ suggestions = client.ai_agent.get_agent_prompt_suggestion("asst_abc")
 
 ## 嵌入與知識庫
 
-管理用於檢索增強生成（RAG）的檔案。首先透過 [`client.boards.uploadFile`](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent)（TypeScript）/ `client.boards.upload_file`（Python）上傳檔案，然後觸發嵌入處理。
+AI Agent 服務已不再提供其嵌入路由，因此 `aiAgent` 的嵌入方法已停用：每個方法都會直接拋出 `ImbraceError`（"…() is no longer available"），不會送出任何請求。請改用 `client.ai` 上的 [RAG 檔案](#rag-files)方法管理檢索用檔案，或以 `client.boards` 上的知識中心檔案管理（[完整流程指南 §3](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent)）。
 
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-// 觸發上傳檔案的嵌入處理
-await client.aiAgent.processEmbedding({ fileId: "file_abc" });
+| 已停用（`aiAgent` / `ai_agent`） | 改用 |
+|---|---|
+| `processEmbedding` / `process_embedding` | `client.ai.uploadRagFile` / `upload_rag_file` |
+| `listEmbeddingFiles` / `list_embedding_files` | `client.ai.listRagFiles` / `list_rag_files` |
+| `getEmbeddingFile` / `get_embedding_file` | `client.ai.getRagFile` / `get_rag_file` |
+| `deleteEmbeddingFile` / `delete_embedding_file` | `client.ai.deleteRagFile` / `delete_rag_file` |
+| `previewEmbeddingFile`、`updateEmbeddingFileStatus`、`classifyFile`（以及 snake_case 版本） | 無替代方法 |
 
-// 列出和檢查嵌入檔案
-const files   = await client.aiAgent.listEmbeddingFiles({ page: 1, limit: 20 });
-const file    = await client.aiAgent.getEmbeddingFile("file_abc");
-const preview = await client.aiAgent.previewEmbeddingFile({ file_id: "file_abc" });
-
-// 更新狀態和刪除
-await client.aiAgent.updateEmbeddingFileStatus("file_abc", "active");
-await client.aiAgent.deleteEmbeddingFile("file_abc");
-
-// 分類檔案以進行 RAG 分類
-const classification = await client.aiAgent.classifyFile({ file_id: "file_abc" });
-```
-</TabItem>
-<TabItem label="Python">
-```python
-# 觸發上傳檔案的嵌入處理
-client.ai_agent.process_embedding("file_abc")
-
-# 使用可選的處理選項
-client.ai_agent.process_embedding("file_abc", options={"chunk_size": 512})
-
-# 列出和檢查嵌入檔案
-files   = client.ai_agent.list_embedding_files(page=1, limit=20)
-file    = client.ai_agent.get_embedding_file("file_abc")
-preview = client.ai_agent.preview_embedding_file(file_id="file_abc")
-
-# 更新狀態和刪除
-client.ai_agent.update_embedding_file_status("file_abc", "active")
-client.ai_agent.delete_embedding_file("file_abc")
-
-# 分類檔案以進行 RAG 分類
-classification = client.ai_agent.classify_file(file_id="file_abc")
-```
-</TabItem>
-</Tabs>
+[AI Agent 參考](/reference/ai-agent/#retired-embedding-methods)中也有相同的清單。
 
 ---
 
 ## Data Board
 
-分析範例文件（PDF/圖片），建議適用於 Document AI 代理的 JSON 結構。
+分析範例文件（PDF/圖片），建議適用於 Document AI 代理的 JSON 結構。請傳入 AI Agent 服務可以擷取的公開 URL；它會提出 `{ field_name: { type, description } }` 格式的結構。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const result = await client.aiAgent.suggestFieldTypes({
   fileUrls: [
-    "https://cdn.imbrace.co/docs/invoice-1.pdf",
-    "https://cdn.imbrace.co/docs/invoice-2.pdf",
+    "https://example.com/invoice-1.pdf",
+    "https://example.com/invoice-2.pdf",
   ],
 });
-// result.fields[i].suggestedType → "datetime" | "number" | "boolean" | ...
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 result = client.ai_agent.suggest_field_types(
     file_urls=[
-        "https://cdn.imbrace.co/docs/invoice-1.pdf",
-        "https://cdn.imbrace.co/docs/invoice-2.pdf",
+        "https://example.com/invoice-1.pdf",
+        "https://example.com/invoice-2.pdf",
     ],
 )
-# result["fields"][i]["suggestedType"] → "datetime" | "number" | "boolean" | ...
 ```
 </TabItem>
 </Tabs>
@@ -1022,7 +1078,7 @@ client.ai_agent.delete_parquet_file("exports/users.parquet")
 
 ## 分散式追蹤（Tempo）
 
-查詢 AI Agent 服務發出的 Grafana Tempo 追蹤，以進行可觀察性和除錯。
+查詢 AI Agent 服務發出的 Grafana Tempo 追蹤，以進行可觀察性和除錯。只有在服務已設定 Tempo URL 的部署環境中，這些方法才會回傳資料。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -1300,43 +1356,31 @@ with open("onboarding.pdf", "wb") as f:
 
 ## 舊版 v1 聊天
 
-原始的 REST 聊天端點可持久化對話歷史記錄，但不支援串流。新程式碼應使用上方的 [Chat v2 串流](#chat-v2--streaming-sse)；v1 保留用於與現有聊天的向下相容。
+AI Agent 服務已移除其 v1 `/chat` 歷史路由。`listChats`、`getChat` 和 `deleteChat` 仍保留，讓既有程式碼能繼續運作，現在改為呼叫[聊天用戶端](#chats)的儲存區：它們分別等同於 `listClientChats`、`getClientChat` 和 `deleteClientChat`。`organization_id` 會退而使用用戶端的組織；`user_id`、`includeMessages` 旗標以及刪除時的額外參數仍可傳入，但會被忽略（要取得聊天的訊息，請使用 `listClientMessages`）。新程式碼應使用 [Chat v2 串流](#chat-v2--streaming-sse)與聊天用戶端方法。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// 列出組織的聊天
+// 列出組織的聊天（等同於 listClientChats）
 const chats = await client.aiAgent.listChats({
   organization_id: "org_abc",
-  user_id: "user_123",
   limit: 20,
 });
 
-// 取得單一聊天（傳遞 true 以包含訊息）
-const chat = await client.aiAgent.getChat("chat_id", true);
+// 取得單一聊天（等同於 getClientChat）
+const chat = await client.aiAgent.getChat("chat_id");
 
-// 刪除聊天
-await client.aiAgent.deleteChat("chat_id", {
-  organization_id: "org_abc",
-  user_id: "user_123",
-});
+// 刪除聊天（等同於 deleteClientChat）
+await client.aiAgent.deleteChat("chat_id");
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-chats = client.ai_agent.list_chats(
-    organization_id="org_abc",
-    user_id="user_123",
-    limit=20,
-)
+chats = client.ai_agent.list_chats(organization_id="org_abc", limit=20)
 
-chat = client.ai_agent.get_chat("chat_id", include_messages=True)
+chat = client.ai_agent.get_chat("chat_id")
 
-client.ai_agent.delete_chat(
-    "chat_id",
-    organization_id="org_abc",
-    user_id="user_123",
-)
+client.ai_agent.delete_chat("chat_id")
 ```
 </TabItem>
 </Tabs>

@@ -7,6 +7,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 `client.contacts` manages contacts — the leads, customers, or users who communicate through your channels. Each contact can have linked conversations, comments, files, and activity history.
 
+:::caution[Methods that do not match the channel-service]
+- `search` sends `GET /contacts/_search`, but the service only serves `POST /contacts/_search` (body `{ query, limit?, offset? }`). In TypeScript, use `client.api.channel.searchContacts({ body: { query: "alice" } })` instead.
+- `exportCsv` / `export_csv` (`/contacts/_export_csv`) and `uploadAvatar` / `upload_avatar` (`/contacts/_fileupload`) call routes the service does not serve.
+- `markNotificationsRead` (TypeScript) sends the IDs as `notification_id`; the service reads them from `ids`, so the call marks **all** notifications read, like the Python method.
+:::
+
 ---
 
 ## Schema
@@ -25,13 +31,29 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | `created_at` | string | ISO 8601 creation timestamp |
 | `updated_at` | string | ISO 8601 last-updated timestamp |
 
+`get` and `update` return the contact wrapped as `{ data: Contact }`; `list` returns `{ data: Contact[], total }`.
+
+### CreateContactInput
+
+Every field is optional; `channel_type` defaults to `web`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `display_name`, `first_name`, `last_name` | string | Names |
+| `email`, `phone_number` | string | Contact details |
+| `channel_id`, `channel_type` | string | Channel the contact belongs to |
+| `time_zone`, `avatar_url`, `provider_user_id`, `bu_id` | string | Other attributes |
+
 ### UpdateContactInput
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | string | | Update display name |
-| `email` | string | | Update email address |
-| `phone` | string | | Update phone number |
+| `display_name` | string | | Display name |
+| `email` | string | | Email address |
+| `phone_number` | string | | Phone number |
+| `labels` | array | | Labels on the contact |
+
+The TypeScript type also lists `name` and `phone`; the service reads `display_name` and `phone_number`.
 
 ### ContactComment
 
@@ -56,18 +78,20 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | Method | TypeScript | Python | Description |
 |--------|-----------|--------|-------------|
-| List | `list` | `list` | Paginated list of contacts |
+| List | `list` | `list` | Paginated list of contacts (`limit`, `skip`; TypeScript also `sort`) |
 | Get | `get` | `get` | Get a contact by ID |
+| Create | `create` | `create` | Create a contact |
 | Update | `update` | `update` | Update contact fields |
-| Search | `search` | `search` | Full-text search across contacts |
-| Export CSV | `exportCsv` | `export_csv` | Download all contacts as CSV |
+| Delete | `delete` | `delete` | Delete a contact |
+| Search | `search` | `search` | Full-text search across contacts (TypeScript `{ q, limit, skip, sort, type }`, Python `search(query)`) — see the caution above |
+| Export CSV | `exportCsv` | `export_csv` | Download all contacts as CSV (TypeScript returns text, Python bytes) — see the caution above |
 | Get conversations | `getConversations` | `get_conversations` | List conversations for a contact |
 | Get comments | `getComments` | `get_comments` | List internal comments on a contact |
 | Get files | `getFiles` | `get_files` | List files attached to a contact |
 | Get activities | `getActivities` | `get_activities` | Conversation activity log |
-| Upload avatar | `uploadAvatar` | `upload_contacts` | Upload a file to contacts (avatar / file import) |
+| Upload avatar | `uploadAvatar` | `upload_avatar` (alias `upload_contacts`) | Upload a file to contacts — see the caution above |
 | List notifications | `listNotifications` | `list_notifications` | List notifications for current user |
-| Mark notifications read | `markNotificationsRead` | `mark_notifications_read` | Mark notifications as read |
+| Mark notifications read | `markNotificationsRead(ids)` | `mark_notifications_read()` | Mark notifications as read (the Python method takes no IDs and marks all) |
 | Dismiss notification | `dismissNotification` | `dismiss_notification` | Dismiss a single notification |
 | Dismiss all notifications | `dismissAllNotifications` | `dismiss_all_notifications` | Clear all notifications |
 
@@ -97,18 +121,46 @@ for contact in page.get("data", []):
 
 ## search / search
 
+`client.contacts.search()` uses a route the service does not serve (see the caution above). In TypeScript, search through the generated client:
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const results = await client.contacts.search({
-  q: "alice@example.com",
-  limit: 10,
+const results = await client.api.channel.searchContacts({
+  body: { query: "alice@example.com", limit: 10 },
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-results = client.contacts.search("alice@example.com")
+# client.contacts.search("alice@example.com") sends GET /contacts/_search,
+# which the service does not serve (see the caution above).
+# The Python SDK has no generated client to fall back on.
+```
+</TabItem>
+</Tabs>
+
+---
+
+## create / create
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+const contact = await client.contacts.create({
+  display_name: "Alice Smith",
+  email: "alice@example.com",
+  phone_number: "+84912345678",
+});
+```
+</TabItem>
+<TabItem label="Python">
+```python
+contact = client.contacts.create({
+    "display_name": "Alice Smith",
+    "email": "alice@example.com",
+    "phone_number": "+84912345678",
+})
 ```
 </TabItem>
 </Tabs>
@@ -120,20 +172,20 @@ results = client.contacts.search("alice@example.com")
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const contact = await client.contacts.update("contact_id", {
-  name: "Alice Smith",
+const { data: contact } = (await client.contacts.update("contact_id", {
+  display_name: "Alice Smith",
   email: "alice@example.com",
-  phone: "+84912345678",
-});
+  phone_number: "+84912345678",
+})) as any;
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 contact = client.contacts.update("contact_id", {
-    "name": "Alice Smith",
+    "display_name": "Alice Smith",
     "email": "alice@example.com",
-    "phone": "+84912345678",
-})
+    "phone_number": "+84912345678",
+})["data"]
 ```
 </TabItem>
 </Tabs>
@@ -226,11 +278,13 @@ page = client.contacts.list_notifications(limit=20, skip=0)
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
+// See the caution above: with SDK 1.10.1 this marks all notifications read.
 await client.contacts.markNotificationsRead(["notif_id_1", "notif_id_2"]);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
+# Takes no IDs: marks all notifications read.
 client.contacts.mark_notifications_read()
 ```
 </TabItem>
@@ -238,7 +292,9 @@ client.contacts.mark_notifications_read()
 
 ---
 
-## uploadAvatar / upload_contacts
+## uploadAvatar / upload_avatar
+
+Posts to `/contacts/_fileupload`, which the service does not serve (see the caution above).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -252,7 +308,7 @@ console.log(result.url);
 <TabItem label="Python">
 ```python
 with open("avatar.png", "rb") as f:
-    result = client.contacts.upload_contacts(files={"file": f})
+    result = client.contacts.upload_avatar(files={"file": f})
 print(result)
 ```
 </TabItem>

@@ -13,7 +13,7 @@ SDK cung cấp bốn namespace:
 - **`client.documentModels` / `client.document_models`** — Document Model của DocIQ: các trường cần trích xuất, board nhận kết quả, danh mục và cài đặt trích xuất
 - **`client.documentAi` / `client.document_ai`** — xử lý tài liệu dựa trên agent, job hàng đợi, CRUD agent và điều phối đầu cuối
 
-Khởi tạo client trước (xem [Cài đặt](/sdk/installation/) hoặc [Quick Start](/sdk/quick-start/)).
+Khởi tạo client trước (xem [Cài đặt](/sdk/installation/) hoặc [Quick Start](/sdk/quick-start/)). Khi dùng API key, hãy truyền thêm `organizationId` cho client TypeScript: giá trị này được gửi dưới dạng `x-organization-id`, header mà chat-ai (`chatAi`, `documentAi`) cần kể cả khi dùng key. Python SDK chỉ gửi header đó khi dùng access token; với API key, tổ chức chỉ đến được máy chủ qua đối số `organization_id` mà `process_document`, `process` và `suggest_schema` đưa vào phần thân yêu cầu.
 
 ---
 
@@ -142,6 +142,8 @@ res = client.dociq.create_model_from_submission(submission_id, "Purchase order",
 ## `client.chatAi` — Xử lý Tài liệu
 
 ### Liệt kê model có sẵn
+
+`listDocumentModels()` trả về các nhà cung cấp LLM đã cấu hình cho tổ chức, kèm theo các model của chúng.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -534,7 +536,7 @@ result = client.document_ai.process(
 
 ## `client.documentAi` — CRUD Agent
 
-Document AI Agent lưu hướng dẫn và model để dùng lại. Các trường cần trích xuất không nằm trên agent: chúng là một [Document Model](#clientdocumentmodels--document-models-dociq), được truyền qua `boardId`.
+Document AI Agent lưu hướng dẫn và model để dùng lại. Các trường cần trích xuất không nằm trên agent: chúng là một [Document Model](#clientdocumentmodels--document-models-dociq), được truyền qua `boardId`. Agent loại `document_ai` đã bị loại bỏ khỏi web app; với công việc mới, cách thường dùng là [`client.dociq`](#clientdociq--upload-and-extract-dociq) cùng Document Model.
 
 ### Liệt kê agent
 
@@ -603,9 +605,11 @@ agent = client.document_ai.create_agent(
 </TabItem>
 </Tabs>
 
-Truyền `schema` sẽ báo lỗi: backend không lưu schema trên agent. Hãy định nghĩa các trường bằng một [Document Model](#clientdocumentmodels--document-models-dociq).
+SDK đặt `agent_type: "document_ai"`; `provider_id` mặc định là `"system"` và `workflow_name` mặc định là `"document_extraction"`. Truyền `schema` sẽ báo lỗi (Python: `ValueError`): backend không lưu schema trên agent. Hãy định nghĩa các trường bằng một [Document Model](#clientdocumentmodels--document-models-dociq).
 
 ### Cập nhật agent
+
+Máy chủ thay thế toàn bộ agent khi cập nhật, nên SDK đọc agent hiện tại rồi gộp các trường của bạn lên trên. Truyền `{ mergeMode: "replace" }` (Python `merge_mode="replace"`) để gửi nguyên phần thân của bạn.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -645,7 +649,7 @@ client.document_ai.delete_agent("agent_id")
 
 ## `client.documentAi` — Xử lý với Agent
 
-Xử lý tài liệu bằng agent đã cấu hình (tra cứu model + hướng dẫn từ agent).
+Xử lý tài liệu bằng agent đã cấu hình (tra cứu model + hướng dẫn từ agent; hướng dẫn được gửi dưới dạng `additionalInstructions`).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -699,7 +703,7 @@ result = client.document_ai.process(
 
 ## `client.documentAi` — Đề xuất Schema
 
-Tự động đề xuất JSON schema bằng cách phân tích tài liệu mẫu.
+Tự động đề xuất JSON schema bằng cách phân tích tài liệu mẫu. Tính năng này mang tính tạm thời: nó gọi `process()` với một prompt yêu cầu vision model đưa ra schema, nên đề xuất được trả về trong `data` của kết quả.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -726,7 +730,7 @@ schema = client.document_ai.suggest_schema(
 
 ## `client.documentAi` — Tạo Đầy đủ (Orchestrator)
 
-Tạo Document AI agent từ đầu đến cuối (giống như webapp iMBRACE): tạo board với schema trích xuất, sau đó tạo UseCase + AI Agent liên kết với board đó.
+Tạo Document AI agent từ đầu đến cuối (luồng mà web app từng dùng cho agent Document AI): tạo một board `General` và thêm từng trường của schema vào đó, sau đó tạo UseCase + AI Agent liên kết với board đó (`document_ai.board_id`).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -797,29 +801,34 @@ print(result["ai_agent_id"])   # UUID của AI Agent đã tạo
 <Tabs syncKey="lang">
 <TabItem label="AsyncImbraceClient">
 ```python
+import asyncio
+import os
 from imbrace import AsyncImbraceClient
 
-async with AsyncImbraceClient() as client:
-    # Xử lý trực tiếp (chat_ai)
-    models = await client.chat_ai.list_document_models()
-    result = await client.chat_ai.process_document(
-        model_name="gpt-4o",
-        url="https://example.com/invoice.pdf",
-        organization_id="org_xxx",
-    )
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        # Xử lý trực tiếp (chat_ai)
+        models = await client.chat_ai.list_document_models()
+        result = await client.chat_ai.process_document(
+            model_name="gpt-4o",
+            url="https://example.com/invoice.pdf",
+            organization_id="org_xxx",
+        )
 
-    # Xử lý dựa trên agent (document_ai)
-    agents = await client.document_ai.list_agents(document_ai_only=True)
-    result2 = await client.document_ai.process(
-        agent_id=agents[0]["_id"],
-        url="https://example.com/receipt.pdf",
-        organization_id="org_xxx",
-    )
-    if result2.get("job_id"):
-        job = await client.document_ai.get_job(result2["job_id"])
+        # Xử lý dựa trên agent (document_ai)
+        agents = await client.document_ai.list_agents(document_ai_only=True)
+        result2 = await client.document_ai.process(
+            agent_id=agents[0]["_id"],
+            url="https://example.com/receipt.pdf",
+            organization_id="org_xxx",
+        )
+        if result2.get("job_id"):
+            job = await client.document_ai.get_job(result2["job_id"])
 
-    # Document Model (document_models)
-    models = await client.document_models.list(type="DocumentAI")
+        # Document Model (document_models)
+        doc_models = await client.document_models.list(type="DocumentAI")
+
+asyncio.run(main())
 ```
 </TabItem>
 </Tabs>
@@ -830,4 +839,4 @@ async with AsyncImbraceClient() as client:
 
 - [Document Models](/learn/build-it-well/document-models/) — chọn những gì DocIQ trích xuất
 - [Hướng dẫn toàn diện §3 — Knowledge Hubs](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent) — tải tệp lên cho RAG
-- [AI Agent — Embeddings & Knowledge Base](/sdk/ai-agent/#embeddings--knowledge-base) — quản lý tệp embedding để truy xuất
+- [AI Agent — RAG Files](/sdk/ai-agent/#rag-files) — quản lý tệp để truy xuất bằng `client.ai`

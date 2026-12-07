@@ -5,17 +5,78 @@ description: Imbrace SDK 按命名空间的参考文档 — 联系人、对话�
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-本页涵盖了 SDK 暴露的 CRM 和消息传递命名空间。首先初始化客户端（参见[安装](/zh-cn/sdk/installation/)或[快速入门](/zh-cn/sdk/quick-start/)）。以下所有代码片段假设 `client` 是已初始化的实例。
+本页先列出客户端上的所有命名空间，然后详细介绍 CRM 和消息传递命名空间。首先初始化客户端（参见[安装](/sdk/installation/)或[快速入门](/sdk/quick-start/)）。以下所有代码片段假设 `client` 是已初始化的实例。
+
+## 所有命名空间
+
+TypeScript 使用 camelCase 名称，Python 使用 snake_case。`<gw>` 是你所在环境的网关。
+
+| TypeScript | Python | 服务（基础路径） | 涵盖内容 |
+|---|---|---|---|
+| `auth` | `auth` | platform（`<gw>/platform`） | 登录（OTP、密码、SSO）、令牌交换 |
+| `account` | `account` | platform | 当前登录的账号 |
+| `platform` | `platform` | platform（以及 channel-service） | 用户（`getMe`、`listUsers`）、组织、团队 |
+| `organizations` | `organizations` | platform | 组织 |
+| `teams` | `teams` | platform | 团队和成员 |
+| `apiKeys` | `api_keys` | platform | 组织的 API Key |
+| `roles` | `roles` | platform | 角色和权限 |
+| `auditLogs` | `audit_logs` | platform | 审计日志 — 参见[审计日志](/sdk/audit-trail/) |
+| `auditArchives` | `audit_archives` | platform | 已归档的审计月份与保留期限 — 参见[审计日志](/sdk/audit-trail/) |
+| `settings` | `settings` | channel-service、platform | 消息和 WhatsApp 模板、用户邀请 |
+| `categories` | `categories` | platform（`<gw>/v1/platform/categories`） | 分类 |
+| `channel` | `channel` | channel-service（`<gw>/channel-service`） | 渠道和渠道凭证 |
+| `contacts` | `contacts` | channel-service | 联系人 |
+| `conversations` | `conversations` | channel-service | 对话 |
+| `messages` | `messages` | channel-service | 对话消息 |
+| `campaign` | `campaign` | channel-service | 营销活动和接触点 |
+| `outbound` | `outbound` | channel-service | 发送 WhatsApp 和电子邮件消息 |
+| `boards` | `boards` | data-board（`<gw>/data-board`） | 数据面板、条目、字段、分段、知识中心、外部驱动器 — 参见[数据面板](/sdk/databoard/) |
+| `dataiq` | `dataiq` | data-board v2（`<gw>/data-board/v2`） | DataIQ v2，数据与 `boards` 相互独立；两者可以同时使用 |
+| `documentModels` | `document_models` | data-board | 文档模型 — 参见 [Document AI](/sdk/document-ai/) |
+| `crmAutomation` | `crm_automation` | data-board（`/v1`） | CRM 数据面板自动化 |
+| `schedule` | `schedule` | data-board（`/v1`） | 调度器 |
+| `ips` | `ips` | data-board、channel-service | 外部数据同步。IPS 服务本身已停用；其 profile 方法会抛出错误 |
+| — | `folders`、`data_files` | data-board | 仅 Python：知识中心文件夹和文件作为独立的命名空间（与 `boards` 的文件夹和文件方法使用相同的端点） |
+| `fileService` | `file_service` | file-service（`<gw>/files/v1`） | 感知上下文的上传（数据面板附件、表单文件、财务文件） |
+| `marketplace` | `marketplace` | marketplace（`<gw>/marketplaces/v2`） | Marketplace 文件、电子邮件模板、应用目录和安装 |
+| `agent` | `agent` | marketplace | AI 代理模板和用例（`createUseCase`） |
+| `templates` | `templates` | marketplace v3（`<gw>/v3/marketplaces/use-cases`） | 用例模板 |
+| `ai` | `ai` | AI 服务（`<gw>/v3/ai`） | 补全、嵌入、提供商、护栏、RAG 文件 — 参见 [AI 代理](/sdk/ai-agent/) |
+| `chatAi` | `chat_ai` | chat-ai（`<gw>/v3/ai`） | AI 代理增删改查、编排器、工具服务器 — 参见 [AI 代理](/sdk/ai-agent/) |
+| `documentAi` | `document_ai` | chat-ai（`<gw>/v3/ai`） | 直接文档提取 — 参见 [Document AI](/sdk/document-ai/) |
+| `aiAgent` | `ai_agent` | ai-agent（`<gw>/ai-agent`） | AI 代理聊天流式传输、追踪、parquet — 参见 [AI 代理](/sdk/ai-agent/) |
+| `a2a` | `a2a` | ai-agent | 代理间任务 — 参见[代理间通信 (A2A)](/sdk/a2a/) |
+| `dociq` | `dociq` | ai-agent | DocIQ 文档上传 — 参见 [Document AI](/sdk/document-ai/) |
+| `messageSuggestion` | `message_suggestion` | ai-agent（`<gw>/ai-agent/suggestions`） | 后续消息建议 |
+| `predict` | `predict` | predict（`<gw>/predict`） | 预测 |
+| `workflows` | `workflows` | 工作流引擎（`<gw>/activepieces`）、channel-service | 流程、运行、连接、MCP 服务器、渠道自动化 — 参见[工作流](/sdk/workflows/) |
+| `health` | `health` | 网关 | 健康检查 |
+| `license` | `license` | 网关 | 许可证状态和激活 |
+| `sessions` | `sessions` | 网关 | 会话 |
+| `api` | — | data-board、channel-service、platform、marketplace v3、工作流引擎 | 仅 TypeScript：生成的接口，见下文 |
+
+组织 ID：大多数命名空间仅凭 API Key 即可使用。AI 代理（`chatAi`、`aiAgent`）和 Document AI 调用还需要组织。无论是否使用 API Key，TypeScript 都会在每个请求中以 `x-organization-id` 发送 `organizationId`。Python 只在使用访问令牌时发送该请求头；使用 API Key 时，只有当方法把 `organization_id` 放进请求体时才会用到它（例如 `ai_agent.stream_chat`）。
+
+### 生成的接口 — `client.api`（TypeScript）
+
+各服务在其 agent-tools 规范中发布的每个操作，在 `client.api` 上都有一个对应的方法：共 272 个 — `client.api.dataBoard`（79）、`.channel`（91）、`.platform`（28）、`.marketplace`（33）和 `.workflow`（41）。每个方法接受一个 `params` 对象（路径、查询和 `body` 字段）；由于规范中没有声明响应 schema，除非你传入类型参数，否则返回 `unknown`。上面手写的命名空间能覆盖的调用请优先使用它们；其余的使用 `client.api`。
+
+```typescript
+const board = await client.api.dataBoard.getBoardById<{ data: { _id: string; name: string } }>({ id: "board_id" });
+const runs  = await client.api.workflow.listFlowRuns({ flowId: "flow_id" });
+```
+
+---
 
 有关 AI 和工作流相关资源，请参见：
-- [AI 代理](/zh-cn/sdk/ai-agent/) — AI 代理（`chatAi`）、AI 代理流式传输、嵌入、parquet
-- [代理间通信 (A2A)](/zh-cn/sdk/a2a/) — 把一个任务委托给另一个代理，无论是否在本平台上
-- [Document AI](/zh-cn/sdk/document-ai/) — 把文档上传给 DocIQ（`dociq`）、文档模型、直接提取
-- [审计日志](/zh-cn/sdk/audit-trail/) — 读取、筛选和导出审计日志，撤销变更，已归档的月份与保留期限
-- [工作流](/zh-cn/sdk/workflows/) — 工作流流程和渠道自动化
-- [数据面板](/zh-cn/sdk/databoard/) — CRM 管道面板和条目
+- [AI 代理](/sdk/ai-agent/) — AI 代理（`chatAi`）、AI 代理流式传输、提供商、RAG 文件、parquet
+- [代理间通信 (A2A)](/sdk/a2a/) — 把一个任务委托给另一个代理，无论是否在本平台上
+- [Document AI](/sdk/document-ai/) — 把文档上传给 DocIQ（`dociq`）、文档模型、直接提取
+- [审计日志](/sdk/audit-trail/) — 读取、筛选和导出审计日志，撤销变更，已归档的月份与保留期限
+- [工作流](/sdk/workflows/) — 工作流流程和渠道自动化
+- [数据面板](/sdk/databoard/) — CRM 管道数据面板和条目
 
-有关将这些资源结合使用的端到端演练，请参见[完整流程指南](/zh-cn/sdk/full-flow-guide/)。
+有关将这些资源结合使用的端到端演练，请参见[完整流程指南](/sdk/full-flow-guide/)。
 
 ---
 
@@ -25,12 +86,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 <TabItem label="TypeScript">
 ```typescript
 const { data: contacts } = await client.contacts.list({ limit: 50 });
-const contact = await client.contacts.get("contact_id");
+const contact = await client.contacts.get("contact_id");  // 服务会将其包装在 { data } 中
 
 await client.contacts.update("contact_id", {
-  name: "Alice B.",
+  display_name: "Alice B.",
   email: "alice@example.com",
-  phone: "+84901234567",
+  phone_number: "+84901234567",
 });
 
 const comments = await client.contacts.getComments("contact_id");
@@ -43,12 +104,12 @@ const activity = await client.contacts.getActivities("conversation_id");
 result   = client.contacts.list(limit=50)
 contacts = result.get("data", [])
 
-contact = client.contacts.get("contact_id")
+contact = client.contacts.get("contact_id")  # 服务会将其包装在 {"data": ...} 中
 
 client.contacts.update("contact_id", {
-    "name":  "Alice B.",
-    "email": "alice@example.com",
-    "phone": "+84901234567",
+    "display_name": "Alice B.",
+    "email":        "alice@example.com",
+    "phone_number": "+84901234567",
 })
 
 comments  = client.contacts.get_comments("contact_id")
@@ -57,6 +118,8 @@ activity  = client.contacts.get_activities("conversation_id")
 ```
 </TabItem>
 </Tabs>
+
+`contacts.search`、`contacts.exportCsv` 和 `contacts.uploadAvatar` 调用的是 channel-service 不提供的路由；参见 [Contact 参考](/reference/contact/)中的警告（在 TypeScript 中，请使用 `client.api.channel.searchContacts` 搜索）。
 
 ---
 
@@ -100,8 +163,6 @@ result = client.conversations.search(
 )
 convs = result.get("data", [])
 
-all_convs = client.conversations.list(limit=50).get("data", [])
-
 client.conversations.update_status({
     "conversation_id": "conv_xxx",
     "status": "resolved",
@@ -110,6 +171,8 @@ client.conversations.update_status({
 </TabItem>
 </Tabs>
 
+`conversations.list()` 无法传入服务所需的 `channel_types`，因此返回空页；`conversations.create()` 则会向 channel-service 不提供的路由发送请求。详情以及替代方案 `client.api.channel.listConversations` 参见 [Conversation 参考](/reference/conversation/)。
+
 ---
 
 ## 消息传递 — `client.channel`, `client.messages`
@@ -117,7 +180,10 @@ client.conversations.update_status({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const channels = await client.channel.list();
+import type { Channel } from "@imbrace/sdk";
+
+// 服务器返回 { data, total }；TypeScript 返回类型写的是 Channel[]
+const res = (await client.channel.list()) as unknown as { data: Channel[]; total: number };
 
 await client.messages.send({
   type: "text",
@@ -129,6 +195,8 @@ const msgs = await client.messages.list({ limit: 20 });
 </TabItem>
 <TabItem label="Python">
 ```python
+# 在 Python 1.7.1 中，对于 "web" 或 "whatsapp" 等渠道类型，
+# channel.list() 会抛出 pydantic ValidationError（参见 Channel 参考）
 channels = client.channel.list()
 
 client.messages.send(
@@ -141,6 +209,8 @@ msgs = client.messages.list(limit=20)
 </TabItem>
 </Tabs>
 
+`messages.send` 会把消息发送到客户端所持令牌对应的联系人的对话中（聊天小部件的场景）。两个 SDK 目前都不能传入 `conversation_id`，因此使用 API Key 或控制台用户令牌的客户端会从 channel-service 收到 `400 conversation_id required`。关于 `channel.list()` 的返回结构以及 Python 渠道模型的警告，参见 [Channel 参考](/reference/channel/)。
+
 ---
 
 ## 营销活动与接触点 — `client.campaign`
@@ -150,73 +220,76 @@ msgs = client.messages.list(limit=20)
 ```typescript
 const { data: campaigns } = await client.campaign.list();
 const campaign  = await client.campaign.get("campaign_id");
-const newCamp   = await client.campaign.create({ name: "Q2 Outreach", channel_type: "email" });
+const newCamp   = await client.campaign.create({ name: "Q2 Outreach" });
 await client.campaign.delete("campaign_id");
 
-// 接触点
+// 接触点：入口，用于路由以某个短语（或 URL）开启渠道对话的联系人
 const { data: touchpoints } = await client.campaign.listTouchpoints();
 const tp = await client.campaign.getTouchpoint("touchpoint_id");
 
 await client.campaign.createTouchpoint({
-  campaign_id: "campaign_id",
-  type:        "email",
-  delay_days:  3,
+  name:           "Summer promo",
+  campaign_id:    "campaign_id",
+  channel_id:     "channel_id",
+  initial_phrase: "SUMMER25",
 });
-await client.campaign.updateTouchpoint("touchpoint_id", { delay_days: 5 });
+await client.campaign.updateTouchpoint("touchpoint_id", { initial_phrase: "SUMMER26" });
 await client.campaign.deleteTouchpoint("touchpoint_id");
 
-// 保存前验证接触点配置
-const result = await client.campaign.validateTouchpoint({ type: "email", template_id: "tpl_xxx" });
+// 检查短语是否已在该渠道上使用：返回 { duplicate }
+const result = await client.campaign.validateTouchpoint({ channel_id: "channel_id", initial_phrase: "SUMMER25" });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 campaigns = client.campaign.list().get("data", [])
 campaign  = client.campaign.get("campaign_id")
-new_camp  = client.campaign.create({"name": "Q2 Outreach", "channel_type": "email"})
+new_camp  = client.campaign.create({"name": "Q2 Outreach"})
 client.campaign.delete("campaign_id")
 
-# 接触点
+# 接触点：入口，用于路由以某个短语（或 URL）开启渠道对话的联系人
 touchpoints = client.campaign.list_touchpoints().get("data", [])
 tp = client.campaign.get_touchpoint("touchpoint_id")
 
 client.campaign.create_touchpoint({
-    "campaign_id": "campaign_id",
-    "type":        "email",
-    "delay_days":  3,
+    "name":           "Summer promo",
+    "campaign_id":    "campaign_id",
+    "channel_id":     "channel_id",
+    "initial_phrase": "SUMMER25",
 })
-client.campaign.update_touchpoint("touchpoint_id", {"delay_days": 5})
+client.campaign.update_touchpoint("touchpoint_id", {"initial_phrase": "SUMMER26"})
 client.campaign.delete_touchpoint("touchpoint_id")
 
-# 保存前验证接触点配置
-result = client.campaign.validate_touchpoint({"type": "email", "template_id": "tpl_xxx"})
+# 检查短语是否已在该渠道上使用：返回 {"duplicate": ...}
+result = client.campaign.validate_touchpoint({"channel_id": "channel_id", "initial_phrase": "SUMMER25"})
 ```
 </TabItem>
 </Tabs>
+
+SDK 中接触点的类型（`type`、`message`、`touchpoint_id`、`{ valid, errors }`）与服务不一致；上面的字段以 channel-service 为准。参见 [Campaign 参考](/reference/campaign/)。
 
 ---
 
 ## 消息建议 — `client.messageSuggestion` / `client.message_suggestion`
 
-TypeScript 和 Python 均可用。
+为 AI 代理聊天线程生成后续消息建议（`POST <gw>/ai-agent/suggestions`）。`thread_id`（聊天的 UUID）为必填；`assistant_id`、`provider_id`、`model_id` 和 `custom_instructions` 为可选。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const suggestions = await client.messageSuggestion.getSuggestions({
-  message: "Can you help me with my order?",
-  conversation_id: "conv_xxx",
-  limit: 3,
+const { suggestions } = await client.messageSuggestion.getSuggestions({
+  thread_id: "chat_thread_uuid",
+  assistant_id: "ai_agent_id",
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-suggestions = client.message_suggestion.get_suggestions({
-    "message": "Can you help me with my order?",
-    "conversation_id": "conv_xxx",
-    "limit": 3,
+res = client.message_suggestion.get_suggestions({
+    "thread_id": "chat_thread_uuid",
+    "assistant_id": "ai_agent_id",
 })
+suggestions = res["suggestions"]
 ```
 </TabItem>
 </Tabs>
@@ -225,7 +298,7 @@ suggestions = client.message_suggestion.get_suggestions({
 
 ## 预测 — `client.predict`
 
-TypeScript 和 Python 均可用。
+将请求体原样发送到 `POST <gw>/predict/`；SDK 没有为请求和响应定义类型，因此下面的字段只是示例，具体取决于你调用的模型。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

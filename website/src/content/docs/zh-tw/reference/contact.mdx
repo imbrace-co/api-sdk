@@ -7,6 +7,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 `client.contacts` 管理聯絡人 — 透過您的頻道進行通訊的潛在客戶、客戶或使用者。每個聯絡人可以有連結的對話、評論、檔案和活動歷史。
 
+:::caution[與 channel-service 不一致的方法]
+- `search` 會送出 `GET /contacts/_search`，但服務只提供 `POST /contacts/_search`（body 為 `{ query, limit?, offset? }`）。在 TypeScript 中，請改用 `client.api.channel.searchContacts({ body: { query: "alice" } })`。
+- `exportCsv` / `export_csv`（`/contacts/_export_csv`）與 `uploadAvatar` / `upload_avatar`（`/contacts/_fileupload`）呼叫的是服務沒有提供的路由。
+- `markNotificationsRead`（TypeScript）會以 `notification_id` 送出 ID；服務則從 `ids` 讀取，因此這個呼叫會把**所有**通知標記為已讀，與 Python 方法相同。
+:::
+
 ---
 
 ## 結構定義
@@ -25,13 +31,29 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | `created_at` | string | ISO 8601 建立時間戳 |
 | `updated_at` | string | ISO 8601 更新時間戳 |
 
+`get` 與 `update` 會把聯絡人包裝成 `{ data: Contact }` 傳回；`list` 則傳回 `{ data: Contact[], total }`。
+
+### CreateContactInput
+
+所有欄位皆為選填；`channel_type` 預設為 `web`。
+
+| 欄位 | 類型 | 說明 |
+|-------|------|------|
+| `display_name`, `first_name`, `last_name` | string | 名稱 |
+| `email`, `phone_number` | string | 聯絡資訊 |
+| `channel_id`, `channel_type` | string | 聯絡人所屬的頻道 |
+| `time_zone`, `avatar_url`, `provider_user_id`, `bu_id` | string | 其他屬性 |
+
 ### UpdateContactInput
 
 | 欄位 | 類型 | 必填 | 說明 |
 |-------|------|----------|------|
-| `name` | string | | 更新顯示名稱 |
-| `email` | string | | 更新電子郵件地址 |
-| `phone` | string | | 更新電話號碼 |
+| `display_name` | string | | 顯示名稱 |
+| `email` | string | | 電子郵件地址 |
+| `phone_number` | string | | 電話號碼 |
+| `labels` | array | | 聯絡人上的標籤 |
+
+TypeScript 型別也列出了 `name` 和 `phone`；但服務讀取的是 `display_name` 和 `phone_number`。
 
 ### ContactComment
 
@@ -56,18 +78,20 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 方法 | TypeScript | Python | 說明 |
 |--------|-----------|--------|------|
-| 列出 | `list` | `list` | 分頁的聯絡人列表 |
+| 列出 | `list` | `list` | 分頁的聯絡人列表（`limit`、`skip`；TypeScript 另有 `sort`） |
 | 取得 | `get` | `get` | 依 ID 取得聯絡人 |
+| 建立 | `create` | `create` | 建立聯絡人 |
 | 更新 | `update` | `update` | 更新聯絡人欄位 |
-| 搜尋 | `search` | `search` | 跨聯絡人全文搜尋 |
-| 匯出 CSV | `exportCsv` | `export_csv` | 以 CSV 下載所有聯絡人 |
+| 刪除 | `delete` | `delete` | 刪除聯絡人 |
+| 搜尋 | `search` | `search` | 跨聯絡人全文搜尋（TypeScript `{ q, limit, skip, sort, type }`，Python `search(query)`）— 請參閱上方的注意事項 |
+| 匯出 CSV | `exportCsv` | `export_csv` | 以 CSV 下載所有聯絡人（TypeScript 傳回文字，Python 傳回位元組）— 請參閱上方的注意事項 |
 | 取得對話 | `getConversations` | `get_conversations` | 列出聯絡人的對話 |
 | 取得評論 | `getComments` | `get_comments` | 列出聯絡人的內部評論 |
 | 取得檔案 | `getFiles` | `get_files` | 列出附加到聯絡人的檔案 |
 | 取得活動紀錄 | `getActivities` | `get_activities` | 對話活動日誌 |
-| 上傳頭像 | `uploadAvatar` | `upload_contacts` | 上傳檔案到聯絡人（頭像 / 檔案匯入） |
+| 上傳頭像 | `uploadAvatar` | `upload_avatar`（別名 `upload_contacts`） | 上傳檔案到聯絡人 — 請參閱上方的注意事項 |
 | 列出通知 | `listNotifications` | `list_notifications` | 列出目前使用者的通知 |
-| 將通知標為已讀 | `markNotificationsRead` | `mark_notifications_read` | 將通知標記為已讀 |
+| 將通知標為已讀 | `markNotificationsRead(ids)` | `mark_notifications_read()` | 將通知標記為已讀（Python 方法不接受 ID，會標記全部） |
 | 關閉通知 | `dismissNotification` | `dismiss_notification` | 關閉單一通知 |
 | 關閉所有通知 | `dismissAllNotifications` | `dismiss_all_notifications` | 清除所有通知 |
 
@@ -97,18 +121,46 @@ for contact in page.get("data", []):
 
 ## search / search
 
+`client.contacts.search()` 使用的是服務沒有提供的路由（請參閱上方的注意事項）。在 TypeScript 中，請透過產生的用戶端搜尋：
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const results = await client.contacts.search({
-  q: "alice@example.com",
-  limit: 10,
+const results = await client.api.channel.searchContacts({
+  body: { query: "alice@example.com", limit: 10 },
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-results = client.contacts.search("alice@example.com")
+# client.contacts.search("alice@example.com") 會送出 GET /contacts/_search，
+# 而服務並未提供此路由（請參閱上方的注意事項）。
+# Python SDK 沒有可替代的產生用戶端。
+```
+</TabItem>
+</Tabs>
+
+---
+
+## create / create
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+const contact = await client.contacts.create({
+  display_name: "Alice Smith",
+  email: "alice@example.com",
+  phone_number: "+84912345678",
+});
+```
+</TabItem>
+<TabItem label="Python">
+```python
+contact = client.contacts.create({
+    "display_name": "Alice Smith",
+    "email": "alice@example.com",
+    "phone_number": "+84912345678",
+})
 ```
 </TabItem>
 </Tabs>
@@ -120,20 +172,20 @@ results = client.contacts.search("alice@example.com")
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const contact = await client.contacts.update("contact_id", {
-  name: "Alice Smith",
+const { data: contact } = (await client.contacts.update("contact_id", {
+  display_name: "Alice Smith",
   email: "alice@example.com",
-  phone: "+84912345678",
-});
+  phone_number: "+84912345678",
+})) as any;
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 contact = client.contacts.update("contact_id", {
-    "name": "Alice Smith",
+    "display_name": "Alice Smith",
     "email": "alice@example.com",
-    "phone": "+84912345678",
-})
+    "phone_number": "+84912345678",
+})["data"]
 ```
 </TabItem>
 </Tabs>
@@ -226,11 +278,13 @@ page = client.contacts.list_notifications(limit=20, skip=0)
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
+// 請參閱上方的注意事項：在 SDK 1.10.1 中，這會把所有通知標記為已讀。
 await client.contacts.markNotificationsRead(["notif_id_1", "notif_id_2"]);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
+# 不接受 ID：會把所有通知標記為已讀。
 client.contacts.mark_notifications_read()
 ```
 </TabItem>
@@ -238,7 +292,9 @@ client.contacts.mark_notifications_read()
 
 ---
 
-## uploadAvatar / upload_contacts
+## uploadAvatar / upload_avatar
+
+會發送到 `/contacts/_fileupload`，而服務並未提供此路由（請參閱上方的注意事項）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -252,7 +308,7 @@ console.log(result.url);
 <TabItem label="Python">
 ```python
 with open("avatar.png", "rb") as f:
-    result = client.contacts.upload_contacts(files={"file": f})
+    result = client.contacts.upload_avatar(files={"file": f})
 print(result)
 ```
 </TabItem>

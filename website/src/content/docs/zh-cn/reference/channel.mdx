@@ -5,7 +5,11 @@ description: client.channel 的 schema 和方法参考 — 创建和管理消息
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.channel` 管理消息渠道 — 联系人通过这些入口点与您的 AI 代理互动。支持的渠道类型：**Web、WhatsApp、Facebook Messenger、Instagram、Email、WeChat、LINE**。
+`client.channel` 管理消息渠道 — 联系人通过这些入口点与你的 AI 代理互动。支持的渠道类型：**Web、WhatsApp、Facebook Messenger、Instagram、Email、WeChat、LINE**。
+
+:::caution[Python：渠道模型]
+在 Python SDK（1.7.1）中，返回 `Channel` 模型的方法（`list`、`list_all`、`get`、`create`、`update`、`replace`、`create_web` 以及其他 `create_*` / `update_*` 渠道方法）在渠道的 `type` 为平台名称（例如 `web` 或 `whatsapp`）时会抛出 pydantic `ValidationError`：Python 模型只接受 `direct`、`group`、`broadcast` 和 `support`。返回普通 dict 的方法不受影响：`get_count`、`get_conv_count`、`delete`，凭证、工作流和团队相关方法，以及 `create_whats_app` / `create_whats_app_v2` / `create_whats_app_v3` / `update_whats_app`。
+:::
 
 ---
 
@@ -42,26 +46,29 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 方法 | TypeScript | Python | 说明 |
 |--------|-----------|--------|------|
-| 列出渠道 | `list` | `list` | 列出所有渠道，可按类型筛选 |
+| 列出渠道 | `list` | `list` | 列出渠道，可按类型筛选。响应为 `{ data, total }` |
+| 遍历所有渠道 | — | `list_all` | 遍历每一页的 Python 生成器 |
 | 获取渠道 | `get` | `get` | 按 ID 获取渠道 |
 | 创建渠道 | `create` | `create` | 通用渠道创建 |
 | 更新渠道 | `update` | `update` | 切换启用状态或更新配置 |
+| 替换渠道 | `replace` | `replace` | 替换渠道（`channel_id` 放在请求体中） |
 | 删除渠道 | `delete` / `deleteV3` | `delete` / `delete_v3` | 删除渠道 |
-| 获取数量 | `getCount` | `get_count` | 渠道总数 |
+| 获取数量 | `getCount` | `get_count` | 每种类型的渠道数量 |
+| 获取对话数量 | `getConvCount` | `get_conv_count` | 当前用户在每种渠道类型下的对话数（`view`、`teamId` / `team_id`） |
 
 ### 按类型创建
 
 | 方法 | TypeScript | Python | 说明 |
 |--------|-----------|--------|------|
-| 创建 Web | `createWeb` | `create_web` | Web 聊天渠道 |
+| 创建 Web | `createWeb` / `createWebV3` | `create_web` / `create_web_v3` | Web 聊天渠道 |
 | 创建 Facebook | `createFacebook` | `create_facebook` | Facebook Messenger 渠道 |
 | 更新 Facebook | `updateFacebook` | `update_facebook` | 更新 Facebook 渠道配置 |
-| 创建 Instagram | `createInstagram` | `create_instagram` | Instagram 渠道 |
+| 创建 Instagram | `createInstagram` / `createInstagramV2` | `create_instagram` / `create_instagram_v2` | Instagram 渠道 |
 | 创建 Email | `createEmail` | `create_email` | Email 渠道 |
 | 创建 WeChat | `createWechat` | `create_wechat` | WeChat 渠道 |
 | 创建 LINE | `createLine` | `create_line` | LINE 渠道 |
-| 创建 WhatsApp | `createWhatsApp` | `create_whatsapp` | WhatsApp 渠道 |
-| 更新 WhatsApp | `updateWhatsApp` | `update_whatsapp` | 更新 WhatsApp 配置 |
+| 创建 WhatsApp | `createWhatsApp` / `createWhatsAppV2` / `createWhatsAppV3` | `create_whatsapp` / `create_whatsapp_v2` / `create_whatsapp_v3`（返回 dict 的版本：`create_whats_app`、`create_whats_app_v2`、`create_whats_app_v3`） | WhatsApp 渠道（v1、v2、v3 接入路由） |
+| 更新 WhatsApp | `updateWhatsApp` | `update_whatsapp`（返回 dict 的版本：`update_whats_app`） | 更新 WhatsApp 配置 |
 
 ### 凭证
 
@@ -88,17 +95,24 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const channels = await client.channel.list({ type: "whatsapp" });
-for (const ch of channels) {
-  console.log(ch.id, ch.name, ch.is_active);
+import type { Channel } from "@imbrace/sdk";
+
+// 服务器返回 { data, total }；TypeScript 返回类型写的是 Channel[]。
+const res = (await client.channel.list({ type: "whatsapp" })) as unknown as {
+  data: Channel[];
+  total: number;
+};
+for (const ch of res.data) {
+  console.log(ch.id, ch.name, ch.type);
 }
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
+# 参见上方警告：在 1.7.1 中，对于 "whatsapp" 等渠道类型，此调用会抛出异常。
 channels = client.channel.list(type="whatsapp")
 for ch in channels.data:
-    print(ch.id, ch.name, ch.is_active)
+    print(ch.id, ch.name, ch.type)
 ```
 </TabItem>
 </Tabs>

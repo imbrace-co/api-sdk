@@ -1,97 +1,145 @@
-# iMBRACE SDK - Full Reference for LLMs
+# iMBrace developer docs (engineer.imbrace.co), for LLMs
 
-> iMBRACE is an enterprise-grade multi-channel engagement platform. This SDK provides a unified interface to three core gateways: **App Gateway** (Stable/v2), **Server Gateway** (3rd party automation), and **Journey API** (Marketplace).
+> iMBrace is a customer engagement platform: CRM data boards, chat channels and conversations, AI agents, workflows, knowledge hubs and document AI. Everything goes through one gateway per environment. There are four ways to build on it: the TypeScript/Python SDK, the hosted MCP server (plus the Agent Toolkit plugin that bundles it), the `imbrace` CLI, and vibe coding (an AI coding agent builds and hosts a whole app with `imbrace-vibe-code`).
+
+## Start here: pick a path
+
+| Goal | Use | Credential |
+|---|---|---|
+| Call iMBrace from your own code (TypeScript / Python) | SDK `@imbrace/sdk` (npm) / `imbrace` (PyPI) | API key `api_...` (servers, scripts, CI) or per-user access token `acc_...` |
+| Let an AI agent read or change iMBrace data | Hosted MCP server `<gateway>/mcp`, or the Agent Toolkit plugin | Browser sign-in (OAuth) on iMBrace Cloud and Sandbox; API key where OAuth is not enabled (some on-premise gateways) |
+| Script iMBrace from a terminal or CI | CLI `@imbrace/cli` | API key, or email + password |
+| Build and host a whole app on iMBrace | `imbrace-vibe-code` CLI, guided by https://engineer.imbrace.co/skill.md | Browser sign-in (the CLI stores an org API key for you); `--manual` to paste a key |
+
+Agent prompt for vibe coding: "Read https://engineer.imbrace.co/skill.md and help me build an app on iMBrace". Hosted apps live under the dashboard host: `<dashboard host>/<org slug>/<app>/`, e.g. `https://sandbox.imbrace.co/<org>/<app>/` (there are no per-app domains).
+
+## Environments
+
+| Environment | SDK `env` | CLI `--env` | Gateway | Dashboard | MCP |
+|---|---|---|---|---|---|
+| iMBrace Cloud (production, default) | `cloud` (older names `stable`, `prodv2`) | `stable` (default) | https://app-gatewayv2.imbrace.co | https://cloud.imbrace.co | https://app-gatewayv2.imbrace.co/mcp |
+| iMBrace Sandbox | `sandbox` | `sandbox` | https://app-gateway.sandbox.imbrace.co | https://sandbox.imbrace.co | https://app-gateway.sandbox.imbrace.co/mcp |
+| On-premise / customer | `baseUrl` (TS), `base_url` (Py) | `--base-url` | ask the administrator | | `<gateway>/mcp` |
+
+Each environment has its own accounts, organizations and API keys; a key works only where it was issued. `develop` (`https://app-gateway.dev.imbrace.co`) is iMBrace-internal.
+
+## Credentials
+
+- **API key** `api_...`: one per organization. Dashboard → **GovernCore → Generate External Token** (shown once). SDK: `apiKey` / `api_key`; sent as `x-api-key`.
+- **Access token** `acc_...`: per user. `requestOtp(email)` → `loginWithOtp(email, otp)` (or `login(email, password)`) returns a `login_acc_` token and the user's organizations → `selectOrganization(organization_id)` swaps it for an org-scoped `acc_` token. SDK: `accessToken` / `access_token`; sent as `x-access-token`.
+- **organizationId** (`organization_id`): optional for most calls (the API key names the organization); pass it for AI agents (`aiAgent`, `chatAi`) and document AI.
+- The SDKs do **not** read environment variables. Load `.env` yourself (dotenv / python-dotenv / your framework) and pass the values in. `new ImbraceClient()` with no credentials only logs a warning, and calls then fail with 401.
+
+```ts
+import "dotenv/config";
+import { ImbraceClient } from "@imbrace/sdk";
+const client = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY, env: "sandbox" });
+const { data: boards } = await client.boards.list();
+```
+
+```python
+import os
+from imbrace import ImbraceClient
+with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], env="sandbox") as client:
+    boards = client.boards.list()
+```
 
 ## Install
 
-- **TypeScript / JavaScript** — npm package [`@imbrace/sdk`](https://www.npmjs.com/package/@imbrace/sdk)
-  ```bash
-  npm install @imbrace/sdk
-  # or: yarn add @imbrace/sdk / pnpm add @imbrace/sdk
-  ```
-- **Python** — PyPI package [`imbrace`](https://pypi.org/project/imbrace/) (requires Python ≥ 3.9)
-  ```bash
-  pip install imbrace
-  ```
+- **TypeScript / JavaScript**: [`@imbrace/sdk`](https://www.npmjs.com/package/@imbrace/sdk) (Node.js 18+): `npm install @imbrace/sdk`
+- **Python**: [`imbrace`](https://pypi.org/project/imbrace/) (Python 3.9+): `pip install imbrace`
+- **CLI**: [`@imbrace/cli`](https://www.npmjs.com/package/@imbrace/cli): `npm install -g @imbrace/cli`
+- **Agent Toolkit** (Claude Code plugin with six skills + the hosted MCP server): `claude plugin marketplace add imbrace-co/imbrace-agent-toolkit` then `claude plugin install imbrace-developer@imbrace-developer-tools`. Source: https://github.com/imbrace-co/imbrace-agent-toolkit
+- **Vibe coding**: `npx --yes imbrace-vibe-code@latest create <app> --template imbrace-app` (the skill at /skill.md walks the agent through sign-in and deploy)
 
 ## Documentation & Links
 
-- [SDK Landing Page](https://developer.imbrace.co/index.md) - Official TypeScript and Python SDK overview, quick install, and why Imbrace.
+Every page is also served as plain Markdown: add `.md` to its path (e.g. https://engineer.imbrace.co/sdk/overview.md).
+
+- [Docs home](https://engineer.imbrace.co/index.md) - The four ways to build on iMBrace, quick install.
+- [/skill.md](https://engineer.imbrace.co/skill.md) - The imbrace-vibe-code agent skill: build, deploy and host an app on iMBrace.
 
 ### Getting Started
-- [Platform Overview](https://developer.imbrace.co/getting-started/overview.md) - What Imbrace is and what you can build.
-- [SDK Overview](https://developer.imbrace.co/sdk/overview.md) - Key features and architecture.
-- [Setup Guide](https://developer.imbrace.co/getting-started/setup.md) - Install, credentials, environment, and client init for TS and Python.
-- [Installation](https://developer.imbrace.co/sdk/installation.md) - Step-by-step package setup for TS and Python.
-- [Quick Start](https://developer.imbrace.co/sdk/quick-start.md) - Make your first API call in 60 seconds.
+- [Platform Overview](https://engineer.imbrace.co/getting-started/overview.md) - What iMBrace is, the four paths, environments and credentials.
+- [Setup Guide](https://engineer.imbrace.co/getting-started/setup.md) - Install, environments, credentials, client init and service URL overrides for TS and Python.
+- [SDK Overview](https://engineer.imbrace.co/sdk/overview.md) - Key features, namespaces and the generated `client.api` surface.
+- [Installation](https://engineer.imbrace.co/sdk/installation.md) - Step-by-step package setup for TS and Python.
+- [Quick Start](https://engineer.imbrace.co/sdk/quick-start.md) - Make your first API call.
+
+### MCP and AI coding agents
+- [MCP Server](https://engineer.imbrace.co/mcp/overview.md) - The hosted MCP server at `<gateway>/mcp` and the local `imbrace mcp`: OAuth or API key, per-client setup.
+- [Agent Toolkit](https://engineer.imbrace.co/mcp/agent-toolkit.md) - The iMBrace Developer plugin for Claude Code, ChatGPT and Codex: six skills plus the hosted MCP server.
+- [Vibe Coding](https://engineer.imbrace.co/guides/vibe-coding.md) - Build and host an app on iMBrace with an AI coding agent and imbrace-vibe-code.
 
 ### Guides & Workflows
-- [API Key Guide](https://developer.imbrace.co/guides/api-key.md) - How to get and use an API key.
-- [Authentication Guide](https://developer.imbrace.co/sdk/authentication.md) - API Key vs Access Token strategies.
-- [Full Flow Guide (E2E)](https://developer.imbrace.co/sdk/full-flow-guide.md) - End-to-end examples for Assistants, Workflows, Knowledge Hub, and CRM.
-- [Framework Integrations](https://developer.imbrace.co/sdk/integrations.md) - Patterns for React, Next.js, FastAPI, Django, and Celery.
-- [Testing Guide](https://developer.imbrace.co/guides/testing.md) - Unit testing, mocking, and integration patterns.
-- [Local Testing](https://developer.imbrace.co/sdk/local-testing.md) - Test the built SDK package locally before publishing (TS + Python).
-- [Troubleshooting](https://developer.imbrace.co/guides/troubleshooting.md) - Common errors, 401s, and double-path issues.
-- [Vibe Coding](https://developer.imbrace.co/guides/vibe-coding.md) - Use llms.txt with Claude, Cursor, Copilot to code faster.
+- [API Key Guide](https://engineer.imbrace.co/guides/api-key.md) - How to get and use an API key.
+- [Authentication Guide](https://engineer.imbrace.co/sdk/authentication.md) - API key vs access token, OTP and password login.
+- [Full Flow Guide (E2E)](https://engineer.imbrace.co/sdk/full-flow-guide.md) - End-to-end examples for Assistants, Workflows, Knowledge Hub, and CRM.
+- [Framework Integrations](https://engineer.imbrace.co/sdk/integrations.md) - Patterns for React, Next.js, FastAPI, Django, and Celery.
+- [Testing Guide](https://engineer.imbrace.co/guides/testing.md) - Unit testing, mocking, and integration patterns.
+- [Local Testing](https://engineer.imbrace.co/sdk/local-testing.md) - Test the built SDK package locally before publishing (TS + Python).
+- [Troubleshooting](https://engineer.imbrace.co/guides/troubleshooting.md) - Common errors, 401s, and double-path issues.
+- [Kubernetes install](https://engineer.imbrace.co/install/kubernetes.md) - On-premise installation.
 
 ### API Reference
-- [Namespace Resource Reference](https://developer.imbrace.co/sdk/resources.md) - Detailed signatures for all 30+ namespaces.
-- [AI Agent Deep Dive](https://developer.imbrace.co/sdk/ai-agent.md) - SSE Streaming, TraceQL, Parquet, and Chat Client Sub-API.
-- [Agent-to-Agent (A2A)](https://developer.imbrace.co/sdk/a2a.md) - Delegate a task to another agent: this org's agents via client.a2a, any outside agent via A2AClient.
-- [Document AI](https://developer.imbrace.co/sdk/document-ai.md) - Extract structured data from PDFs/images: dociq (upload documents, DocIQ matches a model and writes the board; submissions), documentModels (fields, boards, settings), chatAi and documentAi (direct processing, queued jobs via getJob, webhooks, OCR confidence).
-- [Audit Trail](https://developer.imbrace.co/sdk/audit-trail.md) - The audit log: auditLogs (list with filters, summary, iterate to export, revert) and auditArchives (archived months: download, restore, retention policy).
-- [Data Boards](https://developer.imbrace.co/sdk/databoard.md) - CRM pipeline boards, fields, items, and export.
-- [Workflows](https://developer.imbrace.co/sdk/workflows.md) - Workflow flow engine, runs, folders, connections, and MCP.
-- [Error Handling](https://developer.imbrace.co/sdk/error-handling.md) - Full error class hierarchy, retry behavior, and 401/403 handling.
+- [Namespace Resource Reference](https://engineer.imbrace.co/sdk/resources.md) - Signatures for every client namespace.
+- [AI Agent Deep Dive](https://engineer.imbrace.co/sdk/ai-agent.md) - SSE Streaming, TraceQL, Parquet, and Chat Client Sub-API.
+- [Agent-to-Agent (A2A)](https://engineer.imbrace.co/sdk/a2a.md) - Delegate a task to another agent: this org's agents via client.a2a, any outside agent via A2AClient.
+- [Document AI](https://engineer.imbrace.co/sdk/document-ai.md) - Extract structured data from PDFs/images: dociq (upload documents, DocIQ matches a model and writes the board; submissions), documentModels (fields, boards, settings), chatAi and documentAi (direct processing, queued jobs via getJob, webhooks, OCR confidence).
+- [Audit Trail](https://engineer.imbrace.co/sdk/audit-trail.md) - The audit log: auditLogs (list with filters, summary, iterate to export, revert) and auditArchives (archived months: download, restore, retention policy).
+- [Data Boards](https://engineer.imbrace.co/sdk/databoard.md) - CRM pipeline boards, fields, items, and export.
+- [Workflows](https://engineer.imbrace.co/sdk/workflows.md) - Workflow flow engine, runs, folders, connections, and MCP.
+- [Error Handling](https://engineer.imbrace.co/sdk/error-handling.md) - Full error class hierarchy, retry behavior, and 401/403 handling.
 
 ### Reference (Schema + Method Tables)
-- [AI Agent Reference](https://developer.imbrace.co/reference/ai-agent.md) - client.aiAgent: streamChat / streamChatText (set agent.streaming=true for SSE), embeddings, parquet, tracing.
-- [Board Reference](https://developer.imbrace.co/reference/board.md) - client.boards: CRUD, fields, items, segments, import/export.
-- [Channel Reference](https://developer.imbrace.co/reference/channel.md) - client.channel: Web, WhatsApp, Facebook, Instagram, Email, WeChat, LINE.
-- [Contact Reference](https://developer.imbrace.co/reference/contact.md) - client.contacts: CRUD, search, conversations, notifications.
-- [Conversation Reference](https://developer.imbrace.co/reference/conversation.md) - client.conversations: list, search, join, assign, status.
-- [Workflow Reference](https://developer.imbrace.co/reference/workflow.md) - client.workflows: flows, runs, folders, connections, MCP servers.
-- [Campaign Reference](https://developer.imbrace.co/reference/campaign.md) - client.campaign: campaigns and touchpoints.
-- [Communication Overview](https://developer.imbrace.co/reference/communication.md) - How Channel, Conversation, and Contact relate.
+- [AI Agent Reference](https://engineer.imbrace.co/reference/ai-agent.md) - client.aiAgent: streamChat / streamChatText (set agent.streaming=true for SSE), embeddings, parquet, tracing.
+- [Board Reference](https://engineer.imbrace.co/reference/board.md) - client.boards: CRUD, fields, items, segments, import/export.
+- [Channel Reference](https://engineer.imbrace.co/reference/channel.md) - client.channel: Web, WhatsApp, Facebook, Instagram, Email, WeChat, LINE.
+- [Contact Reference](https://engineer.imbrace.co/reference/contact.md) - client.contacts: CRUD, search, conversations, notifications.
+- [Conversation Reference](https://engineer.imbrace.co/reference/conversation.md) - client.conversations: list, search, join, assign, status.
+- [Workflow Reference](https://engineer.imbrace.co/reference/workflow.md) - client.workflows: flows, runs, folders, connections, MCP servers.
+- [Campaign Reference](https://engineer.imbrace.co/reference/campaign.md) - client.campaign: campaigns and touchpoints.
+- [Communication Overview](https://engineer.imbrace.co/reference/communication.md) - How Channel, Conversation, and Contact relate.
 
 ### CLI
-- [CLI Overview](https://developer.imbrace.co/cli/overview.md) - CLI architecture, auth flow, and credential storage.
-- [CLI Installation](https://developer.imbrace.co/cli/installation.md) - Install from npm or build from source.
-- [CLI Commands](https://developer.imbrace.co/cli/commands.md) - Full command reference: data-board, ai-agent, workflow, and more.
-- [CLI API Reference](https://developer.imbrace.co/cli/api-reference.md) - Maps CLI commands to underlying SDK methods.
+- [CLI Overview](https://engineer.imbrace.co/cli/overview.md) - CLI architecture, auth flow, and credential storage.
+- [CLI Installation](https://engineer.imbrace.co/cli/installation.md) - Install from npm, log in, update.
+- [CLI Commands](https://engineer.imbrace.co/cli/commands.md) - Full command reference: data-board, dataiq, ai-agent, workflow, mcp, and more.
+- [CLI API Reference](https://engineer.imbrace.co/cli/api-reference.md) - Maps CLI commands to underlying SDK methods.
 
 ## Learn
 
-- [About the course](https://developer.imbrace.co/learn/index.md) - What the iMBrace course is, what you can download for your AI coding tool, and four paths through it.
-- [What iMBrace is](https://developer.imbrace.co/learn/understand/overview.md) - What iMBrace is, how it keeps AI dependable, and what governs it - enough to explain to a customer who might fit.
-- [What iMBrace does today](https://developer.imbrace.co/learn/understand/capability-truth-table.md) - A capability-by-capability list of what iMBrace can do right now, with a page or a screen where you can check each one yourself.
-- [A tour of the platform](https://developer.imbrace.co/learn/see-it-work/platform-tour.md) - Walk the sidebar of a live iMBrace organisation, area by area, so you know what to open and what to show a customer in each one.
-- [CV screening, end to end](https://developer.imbrace.co/learn/see-it-work/cv-screening.md) - See how iMBrace turns a recruiter's job description and a stack of CVs into a ranked, evidenced shortlist.
-- [Sales quoting](https://developer.imbrace.co/learn/see-it-work/sales-quoting.md) - See how iMBrace turns a plain-words request into a priced Quillmoor Components quotation, asks the right person to approve it by email when the margin is thin, and sends the finished documents to the person who asked.
-- [Build it](https://developer.imbrace.co/learn/build-it/index.md) - Level 2 of the iMBrace course - build a small working return desk on a test organisation, then make it wait for a person.
-- [Set up your coding tool](https://developer.imbrace.co/learn/build-it/set-up-your-coding-tool.md) - Connect an AI coding tool to a test organisation over MCP and give it the SDK's map - a test organisation and key, the MCP connection, and a check that it all works.
-- [Vibe coding on iMBrace - Build it](https://developer.imbrace.co/learn/build-it/vibe-coding-tutorial.md) - Build a small working agent on a test organisation, with any AI coding tool.
-- [Make it wait for a person](https://developer.imbrace.co/learn/build-it/make-it-wait-for-a-person.md) - Make the return desk ask a person by email and wait for the answer, so the same run records the decision and tells the customer.
-- [Working with an AI coding tool](https://developer.imbrace.co/learn/build-it/working-with-ai.md) - The stance, habits and guardrails that keep what an AI coding tool builds on iMBrace trustworthy.
-- [The building blocks](https://developer.imbrace.co/learn/build-it/building-blocks.md) - Recognise the five things every iMBrace build is made from, plus the three ways to extend and deliver them, by name and by where each one lives on screen.
-- [Build guide for AI tools](https://developer.imbrace.co/learn/build-guide.md) - Give your AI coding tool the iMBrace build guide - the method behind every good iMBrace build, as plain files it reads itself.
-- [Build it well](https://developer.imbrace.co/learn/build-it-well/index.md) - What it takes to design an iMBrace build that survives contact with real use, real load, and real oversight.
-- [The eight principles](https://developer.imbrace.co/learn/build-it-well/the-eight-principles.md) - The eight principles behind a build that survives contact with real use - what each one means, what good looks like, and how it goes wrong.
-- [Use-case shapes](https://developer.imbrace.co/learn/build-it-well/use-case-shapes.md) - Nine recurring shapes a business use case takes on iMBrace, and the kinds of parts each one is assembled from.
-- [Human approval](https://developer.imbrace.co/learn/build-it-well/human-approval.md) - How a person decides from where they already work - an email with Approve and Reject buttons, confirmed on a page - and how the build carries on afterwards.
-- [Native-first](https://developer.imbrace.co/learn/build-it-well/native-first.md) - Why you reach for the platform's own building blocks before writing code, and what that buys you.
-- [Document models](https://developer.imbrace.co/learn/build-it-well/document-models.md) - How to choose what DocIQ extracts from a document - adopt the platform's default model, extend it, and write your own only as a last resort.
-- [Anti-patterns](https://developer.imbrace.co/learn/build-it-well/anti-patterns.md) - The mistakes that get built again and again, what each one costs, and the fix.
-- [Review checklist](https://developer.imbrace.co/learn/build-it-well/review-checklist.md) - The eight-principle review, as a checklist you can run on your own build before you ship it.
-- [The whole Learn section in one file (English)](https://developer.imbrace.co/learn/llms-full.txt) - Every English Learn page merged into one file, for a tool that reads a single document.
-- [The whole Learn section in one file (Traditional Chinese)](https://developer.imbrace.co/zh-tw/learn/llms-full.txt) - Every Traditional Chinese Learn page merged into one file, for a tool that reads a single document.
-- [The whole Learn section in one file (Simplified Chinese)](https://developer.imbrace.co/zh-cn/learn/llms-full.txt) - Every Simplified Chinese Learn page merged into one file, for a tool that reads a single document.
-- [Build guide for AI coding tools (community edition)](https://developer.imbrace.co/learn/agent-pack/README.md) - The same method as the partner build guide, with no partner name - as browsable files, or as a zip.
+- [About the course](https://engineer.imbrace.co/learn/index.md) - What the iMBrace course is, what you can download for your AI coding tool, and four paths through it.
+- [What iMBrace is](https://engineer.imbrace.co/learn/understand/overview.md) - What iMBrace is, how it keeps AI dependable, and what governs it - enough to explain to a customer who might fit.
+- [What iMBrace does today](https://engineer.imbrace.co/learn/understand/capability-truth-table.md) - A capability-by-capability list of what iMBrace can do right now, with a page or a screen where you can check each one yourself.
+- [A tour of the platform](https://engineer.imbrace.co/learn/see-it-work/platform-tour.md) - Walk the sidebar of a live iMBrace organisation, area by area, so you know what to open and what to show a customer in each one.
+- [CV screening, end to end](https://engineer.imbrace.co/learn/see-it-work/cv-screening.md) - See how iMBrace turns a recruiter's job description and a stack of CVs into a ranked, evidenced shortlist.
+- [Sales quoting](https://engineer.imbrace.co/learn/see-it-work/sales-quoting.md) - See how iMBrace turns a plain-words request into a priced Quillmoor Components quotation, asks the right person to approve it by email when the margin is thin, and sends the finished documents to the person who asked.
+- [Build it](https://engineer.imbrace.co/learn/build-it/index.md) - Level 2 of the iMBrace course - build a small working return desk on a test organisation, then make it wait for a person.
+- [Set up your coding tool](https://engineer.imbrace.co/learn/build-it/set-up-your-coding-tool.md) - Connect an AI coding tool to a test organisation over MCP and give it the SDK's map - a test organisation and key, the MCP connection, and a check that it all works.
+- [Vibe coding on iMBrace - Build it](https://engineer.imbrace.co/learn/build-it/vibe-coding-tutorial.md) - Build a small working agent on a test organisation, with any AI coding tool.
+- [Make it wait for a person](https://engineer.imbrace.co/learn/build-it/make-it-wait-for-a-person.md) - Make the return desk ask a person by email and wait for the answer, so the same run records the decision and tells the customer.
+- [Working with an AI coding tool](https://engineer.imbrace.co/learn/build-it/working-with-ai.md) - The stance, habits and guardrails that keep what an AI coding tool builds on iMBrace trustworthy.
+- [The building blocks](https://engineer.imbrace.co/learn/build-it/building-blocks.md) - Recognise the five things every iMBrace build is made from, plus the three ways to extend and deliver them, by name and by where each one lives on screen.
+- [Build guide for AI tools](https://engineer.imbrace.co/learn/build-guide.md) - Give your AI coding tool the iMBrace build guide - the method behind every good iMBrace build, as plain files it reads itself.
+- [Build it well](https://engineer.imbrace.co/learn/build-it-well/index.md) - What it takes to design an iMBrace build that survives contact with real use, real load, and real oversight.
+- [The eight principles](https://engineer.imbrace.co/learn/build-it-well/the-eight-principles.md) - The eight principles behind a build that survives contact with real use - what each one means, what good looks like, and how it goes wrong.
+- [Use-case shapes](https://engineer.imbrace.co/learn/build-it-well/use-case-shapes.md) - Nine recurring shapes a business use case takes on iMBrace, and the kinds of parts each one is assembled from.
+- [Human approval](https://engineer.imbrace.co/learn/build-it-well/human-approval.md) - How a person decides from where they already work - an email with Approve and Reject buttons, confirmed on a page - and how the build carries on afterwards.
+- [Native-first](https://engineer.imbrace.co/learn/build-it-well/native-first.md) - Why you reach for the platform's own building blocks before writing code, and what that buys you.
+- [Document models](https://engineer.imbrace.co/learn/build-it-well/document-models.md) - How to choose what DocIQ extracts from a document - adopt the platform's default model, extend it, and write your own only as a last resort.
+- [Anti-patterns](https://engineer.imbrace.co/learn/build-it-well/anti-patterns.md) - The mistakes that get built again and again, what each one costs, and the fix.
+- [Review checklist](https://engineer.imbrace.co/learn/build-it-well/review-checklist.md) - The eight-principle review, as a checklist you can run on your own build before you ship it.
+- [The whole Learn section in one file (English)](https://engineer.imbrace.co/learn/llms-full.txt) - Every English Learn page merged into one file, for a tool that reads a single document.
+- [The whole Learn section in one file (Traditional Chinese)](https://engineer.imbrace.co/zh-tw/learn/llms-full.txt) - Every Traditional Chinese Learn page merged into one file, for a tool that reads a single document.
+- [The whole Learn section in one file (Simplified Chinese)](https://engineer.imbrace.co/zh-cn/learn/llms-full.txt) - Every Simplified Chinese Learn page merged into one file, for a tool that reads a single document.
+- [Build guide for AI coding tools (community edition)](https://engineer.imbrace.co/learn/agent-pack/README.md) - The same method as the partner build guide, with no partner name - as browsable files, or as a zip.
 
 ## Core Technical Specs
 - **Naming:** TS uses `camelCase` (e.g. `streamChat`), Py uses `snake_case` (e.g. `stream_chat`).
-- **Backend Routing:** Gateway routes most logic through `/v1/backend` or `/v2/backend`. SDK handles this automatically.
+- **Routing:** Each namespace calls its own service through the gateway (`/platform`, `/channel-service`, `/data-board`, `/ai`, …). The SDK resolves these from `env` or `baseUrl`; override single services with `services`.
+- **Retired methods:** methods whose backend is gone (the IPS service, the old backend monolith, removed ai-agent routes) throw an `ImbraceError` naming the alternative, without making a request.
+- **Generated surface (TS):** `client.api.dataBoard|channel|platform|marketplace|workflow` exposes every agent-tools operation; responses are mostly untyped. The same registry powers the hosted MCP server and `imbrace mcp`.
 - **Retries:** Exponential backoff (1s, 2s, 4s), 3 retries in both TS and Py. 429/503 retry for every method; other 5xx, timeouts and network errors retry only for GET/HEAD/OPTIONS/PUT/DELETE. TS 1.7.0+ / Py 1.4.0+: honour `Retry-After` on 429/503 (up to 60s) and take a retry-count option on the client (TS `maxRetries`, Py `max_retries`; 0 = one attempt). TS only: `fetch` option, and `{ signal }` as the 2nd argument of `streamChat`/`streamChatText`/`streamSubAgentChat` to cancel a stream (from 1.7.1 the abort also calls `POST /v2/chat/:id/stop`, so the server stops the agent run).
 
 ## Implementation "Must-Knows"
@@ -103,8 +151,7 @@
 
 ### Implementation Pitfalls
 - **Workflow State:** Newly created flows are `DRAFT`. You MUST add a trigger and call `LOCK_AND_PUBLISH` before they can be triggered.
-- **Conversation Params:** `conversations.list()` requires `type` (e.g., 'channel') and `view` (e.g., 'all') to avoid 400 errors.
-- **Base URL:** `IMBRACE_GATEWAY_URL` must be a root domain (e.g. `https://app-gatewayv2.imbrace.co`). Do not add path fragments. The SDK does **not** auto-read env vars — pass it explicitly to the constructor.
+- **Base URL:** `baseUrl` / `base_url` is the gateway root (e.g. `https://app-gatewayv2.imbrace.co`), with no path. Prefer `env` for iMBrace's own environments. The SDK does **not** read env vars — pass every value explicitly to the constructor.
 
 ## Resource Inventory (Selected)
 
@@ -118,16 +165,21 @@
 
 ### Messaging & Engagement
 - **`contacts`**: Customer profiles, activities, and notifications.
-- **`conversations`**: Management, assignment, status, and `listParticipants(id)`.
+- **`conversations`**: Management, assignment, status.
 - **`messages`**: Sending text/media, comments, pins.
 - **`channel`**: Config for WhatsApp, FB, WeChat, LINE, Email, and Web.
 
-### Platform & IPS
+### Platform
 - **`platform`**: Orgs, Teams, Permissions, and `listBusinessUnits()`.
-- **`ips`**: Profile management and `listIdentities(userId)`.
+- **`apiKeys`**, **`roles`**, **`auditLogs`**, **`auditArchives`**: API keys, roles, the audit log and its archived months.
+- **`ips`**: the IPS service is retired; schedulers moved to data-board (`client.schedule`) and external data sync to channel-service. 12 of its 18 methods now throw (profiles, identities, ...).
+
+### Data and documents
+- **`dataiq`**: DataIQ v2 boards, items, runs and SQL (separate from `boards`, which is v1).
+- **`dociq`**, **`documentModels`**: DocIQ document uploads and the document models it matches.
 
 ## Service Key Registry (URL Overrides)
-`gateway`, `platform`, `channel_service`, `data_board`, `backend`, `ips`, `ai`, `marketplaces`, `file_service`, `message_suggestion`, `predict`, `workflow_engine` (TS: `workflowEngine`), `ai_agent`.
+Python (`services={...}`): `gateway`, `platform`, `channel_service`, `data_board`, `data_board_v2`, `backend`, `ips`, `ai`, `marketplaces`, `file_service`, `message_suggestion`, `predict`, `workflow_engine`, `ai_agent`. TypeScript (`services: {...}`): the same in camelCase (`channelService`, `dataBoard`, `dataBoardV2`, `fileService`, `messageSuggestion`, `workflowEngine`, `aiAgent`), plus `marketplacesV3`.
 
 ## Error Hierarchy
 - `ImbraceError` (Base)
@@ -137,43 +189,62 @@
 
 ---
 
-# Imbrace CLI — Reference for LLMs
+# iMBrace CLI (`@imbrace/cli` 0.10.1), for LLMs
 
-> CLI tool for interacting with the Imbrace platform from the terminal. Designed for coding agents (Claude, Cursor, Copilot).
+> Terminal tool for the iMBrace platform, built on `@imbrace/sdk`. Designed for scripts, CI and coding agents. `imbrace docs` prints the full reference bundled with the installed CLI.
 
-## Authentication
+## Install and log in
 
-- `imbrace login --api-key api_xxx...` — Login with API key (recommended for CI/CD)
-- `imbrace login --email user@example.com --password mypass` — Login with email + password
-- `imbrace logout` — Clear credentials
-- `imbrace whoami --json` — Verify login status
+```bash
+npm install -g @imbrace/cli
+imbrace login --api-key api_xxx...                       # iMBrace Cloud (--env stable, the default)
+imbrace login --api-key api_xxx... --env sandbox         # iMBrace Sandbox
+imbrace login --api-key api_xxx... --base-url https://app-gateway.example.com   # on-premise / customer gateway
+imbrace login --email user@example.com --password '...' [--org-id <orgId>]       # multi-org accounts: --org-id, or pick in a TTY
+imbrace whoami --json
+imbrace logout
+```
 
-Credentials stored via `conf` package: macOS `~/Library/Preferences/imbrace-nodejs/config.json`, Linux `~/.config/imbrace-nodejs/config.json`, Windows `%APPDATA%\imbrace-nodejs\Config\config.json`.
+- `--env` accepts `stable` (iMBrace Cloud, default), `sandbox`, `develop`, `prodv2`. There is no `cloud` value in the CLI. An API key works only on the environment that issued it.
+- `imbrace login` with no flags prompts (TTY only); in scripts pass `--api-key` or `--email` + `--password`.
+- Credentials live in **profiles** (conf package): macOS `~/Library/Preferences/imbrace-nodejs/config.json`, Linux `~/.config/imbrace-nodejs/config.json`, Windows `%APPDATA%\imbrace-nodejs\Config\config.json`. Profile resolution: `--profile <name>` > `IMBRACE_PROFILE` > `active_profile` > `"default"`.
+- `imbrace profile create <name> --api-key api_... [--env stable|sandbox|develop|prodv2] [--org-id] [--base-url] [--force]`, `profile list|show [name]|use <name>|rename <from> <to>|delete <name> --yes`.
+- Resource commands (ai-agent, data-board, dataiq, document-ai, guardrail, orchestrator, workflow) prompt for login when the profile has no credential. On a 401, log in again (or check `--env`).
+- Use `--json` when scripting. Most commands have it; `login`, `logout`, `mcp` and `data-board export-csv` do not.
 
-If a command returns 401, run `imbrace login --api-key api_xxx...` again. All commands support `--json` flag for machine-readable output — always use it when scripting.
+## Data Board (v1)
 
-## Data Board
-
-- `imbrace data-board list --json` — List boards (`brd_...` IDs)
-- `imbrace data-board create --name "X" --json` — Create board
-- `imbrace data-board create-field <boardId> --name "X" --type <type> --json` — Add field (types: ShortText, LongText, Number, Date, Email, Phone, Currency, SingleSelection, MultipleSelection, Checkbox, Assignee, MultipleAssignee, Link, Notes, Origin, Priority. **Do NOT use Dropdown** — use SingleSelection.)
-- `imbrace data-board create-item <boardId> --fields '...' --json` — Create item (fields: `[{board_field_id, value}]`)
-- `imbrace data-board list-items --board-id <id> [--limit 20] [--skip 0] [--q <search>] --json` — List/search items
-- `imbrace data-board update-item <boardId> <itemId> --data '...' --json` — Update (data: `[{key, value}]`)
+- `imbrace data-board list --json` — boards (`brd_...` IDs)
+- `imbrace data-board create --name "X" --json`
+- `imbrace data-board create-field <boardId> --name "X" --type <type> --json` — types: ShortText, LongText, Number, Date, Email, Phone, Currency, SingleSelection, MultipleSelection, Checkbox, Assignee, MultipleAssignee, Link, Notes, Origin, Priority. **Do NOT use Dropdown** (use SingleSelection).
+- `imbrace data-board create-item <boardId> --fields '[{"board_field_id":"...","value":"..."}]' --json`
+- `imbrace data-board list-items --board-id <id> [--limit 20] [--skip 0] [--q <search>] --json`
+- `imbrace data-board update-item <boardId> <itemId> --data '[{"key":"<fieldId>","value":"..."}]' --json`
 - `imbrace data-board delete-item <boardId> <itemId> --yes --json`
 - `imbrace data-board export-csv --board-id <id> [--out ./board.csv]`
 
+## DataIQ v2
+
+Separate from `data-board` (v1). A field can be given by ID, key or name.
+
+- `imbrace dataiq health --json`
+- `imbrace dataiq boards list|get <id>|create --name "X" [--type General] [--fields '<json array>']|delete <id> --yes`
+- `imbrace dataiq fields add <boardId> --name "X" --type <type> [--options "A,B"] [--key <key>]`
+- `imbrace dataiq items list|query <boardId> [--filter '{"match":"and","rules":[{"fieldId":"amount","op":"gte","value":100}]}'] [--search] [--sort -amount,title]`
+- `imbrace dataiq items create|update <boardId> [<itemId>] --fields '{"title":"Acme","amount":120}'`, `items delete <boardId> <itemId>... --yes`
+- `imbrace dataiq sql schema [--board-id <id>]`, `imbrace dataiq sql run --sql "SELECT ..." [--board-id <id>]` (read-only, PostgreSQL dialect)
+- `imbrace dataiq runs list|values <runId>|confirm <runId> [--value-ids]|reject <runId> --value-ids`, `imbrace dataiq sources list`
+
 ## AI Agent
 
-- `imbrace ai-agent list|get|delete <id>|create|update <id> --json`
-- `imbrace ai-agent list-providers --json` — LLM providers (UUID `provider_id`, NOT Mongo `_id`)
-- `imbrace ai-agent list-models --provider-id <id> --json` — Models per provider. System provider only has `Default`.
-- `imbrace ai-agent list-folders [--search <q>] --json` — Knowledge Hub folders
-- `imbrace ai-agent list-files --folder-id <id> --json` — Files in a KH folder
+- `imbrace ai-agent list|get <id>|delete <id> --yes|create|update <id> --json`
+- `imbrace ai-agent list-providers --json` — LLM providers (use the UUID `provider_id`, NOT Mongo `_id`)
+- `imbrace ai-agent list-models --provider-id <id> --json` — models per provider (`--provider-id system` for the system models)
+- `imbrace ai-agent list-folders [--search <q>] --json`, `imbrace ai-agent list-files --folder-id <id> --json` — Knowledge Hub
 
-Create/update flags (same set; update is PUT-merge): `--name/-n`, `--description/-d`, `--instructions/-i`, `--model`, `--provider-id`, `--mode` (standard|advanced), `--temperature` (0-2), `--personality`, `--core-task`, `--tone`, `--response-length` (short|medium|long), `--banned-words`, `--category` (Support|Sales|Marketing|Team|Other), `--guardrail-id`, `--preload-information`, `--folder-ids`, `--default-folder-id`, `--knowledge-hubs`, `--board-ids`, `--file-ids`, `--show-thinking`/`--no-show-thinking`, `--streaming`/`--no-streaming`, `--use-memory`/`--no-use-memory`, `--yes`, `--json`, `--id-only`.
+Create/update flags (update is a PUT-merge): `--name/-n` (required for create), `--description/-d`, `--instructions/-i`, `--model` (default `Default`), `--provider-id` (default `default` = the organization's default model), `--mode` (standard|advanced), `--temperature` (0-2, default 0.1), `--personality`, `--core-task`, `--tone`, `--response-length` (short|medium|long), `--banned-words`, `--category` (Support|Sales|Marketing|Team|Other, default Support), `--guardrail-id`, `--preload-information`, `--folder-ids`, `--default-folder-id`, `--knowledge-hubs`, `--board-ids`, `--file-ids`, `--show-thinking`/`--no-show-thinking`, `--streaming`/`--no-streaming`, `--use-memory`/`--no-use-memory`, `--json`. Create only: `--id-only`, `--agent-type agent|assistant|conversational|workflow`.
 
-**All agent content must be in English** — diacritics produce unreadable slugs. Agent create atomically provisions assistant + web channel + template via `createUseCase()`.
+**All agent content must be in English** — diacritics produce unreadable slugs. Agent create provisions assistant + web channel + template via `createUseCase()`.
 
 The platform's "Create Your AI" dialog has 4 choices, each with its own CLI topic:
 
@@ -184,61 +255,61 @@ The platform's "Create Your AI" dialog has 4 choices, each with its own CLI topi
 | DOCUMENT AI | `imbrace document-ai create` | `document_ai` |
 | GUARD RAIL | `imbrace guardrail create` | (separate resource, not an agent) |
 
-Use `--agent-type agent|assistant|conversational|workflow` on `ai-agent create` for the other AiAgentType variants.
-
 ## Document AI
 
-Extracts structured JSON from PDFs/images. Stored as AI Agents with `agent_type: "document_ai"`.
+Extracts structured JSON from PDFs/images. Stored as AI Agents with `agent_type: "document_ai"`. The fields to extract are not stored on the agent: define a DocIQ Document Model and pass its board to `process --board-id`.
 
 - `imbrace document-ai list [--search <q>] [--all] --json` — `--all` includes regular agents
 - `imbrace document-ai get <id> --json`
-- `imbrace document-ai create -n -i --model --schema '<json>' [--schema-file <path>] [--provider-id] --json` — schema example: `{"invoice_number":{"type":"string"},"total":{"type":"number"}}`
-- `imbrace document-ai update <id> [partial] --json`
+- `imbrace document-ai create -n "<name>" -i "<instructions>" --model <id> [--provider-id] [--description] [--workflow-name] --json` — `--schema`/`--schema-file` are rejected
+- `imbrace document-ai update <id> [--name|--instructions|--model|--provider-id|--description|--workflow-name] --json`
 - `imbrace document-ai delete <id> --yes --json`
-- `imbrace document-ai process --url <url> --org-id <orgId> [--agent-id | --model] [--instructions] [--board-id] --json` — runs extraction
-- `imbrace document-ai suggest-schema --url <url> --org-id <orgId> [--model] --json` — LLM proposes a schema
+- `imbrace document-ai process --url <url> --org-id <orgId> (--agent-id <id> | --model <id>) [--instructions] [--board-id] --json` — runs extraction
+- `imbrace document-ai suggest-schema --url <url> --org-id <orgId> [--model] --json` — LLM proposes fields for a Document Model
 
 ## Orchestrator
 
 An AI Agent with `agent_type: "team_lead"` that delegates to `sub_agents` / `team_leads`.
 
-- `imbrace orchestrator list|get|delete --json`
-- `imbrace orchestrator create -n "Name" -i "Routing rules" --sub-agents id1,id2 [--team-leads id3] [--model] [--temperature] --json`
+- `imbrace orchestrator list|get <id>|delete <id> --yes --json`
+- `imbrace orchestrator create -n "Name" -i "Routing rules" [--sub-agents id1,id2] [--team-leads id3] [--description] [--model] [--provider-id] [--temperature] --json`
 
-CLI handles 3 backend quirks transparently: (1) orchestrator-ness is encoded as `agent_type: "team_lead"` (not a separate boolean), (2) `sub_agents`/`team_leads` must be assistant IDs (UUID), so CLI auto-resolves any `uc_*` use-case IDs, (3) `createUseCase` drops these fields, so CLI follows up with a `chatAi.updateAiAgent` PUT.
+The CLI handles 3 backend quirks: (1) orchestrator-ness is `agent_type: "team_lead"`, (2) `sub_agents`/`team_leads` must be assistant IDs (UUID), so `uc_*` use-case IDs are resolved, (3) `createUseCase` drops these fields, so the CLI follows up with a `chatAi.updateAiAgent` PUT.
 
 ## Guard Rail
 
 Content-safety / compliance layer attached to agents via `--guardrail-id`.
 
-- `imbrace guardrail list|get|delete --json`
-- `imbrace guardrail create -n -i [--model nim-nemo|model-armor] [--guardrail-provider-id] [--unsafe-categories "violence,hate"] [--custom-unsafe-patterns] [--competitor-keywords] --json`
-- `imbrace guardrail update <id> -n -i --model --json`
+- `imbrace guardrail list|get <id>|delete <id> --yes --json`
+- `imbrace guardrail create -n -i [--model nim-nemo|model-armor] [--guardrail-provider-id] [--org-id] [--description] [--unsafe-categories "violence,hate"] [--custom-unsafe-patterns] [--competitor-keywords] --json`
+- `imbrace guardrail update <id> [-n] [-i] [--model] [--guardrail-provider-id] [--description] [--unsafe-categories] [--custom-unsafe-patterns] [--competitor-keywords] --json` — merges onto the current guardrail; pass only what changes
 
-CLI handles backend quirks: `org_id` is required (auto-fetched from account), default model is `nim-nemo`, `model-armor` ignores `instructions`/`custom_unsafe_patterns`/`competitor_keywords`, response ID field is `guardrails_config_id` (CLI normalizes).
+Quirks handled by the CLI: `org_id` is required (auto-fetched from the account), default model is `nim-nemo`, `model-armor` ignores `instructions`/`custom_unsafe_patterns`/`competitor_keywords`, the response ID field is `guardrails_config_id` (normalized).
 
 ## Workflow
 
-A workflow = nodes: trigger → actions. 6 layers: Flow → Version → Nodes → Connections → Runs → Pieces.
+A workflow = nodes: trigger → actions.
 
-**CRUD:** `imbrace workflow list/get/create --name/delete/move <flowId> --folder-id <id|NULL>`.
-**Nodes:** `node list|add --type trigger|action --piece --trigger-name|action-name [--after] [--input '<json>']|update|delete|add-raw`.
-**Pieces:** `piece list [--search]|detail <name>`.
-**Connections:** `conn list|get|create --piece --type SECRET_TEXT|OAUTH2|CLOUD_OAUTH2|BASIC_AUTH|CUSTOM_AUTH --value|delete`.
-**Folders:** `folder list|get|create --name|update --name|delete`. 4 system folders: Channel Workflow, Board Automation, AI Agent Capabilities, Others.
-**MCP:** `mcp list|get|create --name|delete|rotate-token`.
+**CRUD:** `imbrace workflow list [--folder-id <id|NULL>]`, `get <id>`, `create --name "X" [--folder-id] [--project-id]`, `move <flowId> --folder-id <id|NULL>`, `delete <id> --yes`.
+**Nodes:** `node list <flowId>`, `node add <flowId> --type trigger|action --piece <piece> --trigger-name|--action-name <name> [--after <step>] [--name <step_N>] [--display-name] [--input '<json>']`, `node update <flowId> <nodeName> [--input] [--display-name]`, `node delete <flowId> <nodeName> --yes`, `node add-raw <flowId> (--op-file <path> | --op '<json>' | --stdin)` for ROUTER, LOOP_ON_ITEMS, CODE.
+**Pieces:** `piece list [--search]`, `piece detail <name> [--only actions|triggers]`.
+**Connections:** `conn list|get <id>|create --piece --type SECRET_TEXT|OAUTH2|CLOUD_OAUTH2|BASIC_AUTH|CUSTOM_AUTH --value|delete <id> --yes`.
+**Folders:** `folder list|get|create --name [--project-id]|update --name|delete`. 4 system folders: Channel Workflow, Board Automation, AI Agent Capabilities, Others.
+**MCP servers (workflow engine):** `mcp list|get|create --name [--project-id]|delete|rotate-token`. The token is shown only by `create` and `rotate-token`.
 **Lifecycle:** `publish|enable|disable <flowId>`. **Order: create → add nodes → publish → enable → run.**
-**Runs:** `runs [--limit]|run-detail <runId>|run <flowId> [--payload '<json>'] [--sync]`.
+**Runs:** `runs [--limit]`, `run-detail <runId>`, `run <flowId> [--payload '<json>'] [--sync]` (`--payload` becomes `trigger.body`).
 
-**Known issues:** `--sync` may timeout ~30s — use `runs` + `run-detail` instead. Always `publish` before `enable`. `prompt` field for AI Connector must be `{ prompt: { prompt: "text" } }`. If flow is open in browser, CLI updates may be rejected.
+**Known issues:** `--sync` waits up to ~60s and may time out — use `runs` + `run-detail` instead. Always `publish` before `enable`. The AI Connector `prompt` field must be `{ prompt: { prompt: "text" } }`. If the flow is open in a browser, CLI updates may be rejected.
 
 **Variable syntax:** `{{trigger.body.X}}`, `{{trigger.X}}`, `{{step_N.output.Y}}`, `{{connections.<id>.access_token}}`.
 
-## Installation
+## MCP server (local, stdio)
 
-```bash
-npm install -g @imbrace/cli
-imbrace login --api-key api_xxx...
-```
+`imbrace mcp` serves the iMBrace API as MCP tools over stdio, using the logged-in profile (log in first: stdout is the JSON-RPC channel, so it never prompts). Read-only by default (148 tools); `--allow-write` (243); `--allow-destructive` (288). Filter with `--services dataBoard,channel,platform,marketplace,workflow,aiAgent` and `--tags`; `--profile <name>`. Register: `claude mcp add imbrace -- imbrace mcp`. The gateway also hosts these tools over HTTP at `<gateway>/mcp` (no install, OAuth sign-in): see https://engineer.imbrace.co/mcp/overview.md
 
-For full command reference: [CLI Commands](https://developer.imbrace.co/cli/commands.md) · [CLI Overview](https://developer.imbrace.co/cli/overview.md) · [CLI Installation](https://developer.imbrace.co/cli/installation.md) · [CLI API Reference](https://developer.imbrace.co/cli/api-reference.md)
+## Other commands
+
+- `imbrace docs [--path] [--json]` — print the bundled LLM reference
+- `imbrace update [--check] [--version <v>] [--json]` — self-update from npm (v0.6.8+)
+
+Full reference: [CLI Commands](https://engineer.imbrace.co/cli/commands.md) · [CLI Overview](https://engineer.imbrace.co/cli/overview.md) · [CLI Installation](https://engineer.imbrace.co/cli/installation.md) · [CLI API Reference](https://engineer.imbrace.co/cli/api-reference.md)

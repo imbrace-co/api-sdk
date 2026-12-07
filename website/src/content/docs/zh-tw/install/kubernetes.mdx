@@ -35,7 +35,8 @@ IMBRACE 平台。CLI 只需安裝一次、主機只需準備一次，之後每�
 1. **安裝 CLI**
 
     啟動腳本會下載 `imbrace-installer`、預先將 chart 壓縮檔放到
-    `/opt/imbrace-installer/chart/`，並將執行檔符號連結至 `/usr/bin/`。
+    `/opt/imbrace-installer/chart/`（除非設定了 `IMBRACE_EDITION`，否則為 `lenovo`
+    版本），並將執行檔符號連結至 `/usr/bin/`。
     完成此步驟後，後續每個指令都只要輸入 `imbrace-installer …`——
     不需要 `./`，也不需要路徑。
 
@@ -99,17 +100,28 @@ IMBRACE 平台。CLI 只需安裝一次、主機只需準備一次，之後每�
 
 3. **安裝 IMBRACE 應用程式**
 
-    將 `<IP_PUBLIC/DOMAIN_PUBLIC>` 替換為主機的公開 IP **或**你希望用來存取 IMBRACE 的
-    DNS 名稱。安裝程式會建立 `imbrace-services` 命名空間、套用 chart，並最多等待 30 分鐘
-    讓安裝後的資料庫初始化工作（apworkflow / ips / platform）完成。
+    將 `<EDITION>` 替換為 iMBrace 提供給你的 chart 版本（bucket 發佈了 `lenovo`、`standard`
+    與 `oss`），並將 `<IP_PUBLIC/DOMAIN_PUBLIC>` 替換為主機的公開 IP **或**你希望用來存取
+    IMBRACE 的 DNS 名稱。安裝程式會建立 `imbrace-services` 命名空間、套用 chart，並最多等待
+    30 分鐘讓安裝後的資料庫初始化工作（apworkflow / ips / platform）完成。
 
     ```bash
-    sudo imbrace-installer upgrade --install imbrace \
+    sudo imbrace-installer --version <EDITION> upgrade --install imbrace \
         --set global.publicHost=<IP_PUBLIC/DOMAIN_PUBLIC>
     ```
 
+    `--version <EDITION>` 是全域旗標，因此要放在 `upgrade` **之前**。少了它，
+    `upgrade --install` 會到 bucket 根目錄尋找 chart，而那裡並未發佈 chart，下載就會失敗。
+    系統會自動選用該版本最新的 chart 版本號。`global.publicHost` 由 `oss` 版本使用；
+    `lenovo` 與 `standard` 會產生相對 URL 並忽略它。
+
     若 TLS 在上游終止（HAProxy / Traefik / cert-manager），請一併傳入
     `--set global.publicScheme=https`。
+
+    <Aside type="tip">
+    `install.sh` 也可以一次執行步驟 1–3，並預先檢查 CPU、RAM、磁碟與 GPU：
+    `curl -fsSL https://imbrace-install-tool.s3.ap-east-1.amazonaws.com/install.sh | sudo bash -s -- deploy <EDITION>`。
+    </Aside>
 
 </Steps>
 
@@ -179,7 +191,7 @@ sudo kubectl get pods -n imbrace-services
 
 ```bash
 export IMBRACE_REGISTRY_PASSWORD=<ECR_TOKEN>
-sudo -E imbrace-installer upgrade --install imbrace \
+sudo -E imbrace-installer --version <EDITION> upgrade --install imbrace \
     --set global.publicHost=<IP_PUBLIC/DOMAIN_PUBLIC>
 ```
 
@@ -187,6 +199,6 @@ sudo -E imbrace-installer upgrade --install imbrace \
 
 - **GPU 工作負載：** `sudo imbrace-installer gpu 590.48.01`
 - **升級現有安裝：** 重新執行步驟 3——`upgrade --install` 就是更新途徑
-- **查看已發佈的 chart 版本：** `imbrace-installer version`
+- **查看已安裝與已發佈的 chart 版本：** `imbrace-installer --version <EDITION> version`
 - **離線環境 / 私有鏡像：** 在步驟 1 之前設定 `IMBRACE_S3_BASE` 與
   `IMBRACE_CLI_BASE`

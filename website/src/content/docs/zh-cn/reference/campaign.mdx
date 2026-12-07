@@ -5,7 +5,7 @@ description: client.campaign 的 schema 和方法参考 — 营销活动和接�
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.campaign` 管理营销活动及其相关的接触点 — 构成活动序列的各个互动点（消息、操作）。
+`client.campaign`（TypeScript 和 Python）管理营销活动及其接触点 — 接触点是入口，例如渠道上的开场短语或可追踪的 URL，用于把进入的对话路由到某个营销活动或工作流。
 
 ---
 
@@ -28,8 +28,10 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |-------|------|------|
 | `_id` | string | 唯一接触点 ID |
 | `name` | string? | 接触点显示名称 |
-| `type` | string? | 接触点类型 |
 | `campaign_id` | string? | 父活动 ID |
+| `channel_id` | string? | 接触点监听的渠道 |
+| `initial_phrase` | string? | 触发接触点的开场消息 |
+| `status` | string? | 接触点状态 |
 | `created_at` | string? | ISO 8601 创建时间戳 |
 
 ### CreateCampaignInput
@@ -41,12 +43,16 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 ### CreateTouchpointInput
 
+请发送 `channel_id` 或 `url`；两者都没有的接触点会被服务拒绝。
+
 | 字段 | 类型 | 必填 | 说明 |
 |-------|------|----------|------|
-| `name` | string | | 接触点名称 |
-| `type` | string | | 接触点类型 |
+| `name` | string | ✓ | 接触点名称 |
+| `channel_id` | string | | 接触点监听的渠道 |
+| `initial_phrase` | string | | 触发接触点的开场消息 |
+| `url` | string | | 链接型接触点的可追踪 URL |
+| `execute_workflow_id` | string | | 接触点触发时运行的工作流 |
 | `campaign_id` | string | | 父活动 ID |
-| `message` | string \| object | | 消息负载 |
 
 ---
 
@@ -65,12 +71,14 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 方法 | TypeScript | Python | 说明 |
 |--------|-----------|--------|------|
-| 列出接触点 | `listTouchpoints` | `list_touchpoints` | 列出所有接触点 |
+| 列出接触点 | `listTouchpoints` | `list_touchpoints` | 列出接触点；可选筛选条件 `status`、`channel_id`、`campaign_id`、`is_archived`、`limit`、`offset` |
 | 获取接触点 | `getTouchpoint` | `get_touchpoint` | 按 ID 获取接触点 |
-| 创建接触点 | `createTouchpoint` | `create_touchpoint` | 向活动添加接触点 |
-| 更新接触点 | `updateTouchpoint` | `update_touchpoint` | 更新接触点 |
+| 创建接触点 | `createTouchpoint` | `create_touchpoint` | 创建接触点 |
+| 更新接触点 | `updateTouchpoint` | `update_touchpoint` | 更新接触点（`name`、`initial_phrase`、`status`） |
 | 删除接触点 | `deleteTouchpoint` | `delete_touchpoint` | 移除接触点 |
-| 验证接触点 | `validateTouchpoint` | `validate_touchpoint` | 验证接触点配置 |
+| 验证接触点 | `validateTouchpoint` | `validate_touchpoint` | 检查某个开场短语是否已在渠道上使用 |
+
+`get` 会返回营销活动及其 `touchpoints`。在 TypeScript 中，`list` 和 `listTouchpoints` 的查询值以字符串传入。
 
 ---
 
@@ -101,19 +109,13 @@ for c in result.get("data", []):
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const campaign = await client.campaign.create({
-  name: "Q3 Re-engagement",
-  channel_type: "whatsapp",
-});
+const campaign = await client.campaign.create({ name: "Q3 Re-engagement" });
 console.log(campaign._id);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-campaign = client.campaign.create({
-    "name": "Q3 Re-engagement",
-    "channel_type": "whatsapp",
-})
+campaign = client.campaign.create({"name": "Q3 Re-engagement"})
 print(campaign["_id"])
 ```
 </TabItem>
@@ -163,20 +165,20 @@ client.campaign.delete("campaign_id")
 <TabItem label="TypeScript">
 ```typescript
 const touchpoint = await client.campaign.createTouchpoint({
-  name: "Welcome Message",
-  type: "message",
+  name: "Summer promo",
   campaign_id: "campaign_id",
-  message: { text: "Hi! Welcome to our service." },
+  channel_id: "channel_id",
+  initial_phrase: "SUMMER25",
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 touchpoint = client.campaign.create_touchpoint({
-    "name": "Welcome Message",
-    "type": "message",
+    "name": "Summer promo",
     "campaign_id": "campaign_id",
-    "message": {"text": "Hi! Welcome to our service."},
+    "channel_id": "channel_id",
+    "initial_phrase": "SUMMER25",
 })
 ```
 </TabItem>
@@ -190,16 +192,16 @@ touchpoint = client.campaign.create_touchpoint({
 <TabItem label="TypeScript">
 ```typescript
 const updated = await client.campaign.updateTouchpoint("touchpoint_id", {
-  name: "Updated Welcome Message",
-  message: { text: "Hi! Great to have you here." },
+  name: "Summer promo (extended)",
+  initial_phrase: "SUMMER25X",
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 updated = client.campaign.update_touchpoint("touchpoint_id", {
-    "name": "Updated Welcome Message",
-    "message": {"text": "Hi! Great to have you here."},
+    "name": "Summer promo (extended)",
+    "initial_phrase": "SUMMER25X",
 })
 ```
 </TabItem>
@@ -245,24 +247,28 @@ client.campaign.delete_touchpoint("touchpoint_id")
 
 ## validateTouchpoint / validate_touchpoint
 
-在激活活动前检查接触点是否已正确配置。
+在用某个开场短语创建接触点之前，先检查它是否已在渠道上被占用。发送 `channel_id` 和 `initial_phrase`；响应为 `{ duplicate }`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const result = await client.campaign.validateTouchpoint({
-  touchpoint_id: "touchpoint_id",
+  channel_id: "channel_id",
+  initial_phrase: "SUMMER25",
 });
-if (!result.valid) {
-  console.error("Validation errors:", result.errors);
+if (result.duplicate) {
+  console.error("This phrase is already used on the channel");
 }
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-result = client.campaign.validate_touchpoint({"touchpoint_id": "touchpoint_id"})
-if not result.get("valid"):
-    print("Validation errors:", result.get("errors"))
+result = client.campaign.validate_touchpoint({
+    "channel_id": "channel_id",
+    "initial_phrase": "SUMMER25",
+})
+if result.get("duplicate"):
+    print("This phrase is already used on the channel")
 ```
 </TabItem>
 </Tabs>

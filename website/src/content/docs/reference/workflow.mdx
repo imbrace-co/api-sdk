@@ -78,6 +78,12 @@ For a guided walkthrough, see [Workflows in the SDK guide](/sdk/workflows/).
 | `updated` | string | ISO 8601 last-updated timestamp |
 | `projectId` | string | Project ID |
 | `name` | string? | Server name |
+| `token` | string? | Secret used in the server's SSE URL |
+| `tools` | McpServerTool[]? | Exposed tools: `{ type: "PIECE", toolName, pieceMetadata }` or `{ type: "FLOW", toolName, flowId }` |
+
+### Paging
+
+List methods return `{ data, next, previous }`. Pass the `next` value back as `cursor` to get the following page. Python list methods default to `limit=10`.
 
 ---
 
@@ -89,18 +95,38 @@ For a guided walkthrough, see [Workflows in the SDK guide](/sdk/workflows/).
 |--------|-----------|--------|-------------|
 | List flows | `listFlows` | `list_flows` | Paginated list of flows |
 | Get flow | `getFlow` | `get_flow` | Get a single flow by ID |
-| Create flow | `createFlow` | `create_flow` | Create a new flow |
+| Create flow | `createFlow` | `create_flow` | Create a new flow (`projectId` is optional in TypeScript, `project_id` is required in Python) |
 | Delete flow | `deleteFlow` | `delete_flow` | Delete a flow |
 | Apply flow operation | `applyFlowOperation` | `apply_flow_operation` | Apply an operation (e.g. publish, enable) to a flow |
+| Build flow | `buildFlow` | — | Create a flow with its trigger and (nested) steps in one call; fills in `propertySettings` and step locations |
+| Add steps | `addSteps` | — | Append steps to an existing flow with the same auto-fill |
 | Trigger flow | `triggerFlow` | `trigger_flow` | Trigger a flow asynchronously |
 | Trigger flow sync | `triggerFlowSync` | `trigger_flow_sync` | Trigger a flow and wait for result |
+| Resolve project ID | `resolveProjectId` | `resolve_project_id` | The organization's workflow project ID (cached) |
+| Channel automations | `listChannelAutomation` | `list_channel_automation` | Channel automation workflows, optionally by `channelType` / `channel_type` |
 
 ### Flow Runs
 
 | Method | TypeScript | Python | Description |
 |--------|-----------|--------|-------------|
-| List runs | `listRuns` | `list_runs` | List run history |
+| List runs | `listRuns` | `list_runs` | List run history (TypeScript also filters by `tags`, `createdAfter`, `createdBefore`) |
 | Get run | `getRun` | `get_run` | Get a single run by ID |
+
+### Pieces and triggers
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
+| List pieces | `listPieces` | `list_pieces` | Available integrations (pieces) |
+| Trigger run status | `getTriggerRunStatus` | `get_trigger_run_status` | Daily success and failure counts per piece |
+| Test trigger | `testTrigger` | `test_trigger` | Run a trigger test |
+
+### Tables
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
+| List tables | `listTables` | `list_tables` | List workflow tables |
+| Get table | `getTable` | `get_table` | Get a table by ID |
+| List records | `listRecords` | `list_records` | Records of a table (`tableId` / `table_id` required) |
 
 ### Folders
 
@@ -125,11 +151,19 @@ For a guided walkthrough, see [Workflows in the SDK guide](/sdk/workflows/).
 
 | Method | TypeScript | Python | Description |
 |--------|-----------|--------|-------------|
-| List MCP servers | `listMcpServers` | `list_mcp_servers` | List MCP servers |
+| List MCP servers | `listMcpServers` | `list_mcp_servers` | List MCP servers; the project ID is resolved automatically when omitted |
 | Get MCP server | `getMcpServer` | `get_mcp_server` | Get a server by ID |
-| Create MCP server | `createMcpServer` | `create_mcp_server` | Register a new MCP server |
+| Create MCP server | `createMcpServer` | `create_mcp_server` | Register a new MCP server; `projectId` is resolved automatically when omitted |
+| Update MCP server | `updateMcpServer` | `update_mcp_server` | Rename a server or replace its full `tools` list |
 | Delete MCP server | `deleteMcpServer` | `delete_mcp_server` | Remove a server |
 | Rotate token | `rotateMcpToken` | `rotate_mcp_token` | Rotate the server's auth token |
+
+### User invitations
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
+| List invitations | `listInvitations` | `list_invitations` | `type` is required: `"PLATFORM"` or `"PROJECT"` |
+| Delete invitation | `deleteInvitation` | `delete_invitation` | Delete an invitation |
 
 ---
 
@@ -270,18 +304,16 @@ conn = client.workflows.upsert_connection({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const server = await client.workflows.createMcpServer({
-  name: "My MCP Server",
-  projectId: "project_id",
-});
+// projectId is optional: the SDK resolves the organization's project when omitted
+const server = await client.workflows.createMcpServer({ name: "My MCP Server" });
+console.log(server.id, server.token);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-server = client.workflows.create_mcp_server({
-    "name": "My MCP Server",
-    "projectId": "project_id",
-})
+# "projectId" is optional: the SDK resolves the organization's project when omitted
+server = client.workflows.create_mcp_server({"name": "My MCP Server"})
+print(server["id"], server.get("token"))
 ```
 </TabItem>
 </Tabs>

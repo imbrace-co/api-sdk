@@ -36,7 +36,8 @@ nâng cấp sau này đều chỉ là một lệnh `upgrade --install` duy nhấ
 1. **Cài đặt CLI**
 
     Script bootstrap tải `imbrace-installer`, đặt sẵn tarball của chart
-    dưới `/opt/imbrace-installer/chart/` và tạo symlink binary vào
+    dưới `/opt/imbrace-installer/chart/` (bản `lenovo`, trừ khi bạn đặt
+    `IMBRACE_EDITION`) và tạo symlink binary vào
     `/usr/bin/`. Sau bước này, mọi lệnh tiếp theo chỉ đơn giản là
     `imbrace-installer …` — không cần `./`, không cần đường dẫn.
 
@@ -105,19 +106,33 @@ nâng cấp sau này đều chỉ là một lệnh `upgrade --install` duy nhấ
 
 3. **Cài đặt ứng dụng IMBRACE**
 
-    Thay `<IP_PUBLIC/DOMAIN_PUBLIC>` bằng IP công khai của máy chủ **hoặc**
-    tên DNS mà bạn muốn dùng để truy cập IMBRACE. Trình cài đặt tạo namespace
-    `imbrace-services`, áp dụng chart và chờ tối đa 30
-    phút để các job khởi tạo DB sau cài đặt (apworkflow / ips / platform)
-    hoàn tất.
+    Thay `<EDITION>` bằng bản chart mà iMBrace cung cấp cho bạn (bucket
+    phát hành `lenovo`, `standard` và `oss`) và `<IP_PUBLIC/DOMAIN_PUBLIC>`
+    bằng IP công khai của máy chủ **hoặc** tên DNS mà bạn muốn dùng để truy cập
+    IMBRACE. Trình cài đặt tạo namespace `imbrace-services`, áp dụng chart và
+    chờ tối đa 30 phút để các job khởi tạo DB sau cài đặt
+    (apworkflow / ips / platform) hoàn tất.
 
     ```bash
-    sudo imbrace-installer upgrade --install imbrace \
+    sudo imbrace-installer --version <EDITION> upgrade --install imbrace \
         --set global.publicHost=<IP_PUBLIC/DOMAIN_PUBLIC>
     ```
 
+    `--version <EDITION>` là cờ toàn cục, nên phải đặt **trước**
+    `upgrade`. Nếu thiếu cờ này, `upgrade --install` sẽ tìm chart ở thư mục
+    gốc của bucket — nơi không có chart nào được phát hành — và việc tải về
+    thất bại. Phiên bản chart mới nhất của bản đó được chọn tự động.
+    `global.publicHost` được bản `oss` sử dụng; `lenovo` và `standard`
+    dùng URL tương đối và bỏ qua giá trị này.
+
     Nếu TLS được kết thúc ở tầng trên (HAProxy / Traefik / cert-manager), hãy truyền thêm
     `--set global.publicScheme=https`.
+
+    <Aside type="tip">
+    `install.sh` cũng có thể chạy các bước 1–3 trong một lần, kèm bước kiểm tra
+    trước CPU, RAM, ổ đĩa và GPU:
+    `curl -fsSL https://imbrace-install-tool.s3.ap-east-1.amazonaws.com/install.sh | sudo bash -s -- deploy <EDITION>`.
+    </Aside>
 
 </Steps>
 
@@ -193,7 +208,7 @@ với mật khẩu registry mới trong biến môi trường:
 
 ```bash
 export IMBRACE_REGISTRY_PASSWORD=<ECR_TOKEN>
-sudo -E imbrace-installer upgrade --install imbrace \
+sudo -E imbrace-installer --version <EDITION> upgrade --install imbrace \
     --set global.publicHost=<IP_PUBLIC/DOMAIN_PUBLIC>
 ```
 
@@ -202,6 +217,6 @@ sudo -E imbrace-installer upgrade --install imbrace \
 - **Workload GPU:** `sudo imbrace-installer gpu 590.48.01`
 - **Nâng cấp bản cài đặt hiện có:** chạy lại bước 3 — `upgrade --install` chính là
   cách cập nhật
-- **Kiểm tra phiên bản chart đã phát hành:** `imbrace-installer version`
+- **Kiểm tra phiên bản chart đã cài và đã phát hành:** `imbrace-installer --version <EDITION> version`
 - **Môi trường air-gapped / private mirror:** đặt `IMBRACE_S3_BASE` và
   `IMBRACE_CLI_BASE` trước bước 1

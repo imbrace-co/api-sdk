@@ -14,36 +14,30 @@ Hướng dẫn này cho phép bạn kiểm thử **gói đã được xây dựn
 
 ## URL Môi trường
 
-Cùng một tập hợp các URL cơ sở gateway áp dụng cho cả hai SDK. Đặt một lần trong môi trường kiểm thử của bạn:
+Cùng một tập hợp các URL cơ sở gateway áp dụng cho cả hai SDK. Các bộ kiểm thử bên dưới đọc gateway từ `IMBRACE_GATEWAY_URL`:
 
 | Môi trường | `IMBRACE_GATEWAY_URL` |
 | ----------- | ------------------------------------------ |
-| develop     | `https://app-gateway.dev.imbrace.co`       |
+| cloud       | `https://app-gatewayv2.imbrace.co` (mặc định nếu không được đặt) |
 | sandbox     | `https://app-gateway.sandbox.imbrace.co`   |
-| cloud       | `https://app-gatewayv2.imbrace.co`         |
+| develop     | `https://app-gateway.dev.imbrace.co` (nội bộ iMBrace, cần VPN) |
+
+Thông tin xác thực chỉ hoạt động trên môi trường đã cấp ra nó.
 
 ## Thông tin xác thực
 
-Tạo `.env` từ tệp mẫu ở thư mục gốc của repo, rồi dán vào thông tin xác thực
-được cấp từ Imbrace Portal:
-
-```bash
-# từ thư mục gốc của SDK repo
-cp .env.example .env
-```
-
-Tối thiểu cần thiết cho các lời gọi tới API thật:
+Mỗi thư mục kiểm thử đọc một tệp `.env` trong chính thư mục đó (các bước bên dưới sao chép `.env.example` từ thư mục gốc của repo). Điền vào:
 
 | Biến                | Nơi lấy                                                                               |
 | ------------------- | -------------------------------------------------------------------------------------- |
-| `IMBRACE_API_KEY`   | Cổng thông tin Imbrace, hoặc `POST /private/backend/v1/third_party_token` với access token hiện có |
-| `IMBRACE_GATEWAY_URL` | Một trong các URL trong bảng trên (mặc định là dev nếu không được đặt)              |
-
-Ngữ cảnh tổ chức được mã hóa bên trong API key — bạn không cần truyền ID tổ chức.
+| `IMBRACE_API_KEY`   | Dashboard → **GovernCore → Generate External Token**, hoặc `client.auth.getThirdPartyToken()` với access token hiện có ([Lấy API Key](/guides/api-key/)) |
+| `IMBRACE_ACCESS_TOKEN` | Tùy chọn: một token `acc_...`, để kiểm thử chế độ access token thay thế |
+| `IMBRACE_ORGANIZATION_ID` | ID tổ chức của bạn. Bộ kiểm thử TypeScript sẽ thoát nếu thiếu nó, và kiểm thử full-flow của Python có dùng nó |
+| `IMBRACE_GATEWAY_URL` | Một trong các URL trong bảng trên (cloud nếu không được đặt)              |
 
 ---
 
-## TypeScript — liên kết thư mục dist đã xây dựng
+## TypeScript — cài bản build đã đóng gói
 
 ### Thiết lập một lần
 
@@ -54,13 +48,13 @@ npm run build
 npm pack        # tạo ra ts/imbrace-sdk-<version>.tgz
 ```
 
-Sau đó trong thư mục kiểm thử:
+Sau đó, từ thư mục gốc của repo, chuyển đến thư mục kiểm thử và cài tarball đó một cách tường minh (mục `@imbrace/sdk` được commit trong `package.json` của thư mục này trỏ tới một tên tệp cũ):
 
 ```bash
 cd test/test-local-pkg/ts
-npm install     # cài @imbrace/sdk từ tệp .tgz cục bộ
+npm install ../../../ts/imbrace-sdk-<version>.tgz   # tệp mà npm pack vừa tạo
 cp ../../../.env.example .env
-# điền .env
+# điền .env, và xóa IMBRACE_TIMEOUT=30: bộ kiểm thử này đọc giá trị đó theo mili giây
 ```
 
 ### Chạy kiểm thử
@@ -72,18 +66,18 @@ npm run test:all
 
 Bạn cũng có thể chạy từng bộ riêng lẻ — `npm run test:full-flow`, `npm run test:ai`,
 `npm run test:crm`, v.v. Xem `package.json` trong thư mục đó để biết danh sách đầy đủ.
-Thông tin xác thực được đọc từ tệp `.env` bạn vừa tạo ở trên.
+Thông tin xác thực được đọc từ tệp `.env` bạn vừa tạo ở trên. Khi đặt cả `IMBRACE_ACCESS_TOKEN` lẫn `IMBRACE_API_KEY`, bộ kiểm thử sẽ dùng access token.
 
 ### Lặp lại khi thay đổi SDK
 
-Mỗi lần chỉnh sửa cần xây dựng lại để liên kết nhận được thay đổi:
+Mỗi lần chỉnh sửa cần build lại và đóng gói tarball mới để bộ test nhận được thay đổi:
 
 ```bash
 # terminal 1 — ts/
 npm run build && npm pack
 
 # terminal 2 — test/test-local-pkg/ts
-npm install && npm run test:all
+npm install ../../../ts/imbrace-sdk-<version>.tgz && npm run test:all
 ```
 
 ---
@@ -105,6 +99,7 @@ Các chỉnh sửa mã được nhận mà không cần cài đặt lại.
 
 ```bash
 cd py
+pip install build             # một lần
 python -m build               # tạo ra dist/imbrace-*.whl
 pip install dist/imbrace-*.whl --force-reinstall
 ```
@@ -119,17 +114,22 @@ pip install -e ".[dev]"
 python -m pytest tests/
 ```
 
+Unit test không cần thông tin xác thực; integration test sẽ bị bỏ qua trừ khi `py/.env` đặt `IMBRACE_API_KEY` (xem [Hướng dẫn kiểm thử](/guides/testing/)).
+
 Để kiểm thử hồi quy luồng đầy đủ tương ứng với [Hướng dẫn toàn diện](/sdk/full-flow-guide/) (chạy từ thư mục gốc của repo):
 
 ```bash
-cd test-pip-pkg/py
+cd test/test-pip-pkg/py
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-python -m pytest tests/test_guide_flow.py -v
+pip install -r requirements.txt   # ghim một bản phát hành imbrace cũ đã xuất bản
+pip install -e ../../../py        # thay vào đó, kiểm thử bản build cục bộ của bạn
+cp ../../../.env.example .env     # điền .env
+AUTH_MODE=apikey python tests/test_guide_flow.py
+AUTH_MODE=token python tests/test_guide_flow.py
 ```
 
-Cùng một kiểm thử chạy với cả `IMBRACE_API_KEY` và `IMBRACE_ACCESS_TOKEN` để bao phủ cả hai chế độ xác thực.
+`test_guide_flow.py` là một script, không phải bộ kiểm thử pytest. `AUTH_MODE=apikey` (mặc định) dùng `IMBRACE_API_KEY`, `AUTH_MODE=token` dùng `IMBRACE_ACCESS_TOKEN`; hãy chạy cả hai để bao phủ cả hai chế độ xác thực.
 
 ---
 
@@ -138,13 +138,17 @@ Cùng một kiểm thử chạy với cả `IMBRACE_API_KEY` và `IMBRACE_ACCESS
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```bash
-IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co node test-local.mjs
+# trong test/test-local-pkg/ts
+IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co npm run test:all
 ```
 </TabItem>
 <TabItem label="Python">
 ```bash
-IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co python -m pytest tests/
+# trong test/test-pip-pkg/py
+IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co AUTH_MODE=apikey python tests/test_guide_flow.py
 ```
+
+Các integration test trong `py/tests/integration` luôn nhắm tới `develop`.
 </TabItem>
 </Tabs>
 
@@ -153,7 +157,7 @@ IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co python -m pytest test
 ## Khắc phục sự cố
 
 **`Cannot find package '@imbrace/sdk'`** (TypeScript)
-Chạy lại `npm install` trong `test/test-local-pkg/ts`. Lệnh này phân giải `@imbrace/sdk` từ tệp `.tgz` được build trong `ts/` — hãy chạy lại `npm pack` ở đó nếu tệp này thiếu hoặc đã cũ.
+Cài lại tarball trong `test/test-local-pkg/ts`: `npm install ../../../ts/imbrace-sdk-<version>.tgz`. Hãy chạy lại `npm run build && npm pack` trong `ts/` trước nếu tệp này thiếu hoặc đã cũ.
 
 **`ERR_MODULE_NOT_FOUND` cho tệp trong dist** (TypeScript)
 Bản dựng chưa được chạy, hoặc tệp nguồn đã được thêm mà không xây dựng lại. Chạy `npm run build` trong `ts/`.
@@ -162,13 +166,14 @@ Bản dựng chưa được chạy, hoặc tệp nguồn đã được thêm mà
 Gói chưa được cài đặt trong venv đang hoạt động. Chạy lại `pip install -e .` (editable) hoặc `pip install dist/imbrace-*.whl`.
 
 **401 / 403 khi gọi API thật**
-Thông tin xác thực của bạn đã hết hạn, bị thu hồi hoặc sai. Đối với API key, hãy tạo một key mới:
+Thông tin xác thực của bạn đã hết hạn, bị thu hồi, sai, hoặc thuộc một môi trường khác với `IMBRACE_GATEWAY_URL`. Đối với API key, hãy tạo một key mới trong dashboard (**GovernCore → Generate External Token**), hoặc bằng một access token hiện có trên chính gateway mà bạn kiểm thử:
 
 ```bash
-curl -X POST https://app-gateway.dev.imbrace.co/private/backend/v1/third_party_token \
-  -H "x-access-token: <your_existing_token>" \
+curl -X POST https://app-gatewayv2.imbrace.co/v1/platform/third_party_token \
+  -H "x-access-token: <your_existing_acc_token>" \
   -H "Content-Type: application/json" \
   -d '{"expirationDays": 30}'
+# key mới nằm trong apiKey.token
 ```
 
 Đối với các lỗi thời gian chạy khác, xem [Xử lý Lỗi](/sdk/error-handling/) và [Khắc phục sự cố](/guides/troubleshooting/).

@@ -5,9 +5,11 @@ description: client.boards 的 SDK 参考文档 — CRM 管道、条目、字段
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-面板是 CRM 管道的核心数据存储 — 线索、交易、任务或任何结构化数据。创建 AI 代理时在 `board_ids` 中传入面板 ID，以让代理有权访问这些数据 — 参见[完整流程指南 §4](/zh-cn/sdk/full-flow-guide/#4-manage-data-boards-and-items-crm-pipelines)。
+面板是 CRM 管道的核心数据存储 — 线索、交易、任务或任何结构化数据。创建 AI 代理时在 `board_ids` 中传入面板 ID，以让代理有权访问这些数据 — 参见[完整流程指南 §4](/sdk/full-flow-guide/#4-manage-data-boards-and-items-crm-pipelines)。
 
-首先初始化客户端（参见[安装](/zh-cn/sdk/installation/)或[快速入门](/zh-cn/sdk/quick-start/)）。
+首先初始化客户端（参见[安装](/sdk/installation/)或[快速入门](/sdk/quick-start/)）。
+
+本页的所有调用都发往 data-board 服务（`<gateway>/data-board`）。`client.dataiq` 是另一套独立的 API（DataIQ v2，`<gateway>/data-board/v2`），拥有自己的数据；本页不涉及它，两者可以同时使用。
 
 ---
 
@@ -91,11 +93,12 @@ progress = client.boards.get_import_progress("board_id")
 
 # CSV 导出
 csv = client.boards.export_csv("board_id")
+
+# 通过邮件导出 CSV
+client.boards.export_csv_via_mail("board_id", {"email": "user@example.com"})
 ```
 </TabItem>
 </Tabs>
-
-注意：`exportCsvViaMail` 仅 TypeScript 可用。
 
 ---
 
@@ -116,8 +119,9 @@ const lead = await client.boards.createItem("board_id", {
   ],
 });
 
-// updateItem 使用 { data: [{ key, value }] } — 注意是 `key`，不是 `board_field_id`
-await client.boards.updateItem("board_id", lead._id, {
+// updateItem 接受 { data: [{ key, value }] }（注意是 `key`，不是 `board_field_id`），
+// 或 { fields: { [fieldId]: value } }
+await client.boards.updateItem("board_id", lead.id, {
   data: [{ key: "status_field_id", value: "qualified" }],
 });
 
@@ -138,7 +142,8 @@ lead = client.boards.create_item("board_id", {
     ],
 })
 
-# update_item 使用 {"data": [{"key", "value"}]} — 注意 "key"，不是 "board_field_id"
+# update_item 接受 {"data": [{"key", "value"}]}（注意是 "key"，不是 "board_field_id"），
+# 或 {"fields": {field_id: value}}
 client.boards.update_item("board_id", lead["_id"], {
     "data": [{"key": "status_field_id", "value": "qualified"}],
 })
@@ -149,9 +154,9 @@ client.boards.bulk_delete_items("board_id", {"ids": ["item_1", "item_2", "item_3
 </TabItem>
 </Tabs>
 
-### 冲突检测
+### 唯一值（409）
 
-冲突现在直接在响应中体现：`updateItem` 在记录自调用方上次读取后被修改时返回 HTTP `409 Conflict` — 捕获由此产生的 `ApiError`（`statusCode === 409`）即可，无需再调用单独的端点。
+当某个标记为唯一的字段的值已存在于该面板的另一个条目上时，`createItem` 和 `updateItem` 会以 HTTP `409 Conflict` 失败。捕获由此产生的 `ApiError`（TypeScript 中为 `statusCode === 409`，Python 中为 `status_code == 409`）即可；没有单独的检查端点。
 
 ### 链接条目（相关面板）
 
@@ -185,12 +190,16 @@ client.boards.unlink_items("board_id", "item_id", "related_board_id", {"relatedI
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const results = await client.boards.search("board_id", { q: "enterprise" });
+// Meilisearch 风格的包装：{ success, message: { hits, estimatedTotalHits, ... } }
+const results = await client.boards.search("board_id", { q: "enterprise", limit: 20 });
+const hits = results.message.hits;
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-results = client.boards.search("board_id", q="enterprise")
+# Meilisearch 风格的包装：{"success", "message": {"hits", "estimatedTotalHits", ...}}
+results = client.boards.search("board_id", q="enterprise", limit=20)
+hits = results["message"]["hits"]
 ```
 </TabItem>
 </Tabs>
@@ -264,12 +273,13 @@ client.boards.delete_segment("board_id", segment["_id"])
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// 搜索
+// 列出组织的所有文件夹，或搜索文件夹
+const all = await client.boards.listFolders();
 const folders = await client.boards.searchFolders({ q: "contracts" });
 
-// 增删改查
+// 增删改查 — 省略时 createFolder 会自动填入 organization_id（你的组织）和 parent_folder_id（"root"）
 const folder = await client.boards.getFolder("folder_id", { recursive: true });
-const newFolder = await client.boards.createFolder({ name: "Contracts", parent_id: "parent_id" });
+const newFolder = await client.boards.createFolder({ name: "Contracts", parent_folder_id: "parent_id" });
 await client.boards.updateFolder("folder_id", { name: "Renamed" });
 await client.boards.deleteFolders({ ids: ["folder_id_1", "folder_id_2"] });
 
@@ -279,12 +289,13 @@ const contents = await client.boards.getFolderContents("folder_id");
 </TabItem>
 <TabItem label="Python">
 ```python
-# 搜索
+# 列出组织的所有文件夹，或搜索文件夹
+all_folders = client.boards.list_folders()
 folders = client.boards.search_folders(q="contracts")
 
-# 增删改查
+# 增删改查 — 省略时 create_folder 会自动填入 organization_id（你的组织）和 parent_folder_id（"root"）
 folder = client.boards.get_folder("folder_id", recursive=True)
-new_folder = client.boards.create_folder({"name": "Contracts", "parent_id": "parent_id"})
+new_folder = client.boards.create_folder({"name": "Contracts", "parent_folder_id": "parent_id"})
 client.boards.update_folder("folder_id", {"name": "Renamed"})
 client.boards.delete_folders(["folder_id_1", "folder_id_2"])
 
@@ -308,9 +319,12 @@ const newFile = await client.boards.createFile({ name: "report.pdf", folder_id: 
 await client.boards.updateFile("file_id", { name: "renamed.pdf" });
 await client.boards.deleteFiles({ ids: ["file_id_1", "file_id_2"] });
 
-// 上传和下载
-const uploaded = await client.boards.uploadFile(formData);
-const response = await client.boards.downloadFile("file_id");
+// 上传（multipart：文件本身加上目标 folder_id）和下载
+const formData = new FormData();
+formData.append("file", pdfFile);
+formData.append("folder_id", "folder_id");
+const uploaded = await client.boards.uploadFile(formData);  // uploaded.id 是新文件的 id
+const response = await client.boards.downloadFile("file_id");  // 原始 fetch Response
 ```
 </TabItem>
 <TabItem label="Python">
@@ -322,9 +336,12 @@ new_file = client.boards.create_file({"name": "report.pdf", "folder_id": "folder
 client.boards.update_file("file_id", {"name": "renamed.pdf"})
 client.boards.delete_files(["file_id_1", "file_id_2"])
 
-# 上传和下载
-uploaded = client.boards.upload_file(files={"file": open("report.pdf", "rb")})
-response = client.boards.download_file("file_id")
+# 上传（multipart：文件本身加上目标 folder_id）和下载
+uploaded = client.boards.upload_file(files={
+    "file": open("report.pdf", "rb"),
+    "folder_id": (None, "folder_id"),
+})  # uploaded["id"] 是新文件的 id
+response = client.boards.download_file("file_id")  # 原始 httpx.Response
 ```
 </TabItem>
 </Tabs>
@@ -385,39 +402,87 @@ preview = client.boards.get_link_preview("https://example.com")
 
 ## 外部驱动器
 
-用于知识中心的 OneDrive / Google Drive 集成。
+用于知识中心的 OneDrive / Google Drive 集成。驱动器类型为 `"onedrive"` 或 `"google-drive"`。每个列出和下载调用都需要 `initiateDriveAuth` 返回的 `sessionId`；要列出子文件夹，请传入 `folderId`（OneDrive）或 `parentId`（Google Drive）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// 发起 OAuth 流程
-const { auth_url } = await client.boards.initiateDriveAuth("onedrive");
+// 服务器已配置了哪些驱动器提供商：[{ provider, configured }]
+const providers = await client.boards.listDriveProviders();
+
+// 发起 OAuth 流程：把用户引导到 auth_url，并保存 session_id
+const { auth_url, session_id } = await client.boards.initiateDriveAuth("onedrive");
+
+// 在用户完成登录之前，connected 始终为 false
+const { connected } = await client.boards.getDriveSessionStatus("onedrive", session_id);
 
 // 列出远程文件夹和文件
-const folders = await client.boards.listDriveFolders("onedrive");
-const files = await client.boards.listDriveFiles("onedrive", { folder_id: "remote_folder_id" });
+const folders = await client.boards.listDriveFolders("onedrive", { sessionId: session_id });
+const files = await client.boards.listDriveFiles("onedrive", { sessionId: session_id, folderId: "remote_folder_id" });
 
-// 下载远程文件
-const response = await client.boards.downloadDriveFile("onedrive", { file_id: "remote_file_id" });
+// 下载远程文件（原始 fetch Response）
+const response = await client.boards.downloadDriveFile("onedrive", { sessionId: session_id, fileId: "remote_file_id" });
 
-// 会话状态（仅 OneDrive）
-const { status } = await client.boards.getOneDriveSessionStatus();
+// 开启或关闭与驱动器关联的知识中心文件夹的同步，并查看同步状态
+await client.boards.setFolderSync("folder_id", true);
+const sync = await client.boards.getDriveSyncStatus("onedrive");
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-# 发起 OAuth 流程
+# 服务器已配置了哪些驱动器提供商：[{"provider", "configured"}]
+providers = client.boards.list_drive_providers()
+
+# 发起 OAuth 流程：把用户引导到 auth_url，并保存 session_id
 auth = client.boards.initiate_drive_auth("onedrive")
+session_id = auth["session_id"]
+
+# 在用户完成登录之前，connected 始终为 False
+status = client.boards.get_drive_session_status("onedrive", session_id)
 
 # 列出远程文件夹和文件
-folders = client.boards.list_drive_folders("onedrive")
-files = client.boards.list_drive_files("onedrive", {"folder_id": "remote_folder_id"})
+folders = client.boards.list_drive_folders("onedrive", {"sessionId": session_id})
+files = client.boards.list_drive_files("onedrive", {"sessionId": session_id, "folderId": "remote_folder_id"})
 
-# 下载远程文件
-response = client.boards.download_drive_file("onedrive", {"file_id": "remote_file_id"})
+# 下载远程文件（原始 httpx.Response）
+response = client.boards.download_drive_file("onedrive", {"sessionId": session_id, "fileId": "remote_file_id"})
 
-# 会话状态（仅 OneDrive）
-status = client.boards.get_onedrive_session_status()
+# 开启或关闭与驱动器关联的知识中心文件夹的同步，并查看同步状态
+client.boards.set_folder_sync("folder_id", True)
+sync = client.boards.get_drive_sync_status("onedrive")
+```
+</TabItem>
+</Tabs>
+
+`getOneDriveSessionStatus(sessionId)` / `get_onedrive_session_status(session_id)` 仍然可用，但已弃用，它们是 `"onedrive"` 会话状态调用的别名。
+
+---
+
+## 团队访问权限
+
+某个团队可以读取或写入哪些面板和知识中心文件夹。对整个组织开放的面板和文件夹只计入 `open`。只有组织所有者和管理员可以更改访问权限。
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+// { team_id, boards: [{ id, name, access }], folders: [...], open: { boards, folders } }
+const access = await client.boards.getTeamAccess("team_id");
+
+await client.boards.updateTeamAccess("team_id", [
+  { kind: "board", id: "board_id", access: "write" },
+  { kind: "folder", id: "folder_id", access: "none" },
+]);
+```
+</TabItem>
+<TabItem label="Python">
+```python
+# {"team_id", "boards": [{"id", "name", "access"}], "folders": [...], "open": {"boards", "folders"}}
+access = client.boards.get_team_access("team_id")
+
+client.boards.update_team_access("team_id", [
+    {"kind": "board", "id": "board_id", "access": "write"},
+    {"kind": "folder", "id": "folder_id", "access": "none"},
+])
 ```
 </TabItem>
 </Tabs>

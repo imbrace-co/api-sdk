@@ -5,7 +5,7 @@ description: Schema and method reference for client.campaign — campaigns and t
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.campaign` manages marketing campaigns and their associated touchpoints — the individual interaction points (messages, actions) that make up a campaign sequence.
+`client.campaign` (TypeScript and Python) manages marketing campaigns and their touchpoints — entry points such as an opening phrase on a channel or a tracked URL, which route incoming conversations to a campaign or workflow.
 
 ---
 
@@ -28,8 +28,10 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |-------|------|-------------|
 | `_id` | string | Unique touchpoint ID |
 | `name` | string? | Touchpoint display name |
-| `type` | string? | Touchpoint type |
 | `campaign_id` | string? | Parent campaign ID |
+| `channel_id` | string? | Channel the touchpoint listens on |
+| `initial_phrase` | string? | Opening message that triggers the touchpoint |
+| `status` | string? | Touchpoint status |
 | `created_at` | string? | ISO 8601 creation timestamp |
 
 ### CreateCampaignInput
@@ -41,12 +43,16 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 ### CreateTouchpointInput
 
+Send `channel_id` or `url`; the service rejects a touchpoint with neither.
+
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | string | | Touchpoint name |
-| `type` | string | | Touchpoint type |
+| `name` | string | ✓ | Touchpoint name |
+| `channel_id` | string | | Channel the touchpoint listens on |
+| `initial_phrase` | string | | Opening message that triggers the touchpoint |
+| `url` | string | | Tracked URL for a link touchpoint |
+| `execute_workflow_id` | string | | Workflow to run when the touchpoint fires |
 | `campaign_id` | string | | Parent campaign ID |
-| `message` | string \| object | | Message payload |
 
 ---
 
@@ -65,12 +71,14 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | Method | TypeScript | Python | Description |
 |--------|-----------|--------|-------------|
-| List touchpoints | `listTouchpoints` | `list_touchpoints` | List all touchpoints |
+| List touchpoints | `listTouchpoints` | `list_touchpoints` | List touchpoints; optional filters `status`, `channel_id`, `campaign_id`, `is_archived`, `limit`, `offset` |
 | Get touchpoint | `getTouchpoint` | `get_touchpoint` | Get a touchpoint by ID |
-| Create touchpoint | `createTouchpoint` | `create_touchpoint` | Add a touchpoint to a campaign |
-| Update touchpoint | `updateTouchpoint` | `update_touchpoint` | Update a touchpoint |
+| Create touchpoint | `createTouchpoint` | `create_touchpoint` | Create a touchpoint |
+| Update touchpoint | `updateTouchpoint` | `update_touchpoint` | Update a touchpoint (`name`, `initial_phrase`, `status`) |
 | Delete touchpoint | `deleteTouchpoint` | `delete_touchpoint` | Remove a touchpoint |
-| Validate touchpoint | `validateTouchpoint` | `validate_touchpoint` | Validate touchpoint configuration |
+| Validate touchpoint | `validateTouchpoint` | `validate_touchpoint` | Check whether an opening phrase is already used on a channel |
+
+`get` returns the campaign together with its `touchpoints`. In TypeScript, `list` and `listTouchpoints` take query values as strings.
 
 ---
 
@@ -101,19 +109,13 @@ for c in result.get("data", []):
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const campaign = await client.campaign.create({
-  name: "Q3 Re-engagement",
-  channel_type: "whatsapp",
-});
+const campaign = await client.campaign.create({ name: "Q3 Re-engagement" });
 console.log(campaign._id);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-campaign = client.campaign.create({
-    "name": "Q3 Re-engagement",
-    "channel_type": "whatsapp",
-})
+campaign = client.campaign.create({"name": "Q3 Re-engagement"})
 print(campaign["_id"])
 ```
 </TabItem>
@@ -163,20 +165,20 @@ client.campaign.delete("campaign_id")
 <TabItem label="TypeScript">
 ```typescript
 const touchpoint = await client.campaign.createTouchpoint({
-  name: "Welcome Message",
-  type: "message",
+  name: "Summer promo",
   campaign_id: "campaign_id",
-  message: { text: "Hi! Welcome to our service." },
+  channel_id: "channel_id",
+  initial_phrase: "SUMMER25",
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 touchpoint = client.campaign.create_touchpoint({
-    "name": "Welcome Message",
-    "type": "message",
+    "name": "Summer promo",
     "campaign_id": "campaign_id",
-    "message": {"text": "Hi! Welcome to our service."},
+    "channel_id": "channel_id",
+    "initial_phrase": "SUMMER25",
 })
 ```
 </TabItem>
@@ -190,16 +192,16 @@ touchpoint = client.campaign.create_touchpoint({
 <TabItem label="TypeScript">
 ```typescript
 const updated = await client.campaign.updateTouchpoint("touchpoint_id", {
-  name: "Updated Welcome Message",
-  message: { text: "Hi! Great to have you here." },
+  name: "Summer promo (extended)",
+  initial_phrase: "SUMMER25X",
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 updated = client.campaign.update_touchpoint("touchpoint_id", {
-    "name": "Updated Welcome Message",
-    "message": {"text": "Hi! Great to have you here."},
+    "name": "Summer promo (extended)",
+    "initial_phrase": "SUMMER25X",
 })
 ```
 </TabItem>
@@ -245,24 +247,28 @@ client.campaign.delete_touchpoint("touchpoint_id")
 
 ## validateTouchpoint / validate_touchpoint
 
-Check whether a touchpoint is correctly configured before activating the campaign.
+Check whether an opening phrase is already taken on a channel before you create a touchpoint with it. Send `channel_id` and `initial_phrase`; the response is `{ duplicate }`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const result = await client.campaign.validateTouchpoint({
-  touchpoint_id: "touchpoint_id",
+  channel_id: "channel_id",
+  initial_phrase: "SUMMER25",
 });
-if (!result.valid) {
-  console.error("Validation errors:", result.errors);
+if (result.duplicate) {
+  console.error("This phrase is already used on the channel");
 }
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-result = client.campaign.validate_touchpoint({"touchpoint_id": "touchpoint_id"})
-if not result.get("valid"):
-    print("Validation errors:", result.get("errors"))
+result = client.campaign.validate_touchpoint({
+    "channel_id": "channel_id",
+    "initial_phrase": "SUMMER25",
+})
+if result.get("duplicate"):
+    print("This phrase is already used on the channel")
 ```
 </TabItem>
 </Tabs>

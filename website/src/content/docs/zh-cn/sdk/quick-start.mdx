@@ -12,10 +12,11 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
+    import "dotenv/config" // 把 .env 加载到 process.env（npm install dotenv）
     import { ImbraceClient } from "@imbrace/sdk"
 
     const client = new ImbraceClient({
-      accessToken: process.env.IMBRACE_ACCESS_TOKEN,
+      accessToken: process.env.IMBRACE_ACCESS_TOKEN, // 一个 acc_... token
       env: "cloud",
     })
     ```
@@ -29,7 +30,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     load_dotenv()
 
     client = ImbraceClient(
-        access_token=os.environ["IMBRACE_ACCESS_TOKEN"],
+        access_token=os.environ["IMBRACE_ACCESS_TOKEN"],  # 一个 acc_... token
         env="cloud",
     )
     ```
@@ -41,11 +42,12 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
+    import "dotenv/config" // 把 .env 加载到 process.env（npm install dotenv）
     import { ImbraceClient } from "@imbrace/sdk"
 
     const client = new ImbraceClient({
-      apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      apiKey:         process.env.IMBRACE_API_KEY,         // api_...，来自 GovernCore → Generate External Token
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选；AI 代理和 Document AI 需要
       env:            "cloud",
     })
     ```
@@ -59,8 +61,8 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     load_dotenv()
 
     client = ImbraceClient(
-        api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        api_key=os.environ["IMBRACE_API_KEY"],  # api_...，来自 GovernCore → Generate External Token
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选；AI 代理和 Document AI 需要
         env="cloud",
     )
     ```
@@ -68,15 +70,17 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 </Tabs>
 </AuthOnly>
 
+SDK 本身不读取任何环境变量；示例用 dotenv 加载 `.env`（`python-dotenv` 会随 `imbrace` 一起安装）。没有凭证时，客户端只会输出一条警告，之后的每个调用都会以 `AuthError` 失败。
+
 <Aside type="tip">
-  不确定该用哪种凭证？请参见[认证 →](/zh-cn/sdk/authentication/)
+  不确定该用哪种凭证？请参见[认证 →](/sdk/authentication/)
 </Aside>
 
 ---
 
-### 2. 获取你的面板
+### 2. 获取你的数据面板
 
-面板是 CRM 管道 — 线索、交易、任务或任何结构化数据。此调用只需要你的凭证。
+数据面板是 CRM 管道 — 线索、交易、任务或任何结构化数据。此调用只需要你的凭证。
 
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
@@ -99,17 +103,17 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
   </TabItem>
 </Tabs>
 
-如果你看到了面板列表，说明 SDK 已连接并认证通过。空列表（`data: []`）只是表示还没有任何面板 — 这没问题，不是错误。
+如果你看到了数据面板列表，说明 SDK 已连接并认证通过。空列表（`data: []`）只是表示还没有任何数据面板 — 这没问题，不是错误。
 
 ---
 
 ### 3. 下一步
 
-[完整流程指南](/zh-cn/sdk/full-flow-guide/) 端到端地介绍了四大工作流。直接跳转到相关章节：
+[完整流程指南](/sdk/full-flow-guide/) 端到端地介绍了四大工作流。直接跳转到相关章节：
 
-- **AI 代理 + streamChat** → [完整流程指南 §1](/zh-cn/sdk/full-flow-guide/#1-create-an-ai-agent-and-start-chatting)
-- **工作流** → [完整流程指南 §2](/zh-cn/sdk/full-flow-guide/#2-create-a-workflow-and-bind-it-to-an-ai-agent)
-- **知识中心（文件夹、RAG）** → [完整流程指南 §3](/zh-cn/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent)
-- **面板与条目（CRM）** → [完整流程指南 §4](/zh-cn/sdk/full-flow-guide/#4-manage-data-boards-and-items-crm-pipelines)
+- **AI 代理 + streamChat** → [完整流程指南 §1](/sdk/full-flow-guide/#1-create-an-ai-agent-and-start-chatting)
+- **工作流** → [完整流程指南 §2](/sdk/full-flow-guide/#2-create-a-workflow-and-bind-it-to-an-ai-agent)
+- **知识中心（文件夹、RAG）** → [完整流程指南 §3](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent)
+- **数据面板与条目（CRM）** → [完整流程指南 §4](/sdk/full-flow-guide/#4-manage-data-boards-and-items-crm-pipelines)
 
-按命名空间查看 API 参考，请参见[资源](/zh-cn/sdk/resources/)。
+按命名空间查看 API 参考，请参见[资源](/sdk/resources/)。

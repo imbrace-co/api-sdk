@@ -11,12 +11,15 @@ Imbrace SDK 將通訊組織為三個密切相關的資源：
 | [Conversation](/reference/conversation/) | `client.conversations` | 頻道內的個別對話串 |
 | [Contact](/reference/contact/) | `client.contacts` | 連結到對話的聯絡人（潛在客戶、客戶） |
 
+對話中的訊息以 `client.messages` 列出與傳送；範例請參閱[資源](/sdk/resources/)。
+
 ---
 
 ## 典型流程
 
 1. **建立頻道** — 設定使用者將透過其通訊的訊息頻道。
-2. **對話會自動建立** — 當聯絡人在該頻道上發起訊息時即會建立；您也可以透過程式方式建立。
+2. **對話會自動建立** — 當聯絡人在該頻道上傳送訊息時即會建立。
 3. **聯絡人**與對話關聯，並儲存身份資訊（姓名、電子郵件、電話）。
+4. 以 `client.messages.send(...)` 在對話中**回覆**。
 
 請參閱每個資源的參考頁面以取得完整的結構和方法詳細資訊。

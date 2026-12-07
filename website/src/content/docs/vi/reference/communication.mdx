@@ -11,12 +11,15 @@ Imbrace SDK tổ chức phần giao tiếp thành ba tài nguyên có liên quan
 | [Hội thoại](/reference/conversation/) | `client.conversations` | Từng luồng hội thoại riêng lẻ trong một kênh |
 | [Liên hệ](/reference/contact/) | `client.contacts` | Liên hệ (khách hàng tiềm năng, khách hàng) liên kết với hội thoại |
 
+Tin nhắn trong một hội thoại được liệt kê và gửi bằng `client.messages`; xem ví dụ tại [Resources](/sdk/resources/).
+
 ---
 
 ## Luồng điển hình
 
 1. **Tạo kênh** — thiết lập kênh nhắn tin mà người dùng sẽ giao tiếp qua.
-2. **Hội thoại được tạo tự động** khi một liên hệ gửi tin nhắn trên kênh đó, hoặc bạn có thể tạo chúng bằng lập trình.
+2. **Hội thoại được tạo tự động** khi một liên hệ gửi tin nhắn trên kênh đó.
 3. **Liên hệ** được liên kết với hội thoại và lưu trữ thông tin định danh (tên, email, điện thoại).
+4. **Trả lời** trong một hội thoại bằng `client.messages.send(...)`.
 
 Xem trang tham chiếu của từng tài nguyên để biết chi tiết schema và method đầy đủ.

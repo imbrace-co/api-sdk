@@ -9,6 +9,8 @@ Boards là kho dữ liệu cốt lõi cho các pipeline CRM — khách hàng ti�
 
 Khởi tạo client trước (xem [Cài đặt](/sdk/installation/) hoặc [Quick Start](/sdk/quick-start/)).
 
+Mọi lệnh gọi ở đây đều đi tới service data-board (`<gateway>/data-board`). `client.dataiq` là một API riêng (DataIQ v2, `<gateway>/data-board/v2`) với dữ liệu riêng; trang này không đề cập đến nó, và có thể dùng cả hai song song.
+
 ---
 
 ## Board CRUD
@@ -91,11 +93,12 @@ progress = client.boards.get_import_progress("board_id")
 
 # Xuất CSV
 csv = client.boards.export_csv("board_id")
+
+# Xuất CSV qua email
+client.boards.export_csv_via_mail("board_id", {"email": "user@example.com"})
 ```
 </TabItem>
 </Tabs>
-
-Lưu ý: `exportCsvViaMail` chỉ dành cho TypeScript.
 
 ---
 
@@ -116,8 +119,9 @@ const lead = await client.boards.createItem("board_id", {
   ],
 });
 
-// updateItem sử dụng { data: [{ key, value }] } — lưu ý `key`, không phải `board_field_id`
-await client.boards.updateItem("board_id", lead._id, {
+// updateItem nhận { data: [{ key, value }] } — lưu ý `key`, không phải `board_field_id` —
+// hoặc { fields: { [fieldId]: value } }
+await client.boards.updateItem("board_id", lead.id, {
   data: [{ key: "status_field_id", value: "qualified" }],
 });
 
@@ -138,7 +142,8 @@ lead = client.boards.create_item("board_id", {
     ],
 })
 
-# update_item sử dụng {"data": [{"key", "value"}]} — lưu ý "key", không phải "board_field_id"
+# update_item nhận {"data": [{"key", "value"}]} — lưu ý "key", không phải "board_field_id" —
+# hoặc {"fields": {field_id: value}}
 client.boards.update_item("board_id", lead["_id"], {
     "data": [{"key": "status_field_id", "value": "qualified"}],
 })
@@ -149,9 +154,9 @@ client.boards.bulk_delete_items("board_id", {"ids": ["item_1", "item_2", "item_3
 </TabItem>
 </Tabs>
 
-### Phát hiện xung đột
+### Giá trị duy nhất (409)
 
-Xung đột giờ được trả về trực tiếp: `updateItem` trả `HTTP 409 Conflict` khi bản ghi đã bị sửa kể từ lần đọc cuối — bắt `ApiError` (`statusCode === 409`) thay vì gọi endpoint riêng.
+`createItem` và `updateItem` thất bại với HTTP `409 Conflict` khi giá trị của một trường được đánh dấu là duy nhất đã tồn tại ở một mục khác trong board. Hãy bắt `ApiError` tương ứng (`statusCode === 409` trong TypeScript, `status_code == 409` trong Python); không có endpoint kiểm tra riêng.
 
 ### Mục liên kết (board liên quan)
 
@@ -185,12 +190,16 @@ client.boards.unlink_items("board_id", "item_id", "related_board_id", {"relatedI
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const results = await client.boards.search("board_id", { q: "enterprise" });
+// Envelope kiểu Meilisearch: { success, message: { hits, estimatedTotalHits, ... } }
+const results = await client.boards.search("board_id", { q: "enterprise", limit: 20 });
+const hits = results.message.hits;
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-results = client.boards.search("board_id", q="enterprise")
+# Envelope kiểu Meilisearch: {"success", "message": {"hits", "estimatedTotalHits", ...}}
+results = client.boards.search("board_id", q="enterprise", limit=20)
+hits = results["message"]["hits"]
 ```
 </TabItem>
 </Tabs>
@@ -264,12 +273,13 @@ client.boards.delete_segment("board_id", segment["_id"])
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// Tìm kiếm
+// Liệt kê mọi thư mục của tổ chức, hoặc tìm kiếm trong đó
+const all = await client.boards.listFolders();
 const folders = await client.boards.searchFolders({ q: "contracts" });
 
-// CRUD
+// CRUD — createFolder tự điền organization_id (tổ chức của bạn) và parent_folder_id ("root") khi bỏ trống
 const folder = await client.boards.getFolder("folder_id", { recursive: true });
-const newFolder = await client.boards.createFolder({ name: "Contracts", parent_id: "parent_id" });
+const newFolder = await client.boards.createFolder({ name: "Contracts", parent_folder_id: "parent_id" });
 await client.boards.updateFolder("folder_id", { name: "Renamed" });
 await client.boards.deleteFolders({ ids: ["folder_id_1", "folder_id_2"] });
 
@@ -279,12 +289,13 @@ const contents = await client.boards.getFolderContents("folder_id");
 </TabItem>
 <TabItem label="Python">
 ```python
-# Tìm kiếm
+# Liệt kê mọi thư mục của tổ chức, hoặc tìm kiếm trong đó
+all_folders = client.boards.list_folders()
 folders = client.boards.search_folders(q="contracts")
 
-# CRUD
+# CRUD — create_folder tự điền organization_id (tổ chức của bạn) và parent_folder_id ("root") khi bỏ trống
 folder = client.boards.get_folder("folder_id", recursive=True)
-new_folder = client.boards.create_folder({"name": "Contracts", "parent_id": "parent_id"})
+new_folder = client.boards.create_folder({"name": "Contracts", "parent_folder_id": "parent_id"})
 client.boards.update_folder("folder_id", {"name": "Renamed"})
 client.boards.delete_folders(["folder_id_1", "folder_id_2"])
 
@@ -308,9 +319,12 @@ const newFile = await client.boards.createFile({ name: "report.pdf", folder_id: 
 await client.boards.updateFile("file_id", { name: "renamed.pdf" });
 await client.boards.deleteFiles({ ids: ["file_id_1", "file_id_2"] });
 
-// Tải lên và tải xuống
-const uploaded = await client.boards.uploadFile(formData);
-const response = await client.boards.downloadFile("file_id");
+// Tải lên (multipart: tệp cùng folder_id đích) và tải xuống
+const formData = new FormData();
+formData.append("file", pdfFile);
+formData.append("folder_id", "folder_id");
+const uploaded = await client.boards.uploadFile(formData);  // uploaded.id là id của tệp mới
+const response = await client.boards.downloadFile("file_id");  // fetch Response thô
 ```
 </TabItem>
 <TabItem label="Python">
@@ -322,9 +336,12 @@ new_file = client.boards.create_file({"name": "report.pdf", "folder_id": "folder
 client.boards.update_file("file_id", {"name": "renamed.pdf"})
 client.boards.delete_files(["file_id_1", "file_id_2"])
 
-# Tải lên và tải xuống
-uploaded = client.boards.upload_file(files={"file": open("report.pdf", "rb")})
-response = client.boards.download_file("file_id")
+# Tải lên (multipart: tệp cùng folder_id đích) và tải xuống
+uploaded = client.boards.upload_file(files={
+    "file": open("report.pdf", "rb"),
+    "folder_id": (None, "folder_id"),
+})  # uploaded["id"] là id của tệp mới
+response = client.boards.download_file("file_id")  # httpx.Response thô
 ```
 </TabItem>
 </Tabs>
@@ -385,39 +402,87 @@ preview = client.boards.get_link_preview("https://example.com")
 
 ## Ổ đĩa ngoài
 
-Tích hợp OneDrive / Google Drive cho Knowledge Hub.
+Tích hợp OneDrive / Google Drive cho Knowledge Hub. Loại ổ đĩa là `"onedrive"` hoặc `"google-drive"`. Mọi lệnh gọi liệt kê và tải xuống đều cần `sessionId` lấy từ `initiateDriveAuth`; để liệt kê một thư mục con, hãy truyền `folderId` (OneDrive) hoặc `parentId` (Google Drive).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// Bắt đầu luồng OAuth
-const { auth_url } = await client.boards.initiateDriveAuth("onedrive");
+// Các nhà cung cấp ổ đĩa mà máy chủ đã cấu hình: [{ provider, configured }]
+const providers = await client.boards.listDriveProviders();
+
+// Bắt đầu luồng OAuth: chuyển người dùng tới auth_url, giữ lại session_id
+const { auth_url, session_id } = await client.boards.initiateDriveAuth("onedrive");
+
+// connected vẫn là false cho đến khi người dùng đăng nhập xong
+const { connected } = await client.boards.getDriveSessionStatus("onedrive", session_id);
 
 // Liệt kê thư mục và tệp từ xa
-const folders = await client.boards.listDriveFolders("onedrive");
-const files = await client.boards.listDriveFiles("onedrive", { folder_id: "remote_folder_id" });
+const folders = await client.boards.listDriveFolders("onedrive", { sessionId: session_id });
+const files = await client.boards.listDriveFiles("onedrive", { sessionId: session_id, folderId: "remote_folder_id" });
 
-// Tải xuống tệp từ xa
-const response = await client.boards.downloadDriveFile("onedrive", { file_id: "remote_file_id" });
+// Tải xuống tệp từ xa (fetch Response thô)
+const response = await client.boards.downloadDriveFile("onedrive", { sessionId: session_id, fileId: "remote_file_id" });
 
-// Trạng thái phiên (chỉ OneDrive)
-const { status } = await client.boards.getOneDriveSessionStatus();
+// Bật hoặc tắt đồng bộ một thư mục Knowledge Hub liên kết với ổ đĩa, và kiểm tra trạng thái đồng bộ
+await client.boards.setFolderSync("folder_id", true);
+const sync = await client.boards.getDriveSyncStatus("onedrive");
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-# Bắt đầu luồng OAuth
+# Các nhà cung cấp ổ đĩa mà máy chủ đã cấu hình: [{"provider", "configured"}]
+providers = client.boards.list_drive_providers()
+
+# Bắt đầu luồng OAuth: chuyển người dùng tới auth_url, giữ lại session_id
 auth = client.boards.initiate_drive_auth("onedrive")
+session_id = auth["session_id"]
+
+# connected vẫn là False cho đến khi người dùng đăng nhập xong
+status = client.boards.get_drive_session_status("onedrive", session_id)
 
 # Liệt kê thư mục và tệp từ xa
-folders = client.boards.list_drive_folders("onedrive")
-files = client.boards.list_drive_files("onedrive", {"folder_id": "remote_folder_id"})
+folders = client.boards.list_drive_folders("onedrive", {"sessionId": session_id})
+files = client.boards.list_drive_files("onedrive", {"sessionId": session_id, "folderId": "remote_folder_id"})
 
-# Tải xuống tệp từ xa
-response = client.boards.download_drive_file("onedrive", {"file_id": "remote_file_id"})
+# Tải xuống tệp từ xa (httpx.Response thô)
+response = client.boards.download_drive_file("onedrive", {"sessionId": session_id, "fileId": "remote_file_id"})
 
-# Trạng thái phiên (chỉ OneDrive)
-status = client.boards.get_onedrive_session_status()
+# Bật hoặc tắt đồng bộ một thư mục Knowledge Hub liên kết với ổ đĩa, và kiểm tra trạng thái đồng bộ
+client.boards.set_folder_sync("folder_id", True)
+sync = client.boards.get_drive_sync_status("onedrive")
+```
+</TabItem>
+</Tabs>
+
+`getOneDriveSessionStatus(sessionId)` / `get_onedrive_session_status(session_id)` vẫn hoạt động nhưng là alias đã lỗi thời (deprecated) của lệnh gọi trạng thái phiên `"onedrive"`.
+
+---
+
+## Quyền truy cập của nhóm
+
+Những board và thư mục Knowledge Hub mà một nhóm có thể đọc hoặc ghi. Board và thư mục mở cho toàn bộ tổ chức chỉ được tính trong `open`. Việc thay đổi quyền truy cập dành cho chủ sở hữu và quản trị viên của tổ chức.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+// { team_id, boards: [{ id, name, access }], folders: [...], open: { boards, folders } }
+const access = await client.boards.getTeamAccess("team_id");
+
+await client.boards.updateTeamAccess("team_id", [
+  { kind: "board", id: "board_id", access: "write" },
+  { kind: "folder", id: "folder_id", access: "none" },
+]);
+```
+</TabItem>
+<TabItem label="Python">
+```python
+# {"team_id", "boards": [{"id", "name", "access"}], "folders": [...], "open": {"boards", "folders"}}
+access = client.boards.get_team_access("team_id")
+
+client.boards.update_team_access("team_id", [
+    {"kind": "board", "id": "board_id", "access": "write"},
+    {"kind": "folder", "id": "folder_id", "access": "none"},
+])
 ```
 </TabItem>
 </Tabs>

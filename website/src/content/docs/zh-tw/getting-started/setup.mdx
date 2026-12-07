@@ -14,9 +14,7 @@ import { Tabs, TabItem, Aside } from "@astrojs/starlight/components";
 | 需求 | 最低版本 |
 | ----------- | --------------- |
 | Node.js     | 18.0.0+         |
-| npm         | 8.0.0+          |
 | Python      | 3.9+            |
-| pip         | 23.0+           |
 
 ---
 
@@ -35,7 +33,7 @@ yarn add @imbrace/sdk
 pnpm add @imbrace/sdk
 ```
 
-**單一倉儲 / 本機開發：**
+**開發 SDK 本身**（從 [github.com/imbrace-co/api-sdk](https://github.com/imbrace-co/api-sdk) 的複本）：
 
 ```bash
 # 步驟 1 — 安裝相依套件並建置
@@ -71,7 +69,7 @@ pip install imbrace
 uv add imbrace
 ```
 
-**單一倉儲 / 本機開發（editable 模式）：**
+**開發 SDK 本身（editable 模式，從儲存庫的複本）：**
 
 ```bash
 cd py
@@ -94,26 +92,43 @@ print("SDK loaded:", ImbraceClient)
 
 ### 環境
 
-| 名稱 | 閘道 URL | 使用時機 |
-| --------- | ---------------------------------------- | -------------------- |
-| `develop` | `https://app-gateway.dev.imbrace.co`     | 內部開發 |
-| `sandbox` | `https://app-gateway.sandbox.imbrace.co` | 整合測試 |
-| `cloud`   | `https://app-gatewayv2.imbrace.co`       | 生產環境（預設）。舊名稱：`stable`, `prodv2` |
+| 名稱 | 閘道 URL | 儀表板 | 使用時機 |
+| --------- | ---------------------------------------- | ----------------------------- | -------------------- |
+| `cloud`   | `https://app-gatewayv2.imbrace.co`       | `https://cloud.imbrace.co`    | 正式環境（預設）。舊名稱：`stable`、`prodv2` |
+| `sandbox` | `https://app-gateway.sandbox.imbrace.co` | `https://sandbox.imbrace.co`  | 試用、整合測試 |
+| `develop` | `https://app-gateway.dev.imbrace.co`     | `https://webapp.dev.imbrace.co` | 僅供 iMBrace 內部開發 |
 
-透過建構函式選項 `env` 切換環境，或直接使用 `baseUrl` 覆蓋 URL：
+每個環境都有各自的帳號、組織和 API 金鑰：金鑰只能在核發它的環境中使用。
+
+<Aside>
+  `cloud` 這個名稱自 TypeScript SDK 1.10.0 與 Python SDK 1.7.0 起提供。較舊的版本只認得 `stable`（或 `prodv2`），這些名稱仍然可用，並指向同一個閘道。CLI 也將此環境稱為 `stable`。
+</Aside>
+
+透過建構函式選項 `env` 切換環境。若是地端部署或客戶自有的閘道，請改為傳入其 URL（TypeScript 用 `baseUrl`，Python 用 `base_url`）：
 
 <Tabs>
   <TabItem label="TypeScript">
 
 ```typescript
-const client = new ImbraceClient({ env: "sandbox" });
+import { ImbraceClient } from "@imbrace/sdk";
+
+const client = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY, env: "sandbox" });
+
+// 地端部署／客戶自有閘道
+const onPrem = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY, baseUrl: "https://app-gateway.example.com" });
 ```
 
   </TabItem>
   <TabItem label="Python">
 
 ```python
-client = ImbraceClient(env="sandbox")
+import os
+from imbrace import ImbraceClient
+
+client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], env="sandbox")
+
+# 地端部署／客戶自有閘道
+on_prem = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], base_url="https://app-gateway.example.com")
 ```
 
   </TabItem>
@@ -128,20 +143,20 @@ client = ImbraceClient(env="sandbox")
 SDK 不會自動讀取環境變數 — 您直接在建構函式中傳遞憑證。`.env` 檔案是用於儲存秘密的使用者慣例；請使用 `dotenv` 或您框架的環境變數載入器來讀取它們。
 
 ```env
-# 憑證
-IMBRACE_API_KEY=your_api_key_here
-IMBRACE_ACCESS_TOKEN=your_jwt_token_here
+# 憑證：API 金鑰（伺服器、指令碼、CI）或使用者的存取權杖
+IMBRACE_API_KEY=api_your_key_here
+IMBRACE_ACCESS_TOKEN=acc_your_token_here
 
-# 組織 ID — 隨每個請求傳送
+# 組織 ID：大多數呼叫可省略（API 金鑰本身已指定
+# 組織），AI 代理和 Document AI 需要
 IMBRACE_ORGANIZATION_ID=your_org_id_here
-
-# 可選：直接覆蓋閘道 URL
-IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
 ```
+
+在建立 `.env` 之前先把它加入 `.gitignore`，並且絕對不要提交金鑰。
 
 #### 取得 API 金鑰
 
-完整說明請參閱[取得 API 金鑰](/guides/api-key)。
+在 iMBrace 儀表板中：**GovernCore → Generate External Token**。金鑰只會顯示一次。詳情請參閱[取得 API 金鑰](/guides/api-key/)。
 
 ---
 
@@ -154,29 +169,30 @@ IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
 import { ImbraceClient } from "@imbrace/sdk";
 
 // 伺服器端 — API 金鑰
-const client = new ImbraceClient({
+const server = new ImbraceClient({
   apiKey:         process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略；AI 代理和 Document AI 需要
   env:            "cloud",
 });
 
-// 用戶端 — 存取權杖（例如來自先前的登入，或您自己儲存的 token）
-const client = new ImbraceClient({
+// 用戶端 — 存取權杖（先前登入取得、由你的應用程式儲存的 acc_ 權杖）
+const user = new ImbraceClient({
   accessToken: process.env.IMBRACE_ACCESS_TOKEN,
   env:         "cloud",
 });
 
-// 密碼登入（POST /v1/login/sign_in）— 終端使用者應用最常見的方式。
-// 在一次呼叫中傳回 { token: "login_acc_...", organizations: [...] }；
-// 用 selectOrganization() 選擇其中一個，SDK 會自動切換為該組織的 acc_ token。
+// 密碼登入（platform POST /v1/login/authenticate）— 終端使用者應用最常見的方式。
+// 在一次呼叫中傳回短期的 login_acc_ 權杖和使用者所屬的組織；
+// selectOrganization() 會把該權杖換成綁定組織的 acc_ 權杖。
 const anon = new ImbraceClient({ env: "cloud" });
-const { organizations } = await anon.login("user@example.com", "password");
-await anon.selectOrganization(organizations[0].id);
+const res = await anon.login("user@example.com", "password");
+const organizations = res.organizations as { organization_id: string; display_name: string }[];
+await anon.selectOrganization(organizations[0].organization_id);
 
 // OTP 登入流程（替代方案 — 用 email-OTP 體驗取代密碼）
 await anon.requestOtp("user@example.com");
 await anon.loginWithOtp("user@example.com", "123456");
-// 權杖自動儲存在用戶端上
+// 權杖自動儲存在用戶端上；接著如上呼叫 selectOrganization()
 ```
 
   </TabItem>
@@ -189,14 +205,14 @@ from imbrace import ImbraceClient
 # 伺服器端 — API 金鑰
 client = ImbraceClient(
     api_key=os.environ["IMBRACE_API_KEY"],
-    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可省略；AI 代理和 Document AI 需要
     env="cloud",
 )
 
-# 用戶端 — 存取權杖
+# 用戶端 — 存取權杖（先前登入取得的 acc_ 權杖）
 client = ImbraceClient(
-    access_token="eyJhbGci...",
-    organization_id="org_xxx",
+    access_token=os.environ["IMBRACE_ACCESS_TOKEN"],
+    env="cloud",
 )
 
 # 密碼登入（POST /platform/v1/login/authenticate）— 終端使用者應用最常見的方式。
@@ -215,10 +231,11 @@ anon.login_with_otp("user@example.com", "123456")
   <TabItem label="Python (async)">
 
 ```python
+import os
 from imbrace import AsyncImbraceClient
 
 async def main():
-    async with AsyncImbraceClient(api_key="api_...") as client:
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
         me = await client.platform.get_me()
         print(me)
 ```
@@ -234,7 +251,7 @@ async def main():
 # 全域安裝
 npm install -g @imbrace/cli
 
-# 登入以開始使用
+# 登入（stable = iMBrace Cloud，預設值；或 --env sandbox）
 imbrace login --api-key api_xxx...
 ```
 
@@ -251,6 +268,7 @@ imbrace login --api-key api_xxx...
 
 ```typescript
 const client = new ImbraceClient({
+  apiKey: process.env.IMBRACE_API_KEY,
   env: "develop",
   services: {
     aiAgent: "http://localhost:4000/ai-agent",
@@ -265,6 +283,7 @@ const client = new ImbraceClient({
 
 ```python
 client = ImbraceClient(
+    api_key=os.environ["IMBRACE_API_KEY"],
     env="develop",
     services={
         "ai_agent":       "http://localhost:4000/ai-agent",
@@ -284,11 +303,13 @@ client = ImbraceClient(
 | `gateway`            | `gateway`           | App Gateway                         |
 | `platform`           | `platform`          | Platform 服務                       |
 | `channel_service`    | `channelService`    | Channel 服務                        |
-| `data_board`         | `dataBoard`         | Data Board                          |
-| `backend`            | `backend`           | 舊版單體（`/v1/backend`）— 用於身分驗證登入、範本，以及少數尚未拆分出去的路由 |
+| `data_board`         | `dataBoard`         | Data Board（v1：boards、items、fields、KnowledgeHub） |
+| `data_board_v2`      | `dataBoardV2`       | DataIQ v2（`client.dataiq`）        |
+| `backend`            | `backend`           | 舊版後端（`/v1/backend`）— 少數尚未拆分出去的 board 與 workflow 路由 |
 | `ips`                | `ips`               | IPS 服務                            |
 | `ai`                 | `ai`                | AI 服務                             |
-| `marketplaces`       | `marketplaces`      | Marketplace 服務                    |
+| `marketplaces`       | `marketplaces`      | Marketplace 服務（v2）              |
+| —                    | `marketplacesV3`    | Marketplace v3（使用案例範本，`client.api.marketplace`） |
 | `file_service`       | `fileService`       | 檔案服務                            |
 | `message_suggestion` | `messageSuggestion` | 訊息建議服務                        |
 | `predict`            | `predict`           | Predict 服務                        |
@@ -324,8 +345,8 @@ cd py && pip install -e ".[dev]"
 
 ##### `401 Unauthorized`
 
-API 金鑰已過期或無效。請從 [Imbrace Dashboard](https://cloud.imbrace.co) 產生新的金鑰，或參閱 [API 金鑰指南](/guides/api-key)。
+API 金鑰已過期、無效，或由其他環境核發（sandbox 的金鑰無法在 `cloud` 上使用）。請在你呼叫的環境的儀表板中產生新的金鑰（**GovernCore → Generate External Token**），或參閱 [API 金鑰指南](/guides/api-key/)。
 
-##### `UserWarning: ImbraceClient: no credentials provided`
+##### `No credentials provided` 警告
 
-未傳遞 `api_key` 或 `access_token`。如果是有意的（例如僅登入流程），請忽略此警告。否則請檢查您的 `.env` 檔案。
+TypeScript 會記錄 `[ImbraceClient] No credentials provided`，Python 會發出 `UserWarning: ImbraceClient: no credentials provided`：表示沒有傳入 API 金鑰或存取權杖。SDK 不會讀取環境變數，所以請自行傳入。如果是有意的（例如僅登入流程），請忽略此警告。

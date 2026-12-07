@@ -14,9 +14,7 @@ This guide covers everything you need to go from zero to a working Imbrace SDK i
 | Requirement | Minimum version |
 | ----------- | --------------- |
 | Node.js     | 18.0.0+         |
-| npm         | 8.0.0+          |
 | Python      | 3.9+            |
-| pip         | 23.0+           |
 
 ---
 
@@ -35,7 +33,7 @@ yarn add @imbrace/sdk
 pnpm add @imbrace/sdk
 ```
 
-**Monorepo / local development:**
+**Working on the SDK itself** (from a clone of [github.com/imbrace-co/api-sdk](https://github.com/imbrace-co/api-sdk)):
 
 ```bash
 # Step 1 — install dependencies and build
@@ -71,7 +69,7 @@ pip install imbrace
 uv add imbrace
 ```
 
-**Monorepo / local development (editable mode):**
+**Working on the SDK itself (editable mode, from a clone of the repo):**
 
 ```bash
 cd py
@@ -94,26 +92,43 @@ print("SDK loaded:", ImbraceClient)
 
 ### Environments
 
-| Name      | Gateway URL                              | Use when             |
-| --------- | ---------------------------------------- | -------------------- |
-| `develop` | `https://app-gateway.dev.imbrace.co`     | Internal development |
-| `sandbox` | `https://app-gateway.sandbox.imbrace.co` | Integration testing  |
-| `cloud`   | `https://app-gatewayv2.imbrace.co`       | Production (default). Older names: `stable`, `prodv2` |
+| Name      | Gateway URL                              | Dashboard                     | Use when             |
+| --------- | ---------------------------------------- | ----------------------------- | -------------------- |
+| `cloud`   | `https://app-gatewayv2.imbrace.co`       | `https://cloud.imbrace.co`    | Production (default). Older names: `stable`, `prodv2` |
+| `sandbox` | `https://app-gateway.sandbox.imbrace.co` | `https://sandbox.imbrace.co`  | Trying things out, integration testing |
+| `develop` | `https://app-gateway.dev.imbrace.co`     | `https://webapp.dev.imbrace.co` | iMBrace internal development only |
 
-Switch environments via the `env` constructor option, or override the URL directly with `baseUrl`:
+Each environment has its own accounts, organizations and API keys: a key works only on the environment that issued it.
+
+<Aside>
+  The name `cloud` arrived in TypeScript SDK 1.10.0 and Python SDK 1.7.0. Older versions only know `stable` (or `prodv2`), which still work and point to the same gateway. The CLI also calls this environment `stable`.
+</Aside>
+
+Switch environments via the `env` constructor option. For an on-premise or customer gateway, pass its URL instead (`baseUrl` in TypeScript, `base_url` in Python):
 
 <Tabs>
   <TabItem label="TypeScript">
 
 ```typescript
-const client = new ImbraceClient({ env: "sandbox" });
+import { ImbraceClient } from "@imbrace/sdk";
+
+const client = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY, env: "sandbox" });
+
+// On-premise / customer gateway
+const onPrem = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY, baseUrl: "https://app-gateway.example.com" });
 ```
 
   </TabItem>
   <TabItem label="Python">
 
 ```python
-client = ImbraceClient(env="sandbox")
+import os
+from imbrace import ImbraceClient
+
+client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], env="sandbox")
+
+# On-premise / customer gateway
+on_prem = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], base_url="https://app-gateway.example.com")
 ```
 
   </TabItem>
@@ -128,20 +143,20 @@ client = ImbraceClient(env="sandbox")
 The SDK does not auto-read environment variables — you pass credentials directly to the constructor. A `.env` file is a user convention for storing secrets; use `dotenv` or your framework's env loader to read them.
 
 ```env
-# Credentials
-IMBRACE_API_KEY=your_api_key_here
-IMBRACE_ACCESS_TOKEN=your_jwt_token_here
+# Credentials: an API key (servers, scripts, CI) or a user's access token
+IMBRACE_API_KEY=api_your_key_here
+IMBRACE_ACCESS_TOKEN=acc_your_token_here
 
-# Organization ID — sent with every request
+# Organization ID: optional for most calls (the API key already names the
+# organization), needed for AI agents and document AI
 IMBRACE_ORGANIZATION_ID=your_org_id_here
-
-# Optional: override the gateway URL directly
-IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
 ```
+
+Add `.env` to `.gitignore` before you write one, and never commit a key.
 
 #### Get an API Key
 
-See [Get an API Key](/guides/api-key) for full instructions.
+In the iMBrace dashboard: **GovernCore → Generate External Token**. The key is shown once. See [Get an API Key](/guides/api-key/) for details.
 
 ---
 
@@ -154,29 +169,30 @@ See [Get an API Key](/guides/api-key) for full instructions.
 import { ImbraceClient } from "@imbrace/sdk";
 
 // Server-side — API Key
-const client = new ImbraceClient({
+const server = new ImbraceClient({
   apiKey:         process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
   env:            "cloud",
 });
 
-// Client-side — Access Token (e.g. after a previous login, or a token you store yourself)
-const client = new ImbraceClient({
+// Client-side — Access Token (an acc_ token from a previous login, stored by your app)
+const user = new ImbraceClient({
   accessToken: process.env.IMBRACE_ACCESS_TOKEN,
   env:         "cloud",
 });
 
-// Password login (POST /v1/login/sign_in) — most common for end-user apps.
-// Returns { token: "login_acc_...", organizations: [...] } in one call; pick one
-// with selectOrganization() and the SDK swaps for an org-scoped acc_ token.
+// Password login (platform POST /v1/login/authenticate) — most common for end-user apps.
+// Returns a short-lived login_acc_ token and the user's organizations in one call;
+// selectOrganization() swaps the token for an org-scoped acc_ token.
 const anon = new ImbraceClient({ env: "cloud" });
-const { organizations } = await anon.login("user@example.com", "password");
-await anon.selectOrganization(organizations[0].id);
+const res = await anon.login("user@example.com", "password");
+const organizations = res.organizations as { organization_id: string; display_name: string }[];
+await anon.selectOrganization(organizations[0].organization_id);
 
 // OTP login flow (alternative — for email-OTP UX instead of password)
 await anon.requestOtp("user@example.com");
 await anon.loginWithOtp("user@example.com", "123456");
-// Token is stored automatically on the client
+// Token is stored automatically on the client; then call selectOrganization() as above
 ```
 
   </TabItem>
@@ -189,14 +205,14 @@ from imbrace import ImbraceClient
 # Server-side — API Key
 client = ImbraceClient(
     api_key=os.environ["IMBRACE_API_KEY"],
-    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
     env="cloud",
 )
 
-# Client-side — Access Token
+# Client-side — Access Token (an acc_ token from a previous login)
 client = ImbraceClient(
-    access_token="eyJhbGci...",
-    organization_id="org_xxx",
+    access_token=os.environ["IMBRACE_ACCESS_TOKEN"],
+    env="cloud",
 )
 
 # Password login (POST /platform/v1/login/authenticate) — most common for end-user apps.
@@ -215,10 +231,11 @@ anon.login_with_otp("user@example.com", "123456")
   <TabItem label="Python (async)">
 
 ```python
+import os
 from imbrace import AsyncImbraceClient
 
 async def main():
-    async with AsyncImbraceClient(api_key="api_...") as client:
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
         me = await client.platform.get_me()
         print(me)
 ```
@@ -234,7 +251,7 @@ async def main():
 # Install globally
 npm install -g @imbrace/cli
 
-# Login to get started
+# Log in (stable = iMBrace Cloud, the default; or --env sandbox)
 imbrace login --api-key api_xxx...
 ```
 
@@ -251,6 +268,7 @@ Use this when a microservice runs at a different address (e.g. local dev, dedica
 
 ```typescript
 const client = new ImbraceClient({
+  apiKey: process.env.IMBRACE_API_KEY,
   env: "develop",
   services: {
     aiAgent: "http://localhost:4000/ai-agent",
@@ -265,6 +283,7 @@ const client = new ImbraceClient({
 
 ```python
 client = ImbraceClient(
+    api_key=os.environ["IMBRACE_API_KEY"],
     env="develop",
     services={
         "ai_agent":       "http://localhost:4000/ai-agent",
@@ -284,11 +303,13 @@ All valid service keys:
 | `gateway`            | `gateway`           | App Gateway                         |
 | `platform`           | `platform`          | Platform service                    |
 | `channel_service`    | `channelService`    | Channel service                     |
-| `data_board`         | `dataBoard`         | Data Board                          |
-| `backend`            | `backend`           | Legacy monolith (`/v1/backend`) — used for auth sign-in, templates, and a handful of routes not yet split out |
+| `data_board`         | `dataBoard`         | Data Board (v1: boards, items, fields, KnowledgeHub) |
+| `data_board_v2`      | `dataBoardV2`       | DataIQ v2 (`client.dataiq`)         |
+| `backend`            | `backend`           | Legacy backend (`/v1/backend`) — a few board and workflow routes not yet split out |
 | `ips`                | `ips`               | IPS service                         |
 | `ai`                 | `ai`                | AI service                          |
-| `marketplaces`       | `marketplaces`      | Marketplace service                 |
+| `marketplaces`       | `marketplaces`      | Marketplace service (v2)            |
+| —                    | `marketplacesV3`    | Marketplace v3 (use-case templates, `client.api.marketplace`) |
 | `file_service`       | `fileService`       | File service                        |
 | `message_suggestion` | `messageSuggestion` | Message Suggestion service          |
 | `predict`            | `predict`           | Predict service                     |
@@ -324,8 +345,8 @@ cd py && pip install -e ".[dev]"
 
 ##### `401 Unauthorized`
 
-API Key expired or invalid. Generate a new one from the [Imbrace Dashboard](https://cloud.imbrace.co) or see the [API Key guide](/guides/api-key).
+API key expired, invalid, or issued by another environment (a sandbox key does not work on `cloud`). Generate a new one in the dashboard of the environment you call (**GovernCore → Generate External Token**) or see the [API Key guide](/guides/api-key/).
 
-##### `UserWarning: ImbraceClient: no credentials provided`
+##### `No credentials provided` warning
 
-No `api_key` or `access_token` passed. If intentional (e.g. login-only flow), ignore this warning. Otherwise check your `.env` file.
+TypeScript logs `[ImbraceClient] No credentials provided`, Python raises `UserWarning: ImbraceClient: no credentials provided`: no API key or access token was passed. The SDK does not read environment variables, so pass them in yourself. If intentional (e.g. a login-only flow), ignore the warning.

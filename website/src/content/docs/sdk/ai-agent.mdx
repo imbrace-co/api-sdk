@@ -1,6 +1,6 @@
 ---
 title: AI Agent
-description: Reference for chatAi / chat_ai (AI agent management), aiAgent / ai_agent (streaming chat, embeddings, parquet, tracing), and the OpenAI-compatible client.ai service.
+description: Reference for chatAi / chat_ai (AI agent management), aiAgent / ai_agent (streaming chat, chat client, parquet, tracing), and the OpenAI-compatible client.ai service.
 ---
 
 import { Tabs, TabItem, Aside } from "@astrojs/starlight/components";
@@ -9,9 +9,9 @@ import AuthOnly from "../../../components/AuthOnly.astro";
 This page covers two related AI namespaces:
 
 - **`chatAi` / `chat_ai`** — create and manage AI agents, document/file processing, and document AI.
-- **`aiAgent` / `ai_agent`** — streaming chat (SSE), embedding management, Parquet data, distributed tracing, and the Chat Client sub-API.
+- **`aiAgent` / `ai_agent`** — streaming chat (SSE), Parquet data, distributed tracing, and the Chat Client sub-API.
 
-The AI Agent resource connects to a dedicated service that runs on a separate base URL from the main API gateway.
+All of them go through the same API gateway as the rest of the SDK: `aiAgent` calls the AI Agent service at `<gateway>/ai-agent`, while `chatAi` and `client.ai` call the chat-ai service at `<gateway>/v3/ai`.
 
 For an end-to-end example that ties these together, see [Full Flow Guide §1](/sdk/full-flow-guide/#1-create-an-ai-agent-and-start-chatting).
 
@@ -60,6 +60,9 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], organization_id=os
 ```
 </TabItem>
 </Tabs>
+
+With an API key, keep `organizationId` / `organization_id`. The TypeScript SDK sends it as `x-organization-id` on every request, which chat-ai (agents, Document AI) needs even with a key. The Python SDK sends that header only with an access token; with an API key, `organization_id` reaches the server only where a method puts it in the request (for example `stream_chat` and `list_chats`).
+
 </AuthOnly>
 
 Both sync (`ImbraceClient`) and async (`AsyncImbraceClient`) clients expose the same surface — async methods are awaited and the client uses `AsyncAiAgentResource` under the hood.
@@ -95,7 +98,7 @@ const agent = await client.chatAi.getAiAgent("9f77692f-33d0-436a-8138-2efb268838
 // { provider_id: "default", model_id: "Default" } when omitted; "Default"
 // routes to the org's configured default model and is org-portable. A literal
 // name like "gpt-4o" only works if the org's system provider actually exposes
-// it — `client.ai.listModels()` shows what's available. Pass `streaming: true`
+// it — `client.ai.getLlmModels()` lists its models. Pass `streaming: true`
 // so /v2/chat emits text-delta SSE events that `streamChatText` (below) can
 // parse; without it the server returns the full reply as one text/plain
 // response and SSE parsers yield nothing.
@@ -151,7 +154,7 @@ agent = client.chat_ai.get_ai_agent("9f77692f-33d0-436a-8138-2efb268838e6")
 # {"provider_id": "default", "model_id": "Default"} when omitted; "Default"
 # routes to the org's configured default model and is org-portable. A literal
 # name like "gpt-4o" only works if the org's system provider actually exposes
-# it — `client.ai.list_models()` shows what's available. Pass `streaming: True`
+# it — `client.ai.get_llm_models()` lists its models. Pass `streaming: True`
 # so /v2/chat emits text-delta SSE events that `stream_chat_text` (below) can
 # parse; without it the server returns the full reply as one text/plain
 # response and SSE parsers yield nothing.
@@ -188,6 +191,41 @@ client.chat_ai.update_ai_agent_instructions(
 
 # Delete the card together with the agent
 client.agent.delete_use_case(use_case["_id"])
+```
+</TabItem>
+</Tabs>
+
+`client.chatAi.createAiAgent` and `client.chatAi.deleteAiAgent` (Python `create_ai_agent`, `delete_ai_agent`) remain for API-only agents.
+
+### Orchestrators and tool servers
+
+An orchestrator (agent type `team_lead`) hands questions to its sub-agents; whether it may delegate at chat time depends on the org's plan (the Orchestrator feature). `setSubAgents` replaces an agent's sub-agents and makes it a team lead. `createOrchestrator` also exists, but like `createAiAgent` it makes no dashboard card: to get one, create the agent with `createUseCase` (`agent_type: "team_lead"`) and then call `setSubAgents`.
+
+`setToolServers` replaces the MCP or OpenAPI tool servers an agent can call (stored in its `metadata.tool_servers`); for a workflow MCP server, `url` is its SSE URL. `listToolServers` reads them back.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+// Make an agent the team lead of two existing agents
+await client.chatAi.setSubAgents(agentId, [billingAgentId, shippingAgentId]);
+
+// Let the agent call an MCP server
+await client.chatAi.setToolServers(agentId, [
+  { enabled: true, type: "mcp", url: "https://my-tools.example.com/mcp", auth_type: "bearer", key: "secret" },
+]);
+const servers = await client.chatAi.listToolServers(agentId);
+```
+</TabItem>
+<TabItem label="Python">
+```python
+# Make an agent the team lead of two existing agents
+client.chat_ai.set_sub_agents(agent_id, [billing_agent_id, shipping_agent_id])
+
+# Let the agent call an MCP server
+client.chat_ai.set_tool_servers(agent_id, [
+    {"enabled": True, "type": "mcp", "url": "https://my-tools.example.com/mcp", "auth_type": "bearer", "key": "secret"},
+])
+servers = client.chat_ai.list_tool_servers(agent_id)
 ```
 </TabItem>
 </Tabs>
@@ -251,13 +289,16 @@ Upload a file and extract its raw content.
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// Upload an agent-specific file
+// Upload an agent-specific file (fileBuffer is a Blob)
 const formData = new FormData();
 formData.append("file", fileBuffer, "report.pdf");
+formData.append("agent_id", "asst_abc");
 const uploaded = await client.chatAi.uploadAgentFile(formData);
 
-// Extract content from an uploaded file
-const extracted = await client.chatAi.extractFile(formData);
+// Extract the content of a file
+const toExtract = new FormData();
+toExtract.append("file", fileBuffer, "report.pdf");
+const extracted = await client.chatAi.extractFile(toExtract);
 ```
 </TabItem>
 <TabItem label="Python">
@@ -265,7 +306,7 @@ const extracted = await client.chatAi.extractFile(formData);
 # Upload an agent-specific file
 uploaded = client.chat_ai.upload_agent_file(files={"file": open("report.pdf", "rb")}, agent_id="asst_abc")
 
-# Extract content from an uploaded file
+# Extract the content of a file
 extracted = client.chat_ai.extract_file(files={"file": open("report.pdf", "rb")})
 ```
 </TabItem>
@@ -273,7 +314,7 @@ extracted = client.chat_ai.extract_file(files={"file": open("report.pdf", "rb")}
 
 ### Chat v1 sessions
 
-Legacy REST chat endpoints for persisting conversation history. Available on `client.ai_agent` for both TypeScript and Python. See [Legacy v1 chat](#legacy-v1-chat) below.
+The old chat-history methods (`listChats`, `getChat`, `deleteChat`) live on `client.aiAgent` / `client.ai_agent` and now read the Chat Client store. See [Legacy v1 chat](#legacy-v1-chat) below.
 
 ### Knowledge Hub — folders & knowledge bases
 
@@ -282,8 +323,6 @@ Folders and knowledge bases are managed via `client.boards` (TypeScript) / `clie
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-import { type CreateFolderInput } from "@imbrace/sdk";
-
 // Folders
 const folders = await client.boards.searchFolders({ organizationId: "org_xxx" });
 const folder  = await client.boards.createFolder({ name: "Q1 Reports" });
@@ -592,7 +631,7 @@ client.ai.delete_rag_file(uploaded["_id"])
 
 ### AI Agents (via `client.ai`)
 
-Additional AI agent read/update endpoints on the `client.ai` namespace. For full create/delete CRUD, use [`client.chatAi`](#ai-agents--chatai--chat_ai) above.
+Additional AI agent read/update endpoints on the `client.ai` namespace. To create or delete agents, see [AI Agent CRUD](#ai-agent-crud) above.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -641,6 +680,8 @@ client.ai.patch_instructions("asst_abc", {
 
 AI Agent Apps link an AI agent to a workflow or app configuration. Like `chatAi.createAiAgent`, `createAiAgentApp` creates only the agent, with no dashboard card; to create an agent people can see in AgentIQ, use `client.agent.createUseCase` ([AI Agent CRUD](#ai-agent-crud)).
 
+`updateAiAgentApp` replaces the whole agent: the server rejects a body without `name` and `workflow_name`, and fields you leave out fall back to their defaults. For a partial update use `client.chatAi.updateAiAgent`, which fills in the fields you leave out.
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
@@ -653,8 +694,13 @@ const app = await client.ai.createAiAgentApp({
   provider_id: "default",
 });
 
-// Update and delete
-await client.ai.updateAiAgentApp(app._id, { name: "Support App v2" });
+// Update (send the whole agent) and delete
+await client.ai.updateAiAgentApp(app._id, {
+  name: "Support App v2",
+  workflow_name: "support_workflow_v1",
+  model_id: "Default",
+  provider_id: "default",
+});
 await client.ai.deleteAiAgentApp(app._id);
 
 // Update only the workflow definition
@@ -678,8 +724,13 @@ app = client.ai.create_ai_agent_app({
     "provider_id": "default",
 })
 
-# Update and delete
-client.ai.update_ai_agent_app(app["_id"], {"name": "Support App v2"})
+# Update (send the whole agent) and delete
+client.ai.update_ai_agent_app(app["_id"], {
+    "name": "Support App v2",
+    "workflow_name": "support_workflow_v1",
+    "model_id": "Default",
+    "provider_id": "default",
+})
 client.ai.delete_ai_agent_app(app["_id"])
 
 # Update only the workflow definition
@@ -725,7 +776,13 @@ if result["success"]:
 
 ### Preferred: `streamChatText` / `stream_chat_text`
 
-These convenience helpers wrap `streamChat`, parse the SSE event stream, and yield plain text deltas. They assume the agent was created with `streaming: true`.
+These convenience helpers wrap `streamChat`, parse the SSE event stream, and yield plain text deltas. They assume the agent was created with `streaming: true`. If the server streams an `error` event (for example an invalid model), they raise `ImbraceError`.
+
+In the request body, `id` (the chat id) is optional: the SDK generates one. When you leave out `user_id`, the SDK looks it up from your credential first (`POST /chat-client/auth/user`). `organization_id` defaults to the client's `organizationId`.
+
+<Aside type="note" title="Python reads the whole reply first">
+The Python transport reads the full response before returning it, so `stream_chat_text` yields its chunks only once the agent has finished. The TypeScript helper yields each chunk as it arrives.
+</Aside>
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -757,7 +814,7 @@ for chunk in client.ai_agent.stream_chat_text({
 
 ### Handling both streaming and non-streaming agents
 
-When you don't control how an agent was created, branch on `Content-Type`:
+When you don't control how an agent was created, branch on `Content-Type` and read the response you already have. (Calling `streamChatText` at this point would send the message a second time.)
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -768,20 +825,37 @@ const body = {
   messages: [{ role: "user", content: "What can you do?" }],
 };
 
+// A non-2xx answer has already thrown ApiError / AuthError here.
 const res = await client.aiAgent.streamChat(body);
-if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
 const contentType = res.headers.get("content-type") ?? "";
 let reply = "";
 
-if (contentType.includes("text/event-stream")) {
-  // streaming agent — re-parse via the SDK helper
-  for await (const chunk of client.aiAgent.streamChatText(body)) {
-    reply += chunk;
-    process.stdout.write(chunk);   // render as it arrives
+if (contentType.includes("text/event-stream") && res.body) {
+  // streaming agent: read the SSE events of this response
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      let evt: any;
+      try { evt = JSON.parse(data); } catch { continue; } // heartbeat
+      if (evt.type === "text-delta") {
+        reply += evt.delta;
+        process.stdout.write(evt.delta);   // render as it arrives
+      }
+    }
   }
 } else {
-  // non-streaming agent — body is the full reply
+  // non-streaming agent: the body is the full reply
   reply = await res.text();
   process.stdout.write(reply);
 }
@@ -789,21 +863,33 @@ if (contentType.includes("text/event-stream")) {
 </TabItem>
 <TabItem label="Python">
 ```python
+import json
+
 body = {
     "id": "chat_id",
     "assistant_id": "asst_abc",
     "messages": [{"role": "user", "content": "What can you do?"}],
 }
 
+# A non-2xx answer has already raised ApiError / AuthError here.
 res = client.ai_agent.stream_chat(body)
-res.raise_for_status()
 
 if "text/event-stream" in res.headers.get("content-type", ""):
-    # streaming agent — re-parse via the SDK helper
-    for chunk in client.ai_agent.stream_chat_text(body):
-        print(chunk, end="", flush=True)
+    # streaming agent: read the SSE events of this response
+    for line in res.iter_lines():
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if not data or data == "[DONE]":
+            continue
+        try:
+            evt = json.loads(data)
+        except ValueError:
+            continue  # heartbeat
+        if evt.get("type") == "text-delta":
+            print(evt["delta"], end="", flush=True)
 else:
-    # non-streaming agent — body is the full reply
+    # non-streaming agent: the body is the full reply
     print(res.text)
 ```
 
@@ -811,10 +897,14 @@ else:
 
 ```python
 import asyncio
+import os
 from imbrace import AsyncImbraceClient
 
 async def main():
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(
+        api_key=os.environ["IMBRACE_API_KEY"],
+        organization_id=os.environ["IMBRACE_ORGANIZATION_ID"],
+    ) as client:
         res = await client.ai_agent.stream_chat({
             "id": "chat_id",
             "assistant_id": "asst_abc",
@@ -913,77 +1003,43 @@ suggestions = client.ai_agent.get_agent_prompt_suggestion("asst_abc")
 
 ## Embeddings & Knowledge Base
 
-Manage files used for Retrieval-Augmented Generation (RAG). Upload files first via [`client.boards.uploadFile`](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent) (TypeScript) / `client.boards.upload_file` (Python), then trigger embedding processing.
+The AI Agent service no longer serves its embedding routes, so the `aiAgent` embedding methods are retired: each one throws `ImbraceError` ("…() is no longer available") without sending a request. Manage retrieval files with the [RAG Files](#rag-files) methods on `client.ai`, or as Knowledge Hub files on `client.boards` ([Full Flow Guide §3](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent)).
 
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-// Trigger embedding processing for an uploaded file
-await client.aiAgent.processEmbedding({ fileId: "file_abc" });
+| Retired (`aiAgent` / `ai_agent`) | Use instead |
+|---|---|
+| `processEmbedding` / `process_embedding` | `client.ai.uploadRagFile` / `upload_rag_file` |
+| `listEmbeddingFiles` / `list_embedding_files` | `client.ai.listRagFiles` / `list_rag_files` |
+| `getEmbeddingFile` / `get_embedding_file` | `client.ai.getRagFile` / `get_rag_file` |
+| `deleteEmbeddingFile` / `delete_embedding_file` | `client.ai.deleteRagFile` / `delete_rag_file` |
+| `previewEmbeddingFile`, `updateEmbeddingFileStatus`, `classifyFile` (and snake_case) | No replacement |
 
-// List and inspect embedding files
-const files   = await client.aiAgent.listEmbeddingFiles({ page: 1, limit: 20 });
-const file    = await client.aiAgent.getEmbeddingFile("file_abc");
-const preview = await client.aiAgent.previewEmbeddingFile({ file_id: "file_abc" });
-
-// Update status and delete
-await client.aiAgent.updateEmbeddingFileStatus("file_abc", "active");
-await client.aiAgent.deleteEmbeddingFile("file_abc");
-
-// Classify a file for RAG categorization
-const classification = await client.aiAgent.classifyFile({ file_id: "file_abc" });
-```
-</TabItem>
-<TabItem label="Python">
-```python
-# Trigger embedding processing for an uploaded file
-client.ai_agent.process_embedding("file_abc")
-
-# With optional processing options
-client.ai_agent.process_embedding("file_abc", options={"chunk_size": 512})
-
-# List and inspect embedding files
-files   = client.ai_agent.list_embedding_files(page=1, limit=20)
-file    = client.ai_agent.get_embedding_file("file_abc")
-preview = client.ai_agent.preview_embedding_file(file_id="file_abc")
-
-# Update status and delete
-client.ai_agent.update_embedding_file_status("file_abc", "active")
-client.ai_agent.delete_embedding_file("file_abc")
-
-# Classify a file for RAG categorization
-classification = client.ai_agent.classify_file(file_id="file_abc")
-```
-</TabItem>
-</Tabs>
+The same list is in the [AI Agent reference](/reference/ai-agent/#retired-embedding-methods).
 
 ---
 
 ## Data Board
 
-Analyze sample documents (PDFs/images) to suggest a JSON schema suitable for Document AI agents.
+Analyze sample documents (PDFs/images) to suggest a JSON schema suitable for Document AI agents. Pass public URLs the AI Agent service can fetch; it proposes a `{ field_name: { type, description } }` schema.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const result = await client.aiAgent.suggestFieldTypes({
   fileUrls: [
-    "https://cdn.imbrace.co/docs/invoice-1.pdf",
-    "https://cdn.imbrace.co/docs/invoice-2.pdf",
+    "https://example.com/invoice-1.pdf",
+    "https://example.com/invoice-2.pdf",
   ],
 });
-// result.fields[i].suggestedType → "datetime" | "number" | "boolean" | ...
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 result = client.ai_agent.suggest_field_types(
     file_urls=[
-        "https://cdn.imbrace.co/docs/invoice-1.pdf",
-        "https://cdn.imbrace.co/docs/invoice-2.pdf",
+        "https://example.com/invoice-1.pdf",
+        "https://example.com/invoice-2.pdf",
     ],
 )
-# result["fields"][i]["suggestedType"] → "datetime" | "number" | "boolean" | ...
 ```
 </TabItem>
 </Tabs>
@@ -1026,7 +1082,7 @@ client.ai_agent.delete_parquet_file("exports/users.parquet")
 
 ## Distributed Tracing (Tempo)
 
-Query Grafana Tempo traces emitted by the AI Agent service for observability and debugging.
+Query Grafana Tempo traces emitted by the AI Agent service for observability and debugging. These only return data on a deployment where the service has a Tempo URL configured.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -1304,43 +1360,31 @@ with open("onboarding.pdf", "wb") as f:
 
 ## Legacy v1 chat
 
-The original REST chat endpoints persist conversation history without streaming. New code should use [Chat v2 streaming](#chat-v2--streaming-sse) above; v1 stays for backwards compatibility with existing chats.
+The AI Agent service removed its v1 `/chat` history routes. `listChats`, `getChat` and `deleteChat` stay so existing code keeps working, and now call the [Chat Client](#chats) store: they are the same as `listClientChats`, `getClientChat` and `deleteClientChat`. `organization_id` falls back to the client's organization; `user_id`, the `includeMessages` flag and the extra delete arguments are accepted but ignored (use `listClientMessages` for a chat's messages). New code should use [Chat v2 streaming](#chat-v2--streaming-sse) and the Chat Client methods.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// List chats for an organization
+// List chats for an organization (same as listClientChats)
 const chats = await client.aiAgent.listChats({
   organization_id: "org_abc",
-  user_id: "user_123",
   limit: 20,
 });
 
-// Get a single chat (pass true to include messages)
-const chat = await client.aiAgent.getChat("chat_id", true);
+// Get a single chat (same as getClientChat)
+const chat = await client.aiAgent.getChat("chat_id");
 
-// Delete a chat
-await client.aiAgent.deleteChat("chat_id", {
-  organization_id: "org_abc",
-  user_id: "user_123",
-});
+// Delete a chat (same as deleteClientChat)
+await client.aiAgent.deleteChat("chat_id");
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-chats = client.ai_agent.list_chats(
-    organization_id="org_abc",
-    user_id="user_123",
-    limit=20,
-)
+chats = client.ai_agent.list_chats(organization_id="org_abc", limit=20)
 
-chat = client.ai_agent.get_chat("chat_id", include_messages=True)
+chat = client.ai_agent.get_chat("chat_id")
 
-client.ai_agent.delete_chat(
-    "chat_id",
-    organization_id="org_abc",
-    user_id="user_123",
-)
+client.ai_agent.delete_chat("chat_id")
 ```
 </TabItem>
 </Tabs>

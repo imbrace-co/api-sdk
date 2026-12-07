@@ -16,7 +16,8 @@ Error
 └── ImbraceError          (base — catch-all for SDK errors)
     ├── AuthError          (401, 403 — invalid or expired credentials)
     ├── ApiError           (4xx/5xx — request rejected by the server)
-    └── NetworkError       (timeout, connection refused, DNS failure)
+    ├── NetworkError       (timeout, connection refused, DNS failure, aborted signal)
+    └── DataIqError        (client.dataiq only — code: disabled | plan_limit | read_only)
 ```
 </TabItem>
 <TabItem label="Python">
@@ -25,10 +26,13 @@ Exception
 └── ImbraceError          (base — catch-all for SDK errors)
     ├── AuthError          (401, 403 — invalid or expired credentials)
     ├── ApiError           (4xx/5xx — request rejected by server)
-    └── NetworkError       (timeout, connection refused, DNS failure)
+    ├── NetworkError       (timeout, connection refused, DNS failure)
+    └── DataIqError        (client.dataiq only — code: disabled | plan_limit | read_only)
 ```
 </TabItem>
 </Tabs>
+
+`ImbraceError` itself is thrown for problems found before any request is sent, for example calling a method whose backend route has been retired (the message names the replacement, if there is one).
 
 For specific error messages and known fixes, see [Troubleshooting](/guides/troubleshooting/).
 
@@ -36,7 +40,7 @@ For specific error messages and known fixes, see [Troubleshooting](/guides/troub
 
 ## AuthError
 
-Raised when the server returns **401** or **403** — credentials are invalid, expired, or revoked.
+Raised when the server returns **401** or **403** — credentials are invalid, expired, revoked, or from another environment. A 403 can also mean a missing organization id or a route the credential may not call; the server's reason is appended to the message in TypeScript (`— server: ...`) and kept in `e.status_code` / `e.body` in Python.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -85,7 +89,7 @@ try {
 } catch (e) {
   if (e instanceof ApiError) {
     console.error(`HTTP ${e.statusCode}: ${e.message}`);
-    // e.g. "HTTP 404: Contact not found"
+    // e.g. 'HTTP 404: [404] {"message":"Contact not found"}'
   }
 }
 ```
@@ -93,7 +97,7 @@ try {
 | Property     | Type     | Description                        |
 | ------------ | -------- | ---------------------------------- |
 | `statusCode` | `number` | HTTP status code                   |
-| `message`    | `string` | Error message from server response |
+| `message`    | `string` | `[statusCode]` followed by the raw response body |
 </TabItem>
 <TabItem label="Python">
 ```python
@@ -103,12 +107,13 @@ try:
     client.contacts.get("nonexistent_id")
 except ApiError as e:
     print(f"HTTP {e.status_code}: {e}")
-    # e.g. "HTTP 404: Contact not found"
+    # e.g. 'HTTP 404: [404] {"message":"Contact not found"}'
 ```
 
 | Attribute     | Type  | Description                        |
 | ------------- | ----- | ---------------------------------- |
 | `status_code` | `int` | HTTP status code                   |
+| `str(e)`      | `str` | `[status_code]` followed by the raw response body |
 </TabItem>
 </Tabs>
 
@@ -141,7 +146,7 @@ try:
     client.platform.get_me()
 except NetworkError as e:
     print(f"Network error: {e}")
-    # e.g. "Network error or timeout: ConnectTimeout(...)"
+    # e.g. "Network error or timeout: timed out"
 ```
 </TabItem>
 </Tabs>
@@ -163,14 +168,16 @@ import {
   NetworkError,
 } from "@imbrace/sdk";
 
-try {
-  await client.platform.getMe();
-} catch (e) {
-  if (e instanceof AuthError) return handleAuthError(e);
-  if (e instanceof ApiError) return handleApiError(e);
-  if (e instanceof NetworkError) return handleNetworkError(e);
-  if (e instanceof ImbraceError) return handleUnknown(e);
-  throw e; // re-throw non-SDK errors
+async function getMe(client: ImbraceClient) {
+  try {
+    return await client.platform.getMe();
+  } catch (e) {
+    if (e instanceof AuthError) return handleAuthError(e);
+    if (e instanceof ApiError) return handleApiError(e);
+    if (e instanceof NetworkError) return handleNetworkError(e);
+    if (e instanceof ImbraceError) return handleUnknown(e);
+    throw e; // re-throw non-SDK errors
+  }
 }
 ```
 </TabItem>
@@ -231,6 +238,8 @@ const client = new ImbraceClient({
 | HTTP **401 / 403**                         | No retry — raise `AuthError` immediately                      |
 | HTTP **4xx** (other)                       | No retry — raise `ApiError` immediately                       |
 
+POST and PATCH are not retried on timeouts, network errors or 5xx other than 503: the server may already have run them.
+
 **Backoff:** on 429/503 the SDK waits for the `Retry-After` header (seconds or HTTP date) when the server sends one, up to 60 s; a longer `Retry-After` raises `ApiError` at once. Otherwise `2^retryCount` seconds between attempts (1s → 2s → 4s). Total worst-case: 4 attempts.
 
 **Configure (1.4.0+):** `max_retries` sets the number of retries (`0` = a single attempt).
@@ -245,17 +254,20 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], max_retries=0)
 
 ## Request timeout
 
-Configure the timeout when creating the client (default: **30 s**). When the timeout fires, the in-flight request is aborted and a `NetworkError` is thrown/raised.
+Configure the timeout when creating the client (default: **30 s**). It applies to each attempt: when it fires, the attempt is aborted; GET, HEAD, OPTIONS, PUT and DELETE are retried (see above), and once no retries are left a `NetworkError` is thrown/raised.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const client = new ImbraceClient({ timeout: 15_000 }); // milliseconds
+const client = new ImbraceClient({
+  apiKey: process.env.IMBRACE_API_KEY,
+  timeout: 15_000, // milliseconds
+});
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-client = ImbraceClient(timeout=15)  # seconds
+client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], timeout=15)  # seconds
 ```
 </TabItem>
 </Tabs>
@@ -265,15 +277,17 @@ client = ImbraceClient(timeout=15)  # seconds
 The async client raises identical exception types:
 
 ```python
+import os
 from imbrace import AsyncImbraceClient, AuthError, ApiError
 
-async with AsyncImbraceClient() as client:
-    try:
-        me = await client.platform.get_me()
-    except AuthError:
-        print("Re-authenticate")
-    except ApiError as e:
-        print(f"[{e.status_code}] {e}")
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        try:
+            me = await client.platform.get_me()
+        except AuthError:
+            print("Re-authenticate")
+        except ApiError as e:
+            print(e)  # "[404] {...}" — the message already starts with the status code
 ```
 
 ---
@@ -293,7 +307,7 @@ async function safeGetMe(client: ImbraceClient) {
     return await client.platform.getMe();
   } catch (e) {
     if (e instanceof AuthError) {
-      await refreshCredentials();
+      client.setAccessToken(await getFreshToken()); // your own refresh / re-login
       return await client.platform.getMe();
     }
     throw e;
@@ -303,8 +317,11 @@ async function safeGetMe(client: ImbraceClient) {
 </TabItem>
 <TabItem label="Python">
 ```python
+import os
+from imbrace import ImbraceClient, AuthError, ApiError
+
 # 1. Use a context manager so connections are closed deterministically
-with ImbraceClient() as client:
+with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
     ...
 
 # 2. Handle AuthError separately — credentials need refresh before retrying

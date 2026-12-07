@@ -5,7 +5,7 @@ description: Workflows — visual workflow builder and channel automation — cr
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.workflows` exposes both channel automation (v2/backend route) and the flow engine (CRUD flows, runs, folders, connections, pieces, MCP servers, tables, invitations).
+`client.workflows` exposes both channel automation (channel-service) and the workflow engine at `<gateway>/activepieces` (CRUD flows, runs, folders, connections, pieces, MCP servers, tables, invitations).
 
 Initialize the client first (see [Installation](/sdk/installation/) or [Quick Start](/sdk/quick-start/)). For an end-to-end walkthrough that wires a workflow to an AI agent, see [Full Flow Guide §2](/sdk/full-flow-guide/#2-create-a-workflow-and-bind-it-to-an-ai-agent).
 
@@ -245,10 +245,14 @@ client.workflows.delete_folder("folder_id")
 ```typescript
 const { data: connections } = await client.workflows.listConnections();
 const connection            = await client.workflows.getConnection("connection_id");
+// The body is passed to the engine as-is; a secret-text connection looks like this
 await client.workflows.upsertConnection({
-  name: "slack-integration",
-  type: "OAUTH2",
-  value: { access_token: "xoxb-xxx" },
+  externalId: "openai-key",
+  displayName: "OpenAI",
+  pieceName: "@activepieces/piece-openai",
+  projectId: "project_id",
+  type: "SECRET_TEXT",
+  value: { type: "SECRET_TEXT", secret_text: "sk-xxx" },
 });
 await client.workflows.deleteConnection("connection_id");
 ```
@@ -257,7 +261,15 @@ await client.workflows.deleteConnection("connection_id");
 ```python
 connections = client.workflows.list_connections().get("data", [])
 connection  = client.workflows.get_connection("connection_id")
-client.workflows.upsert_connection({"name": "slack-integration", "type": "OAUTH2", "value": {"access_token": "xoxb-xxx"}})
+# The body is passed to the engine as-is; a secret-text connection looks like this
+client.workflows.upsert_connection({
+    "externalId": "openai-key",
+    "displayName": "OpenAI",
+    "pieceName": "@activepieces/piece-openai",
+    "projectId": "project_id",
+    "type": "SECRET_TEXT",
+    "value": {"type": "SECRET_TEXT", "secret_text": "sk-xxx"},
+})
 client.workflows.delete_connection("connection_id")
 ```
 </TabItem>
@@ -288,13 +300,25 @@ pieces = client.workflows.list_pieces(limit=20)
 <TabItem label="TypeScript">
 ```typescript
 const status = await client.workflows.getTriggerRunStatus();
-await client.workflows.testTrigger({ pieceName: "@activepieces/piece-webhook", flowId: "flow_id" });
+
+// flowVersionId is flow.version.id from getFlow
+await client.workflows.testTrigger({
+  flowId: "flow_id",
+  flowVersionId: "flow_version_id",
+  testStrategy: "SIMULATION",  // or "TEST_FUNCTION"
+});
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 status = client.workflows.get_trigger_run_status()
-client.workflows.test_trigger({"pieceName": "@activepieces/piece-webhook", "flowId": "flow_id"})
+
+# flowVersionId is flow["version"]["id"] from get_flow
+client.workflows.test_trigger({
+    "flowId": "flow_id",
+    "flowVersionId": "flow_version_id",
+    "testStrategy": "SIMULATION",  # or "TEST_FUNCTION"
+})
 ```
 </TabItem>
 </Tabs>
@@ -324,23 +348,39 @@ records = client.workflows.list_records(table_id="table_id").get("data", [])
 
 ## MCP Servers
 
+The project id is optional here: when you leave it out, the SDK resolves your organization's workflow project with `resolveProjectId()` / `resolve_project_id()`.
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const { data: servers } = await client.workflows.listMcpServers("project_id");
+const { data: servers } = await client.workflows.listMcpServers();  // or listMcpServers("project_id")
 const server            = await client.workflows.getMcpServer("mcp_server_id");
-const newServer         = await client.workflows.createMcpServer({ projectId: "project_id", name: "My MCP" });
-await client.workflows.deleteMcpServer("mcp_server_id");
+const newServer         = await client.workflows.createMcpServer({ name: "My MCP" });
+
+// Rename, or replace the full tool list (a piece action or a whole flow per tool)
+await client.workflows.updateMcpServer("mcp_server_id", {
+  name: "CRM tools",
+  tools: [{ type: "FLOW", toolName: "update_crm", flowId: "flow_id" }],
+});
+
 await client.workflows.rotateMcpToken("mcp_server_id");
+await client.workflows.deleteMcpServer("mcp_server_id");
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-servers    = client.workflows.list_mcp_servers(project_id="project_id").get("data", [])
+servers    = client.workflows.list_mcp_servers().get("data", [])  # or list_mcp_servers(project_id="project_id")
 server     = client.workflows.get_mcp_server("mcp_server_id")
-new_server = client.workflows.create_mcp_server({"projectId": "project_id", "name": "My MCP"})
-client.workflows.delete_mcp_server("mcp_server_id")
+new_server = client.workflows.create_mcp_server({"name": "My MCP"})
+
+# Rename, or replace the full tool list (a piece action or a whole flow per tool)
+client.workflows.update_mcp_server("mcp_server_id", {
+    "name": "CRM tools",
+    "tools": [{"type": "FLOW", "toolName": "update_crm", "flowId": "flow_id"}],
+})
+
 client.workflows.rotate_mcp_token("mcp_server_id")
+client.workflows.delete_mcp_server("mcp_server_id")
 ```
 </TabItem>
 </Tabs>

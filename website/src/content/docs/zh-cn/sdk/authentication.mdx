@@ -19,7 +19,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 
 #### 包装 Imbrace → 使用 API Key
 
-你有自己的后端、自己的用户、自己的数据库。Imbrace 是你的服务调用的一个能力 — "用 Imbrace 的 AI 来回答这个问题" — 与你做的其他事情并行。你的终端用户从不直接看到 Imbrace；你的服务使用一个组织级的 `api_...` 密钥（由 Imbrace 组织管理员签发）来调用 Imbrace。Imbrace 只看到一个身份（API Key 的服务用户），由你在自己这边处理每个用户的归属。
+你有自己的后端、自己的用户、自己的数据库。Imbrace 是你的服务调用的一个能力 — "用 Imbrace 的 AI 来回答这个问题" — 与你做的其他事情并行。你的终端用户从不直接看到 Imbrace；你的服务使用一个组织级的 `api_...` 密钥（在 Imbrace 仪表盘的 **GovernCore → Generate External Token** 下生成；参见[获取 API Key](/guides/api-key/)）来调用 Imbrace。Imbrace 只看到一个身份（API Key 的服务用户），由你在自己这边处理每个用户的归属。
 
 典型产品：现有的 CRM、工单系统或嵌入 Imbrace 作为功能的内部工具。一个凭证存在于你的环境文件中，服务于每个请求。
 
@@ -30,21 +30,24 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 | **谁的数据库是权威的？** | Imbrace 的 | 你的 |
 | **Imbrace 看到的身份** | 实际的终端用户 | 一个服务账号 |
 | **上游的用户归属** | 内置 | 由你负责 |
-| **凭证生命周期** | 会话范围；根据需要刷新 | 长期有效；不会自动过期 |
+| **凭证生命周期** | 会话范围；根据需要刷新 | 长期有效；仅当签发时设置了过期时间才会过期 |
 | **发送的请求头** | `x-access-token: acc_...` | `x-api-key: api_...` |
 
 > 两种凭证类型都是一等公民。大多数资源接受任意一种。少数依赖用户上下文的功能（文档制品、按用户聊天历史）在访问令牌下才有意义。
 
 ### 请求头参考
 
-| 凭证 | 发送的请求头 |
+| 选项 | 发送的请求头 |
 | --- | --- |
 | `apiKey` / `api_key` | `x-api-key: api_xxx...` |
-| `accessToken` / `access_token` | `x-access-token: acc_xxx...` |
+| `accessToken` / `access_token` | `x-access-token: acc_xxx...`（如果是 JWT（`eyJ...`）并同时设置了组织 id，则改为以 `Authorization: Bearer` 发送） |
+| `organizationId` / `organization_id` | `x-organization-id: <org id>` — 设置后，TypeScript 会在每个请求中发送它；Python 只在使用访问令牌时发送，使用 API Key 时不发送 |
 
-组织上下文**编码在凭证本身内部** — 每个 API Key 和每个访问令牌都绑定到恰好一个组织。网关在每次请求时根据你发送的凭证解析组织。你可以选择性地通过向构造函数传递 `organizationId`（TypeScript）或 `organization_id`（Python）来覆盖它。
+每个 API Key 和每个 `acc_` 访问令牌都属于恰好一个组织，网关会据此解析组织，因此对大多数调用来说 `organizationId` 是**可选的**。AI 代理（`chatAi`、`aiAgent`）和文档 AI 即使使用 API Key 也需要组织 id：使用它们时，请向构造函数传递 `organizationId`（TypeScript）或 `organization_id`（Python）。使用 API Key 时，Python SDK 不会发送该请求头，只会把这个 id 复制到需要它的 AI 代理请求体中。
 
-关于凭证设置的分步指南（环境变量、dotenv、密钥），请参见[设置指南](/zh-cn/getting-started/setup/#configure-credentials)。
+只传一种凭证。如果两者都设置了，TypeScript 会同时发送两个请求头，Python 只发送 `x-api-key`。`setAccessToken()`（以及下文的登录辅助方法）会让客户端从 API Key 切换为使用令牌。
+
+关于凭证设置的分步指南（环境变量、dotenv、密钥），请参见[设置指南](/getting-started/setup/#configure-credentials)。
 
 ---
 
@@ -57,7 +60,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选；AI 代理和文档 AI 需要
       env:            "cloud",
     });
     ```
@@ -69,7 +72,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选；AI 代理和文档 AI 需要
         env="cloud",
     )
     ```
@@ -124,6 +127,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
     ```typescript
     import { ImbraceClient } from "@imbrace/sdk"
 
+    // 此时还没有凭证，因此构造函数会输出 "No credentials provided" 警告 — 这里属于预期情况。
     const client = new ImbraceClient({
       env: "cloud",
     })
@@ -132,13 +136,14 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
     await client.requestOtp("user@example.com")
 
     // 步骤 2：用户提交收到的 OTP。SDK 会存储短期 login_acc_... 令牌，
-    //         并在同一次调用中获取用户的组织列表。
-    const { organizations } = await client.loginWithOtp("user@example.com", "ABC123")
+    //         同一个响应中还包含用户的组织列表。
+    const res = await client.loginWithOtp("user@example.com", "123456")
+    const organizations = res.organizations as { organization_id: string; display_name: string }[]
     const chosen = organizations[0]  // ← 由你的 UI 选择
 
     // 步骤 3：将 login_acc_ 兑换为绑定组织的 acc_ 令牌。
     //         SDK 会自动更新内部令牌与 x-organization-id。
-    await client.selectOrganization(chosen.id)
+    await client.selectOrganization(chosen.organization_id)
 
     // 现在可以使用任何资源
     const { data: boards } = await client.boards.list()
@@ -148,7 +153,8 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
     ```python
     from imbrace import ImbraceClient
 
-    client = ImbraceClient()
+    # 此时还没有凭证，因此构造函数会发出 "no credentials" 警告 — 这里属于预期情况。
+    client = ImbraceClient(env="cloud")
 
     # 步骤 1：向用户邮箱发送 OTP
     client.request_otp("user@example.com")
@@ -171,14 +177,15 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
     ```python
     from imbrace import AsyncImbraceClient
 
-    async with AsyncImbraceClient() as client:
-        await client.request_otp("user@example.com")
-        res = await client.login_with_otp("user@example.com", "123456")
-        chosen = res["organizations"][0]  # ← 由你的 UI 选择
+    async def main():
+        async with AsyncImbraceClient(env="cloud") as client:
+            await client.request_otp("user@example.com")
+            res = await client.login_with_otp("user@example.com", "123456")
+            chosen = res["organizations"][0]  # ← 由你的 UI 选择
 
-        await client.select_organization(chosen["organization_id"])
+            await client.select_organization(chosen["organization_id"])
 
-        me = await client.platform.get_me()
+            me = await client.platform.get_me()
     ```
   </TabItem>
 </Tabs>
@@ -198,12 +205,13 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 
     const client = new ImbraceClient({ env: "cloud" })
 
-    // 步骤 1：登录。返回 { token: "login_acc_...", organizations: [...] }。
-    const { organizations } = await client.login("user@example.com", "password")
+    // 步骤 1：登录。存储 login_acc_ 令牌；响应中包含用户的组织列表。
+    const res = await client.login("user@example.com", "password")
+    const organizations = res.organizations as { organization_id: string; display_name: string }[]
     const chosen = organizations[0]  // ← 由你的 UI 选择
 
     // 步骤 2：将 login_acc_ 兑换为绑定组织的 acc_ 令牌。
-    await client.selectOrganization(chosen.id)
+    await client.selectOrganization(chosen.organization_id)
 
     // 现在可以使用任何资源
     const { data: boards } = await client.boards.list()
@@ -213,9 +221,9 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
     ```python
     from imbrace import ImbraceClient
 
-    client = ImbraceClient()
+    client = ImbraceClient(env="cloud")
 
-    # 步骤 1：登录。返回 { token: "login_acc_...", organizations: [...] }。
+    # 步骤 1：登录。存储 login_acc_ 令牌；响应中包含用户的组织列表。
     res = client.login("user@example.com", "password123")
     chosen = res["organizations"][0]  # ← 由你的 UI 选择
 
@@ -235,7 +243,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
-    // 替换令牌（例如在刷新后）
+    // 替换令牌（例如在刷新后）。如果设置过 API Key，也会停止发送它。
     client.setAccessToken("acc_new_token...")
 
     // 清除令牌（例如在退出登录时）
@@ -244,7 +252,7 @@ Imbrace 是你的后端。你的终端用户登录 Imbrace（通过 OTP 或密�
   </TabItem>
   <TabItem label="Python">
     ```python
-    # 替换令牌（例如在刷新后）
+    # 替换令牌（例如在刷新后）。如果设置过 API Key，也会停止发送它。
     client.set_access_token("acc_new_token...")
 
     # 清除令牌（例如在退出登录时）
@@ -267,9 +275,10 @@ from imbrace import ImbraceClient, AsyncImbraceClient
 with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
     me = client.platform.get_me()
 
-# 异步
-async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
-    me = await client.platform.get_me()
+# 异步（在 async 函数内）
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        me = await client.platform.get_me()
 ```
 
 ---

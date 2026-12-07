@@ -5,11 +5,9 @@ description: Install the Imbrace SDK for TypeScript or Python.
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 import AuthOnly from "../../../components/AuthOnly.astro";
-import VersionOnly from "../../../components/VersionOnly.astro";
 
 ### Install
 
-<VersionOnly version="1.4.0">
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```bash
@@ -32,7 +30,6 @@ import VersionOnly from "../../../components/VersionOnly.astro";
     Requires Python 3.9+.
   </TabItem>
 </Tabs>
-</VersionOnly>
 
 ### Initialize the client
 
@@ -77,10 +74,10 @@ import VersionOnly from "../../../components/VersionOnly.astro";
     ```typescript
     import { ImbraceClient } from "@imbrace/sdk"
 
-    // Wrap Imbrace — Imbrace is a feature inside YOUR backend, your users
+    // Wrap Imbrace — Imbrace is a feature inside YOUR backend; your users never see it
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
       env:            "cloud",
     })
     ```
@@ -92,10 +89,10 @@ import VersionOnly from "../../../components/VersionOnly.astro";
     import os
     from imbrace import ImbraceClient
 
-    # Wrap Imbrace — Imbrace is a feature inside YOUR backend, your users
+    # Wrap Imbrace — Imbrace is a feature inside YOUR backend; your users never see it
     with ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
         env="cloud",
     ) as client:
         me = client.platform.get_me()
@@ -131,14 +128,14 @@ For when to use each credential, see [Authentication](/sdk/authentication/). For
 
 The SDK does **not** auto-read environment variables. Pass credentials directly to the constructor and use a loader (`dotenv` / your framework's env handling) if you keep them in `.env`.
 
-| Variable | Purpose |
-|---|---|
-| `IMBRACE_API_KEY` | Your API key (org-level credential) |
-| `IMBRACE_ACCESS_TOKEN` | A user's access token (per-session credential) |
-| `IMBRACE_ORGANIZATION_ID` | Organization ID — passed as `x-organization-id` on every request |
-| `IMBRACE_GATEWAY_URL` | Override the gateway URL (default: `https://app-gatewayv2.imbrace.co`) |
+| Variable | Passed as | Purpose |
+|---|---|---|
+| `IMBRACE_API_KEY` | `apiKey` / `api_key` | Your API key, `api_...` (org-level credential). Get it in the dashboard under **GovernCore → Generate External Token** |
+| `IMBRACE_ACCESS_TOKEN` | `accessToken` / `access_token` | A user's access token, `acc_...` (per-user credential) |
+| `IMBRACE_ORGANIZATION_ID` | `organizationId` / `organization_id` | Optional; needed for AI agents and document AI. How it is sent: [Header reference](/sdk/authentication/#header-reference) |
+| `IMBRACE_GATEWAY_URL` | `baseUrl` / `base_url` | Only for an on-premise or customer gateway. Otherwise pick `env` (`cloud`, the default, `sandbox` or `develop`) |
 
-The org id is encoded inside both API keys and access tokens. You can optionally override it by passing `organizationId` (TypeScript) or `organization_id` (Python) to the constructor. See [Authentication](/sdk/authentication/) for details.
+An API key belongs to one organization, and so does an `acc_` access token, so the gateway already knows the organization for most calls. Pass `organizationId` (TypeScript) or `organization_id` (Python) when you call AI agents or document AI. See [Authentication](/sdk/authentication/) for details.
 
 ---
 

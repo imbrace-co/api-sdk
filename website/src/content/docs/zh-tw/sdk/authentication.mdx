@@ -19,7 +19,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 
 #### 包裝 Imbrace → 使用 API 金鑰
 
-您有自己的後端、自己的使用者、自己的資料庫。Imbrace 是您的服務呼叫的一項功能 — 「使用 Imbrace 的 AI 來回答這個問題」 — 與您做的其他事情並行。您的終端使用者從未見過 Imbrace；您的服務使用單一組織層級的 `api_...` 金鑰（由 Imbrace 組織管理員簽發）來呼叫 Imbrace。Imbrace 只看到一個身份（API 金鑰的服務使用者），而每個使用者的歸屬則由您在自己這一端處理。
+您有自己的後端、自己的使用者、自己的資料庫。Imbrace 是您的服務呼叫的一項功能 — 「使用 Imbrace 的 AI 來回答這個問題」 — 與您做的其他事情並行。您的終端使用者從未見過 Imbrace；您的服務使用單一組織層級的 `api_...` 金鑰（在 Imbrace 儀表板的 **GovernCore → Generate External Token** 產生；請參閱[取得 API 金鑰](/guides/api-key/)）來呼叫 Imbrace。Imbrace 只看到一個身份（API 金鑰的服務使用者），而每個使用者的歸屬則由您在自己這一端處理。
 
 典型產品：現有的 CRM、工單系統或內部工具，將 Imbrace 嵌入為一項功能。單一憑證存放在您的環境檔案中，供所有請求使用。
 
@@ -30,19 +30,22 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 | **誰的資料庫是權威？** | Imbrace 的 | 您的 |
 | **Imbrace 看到的身份** | 實際的終端使用者 | 一個服務帳號 |
 | **上游的每位使用者歸屬** | 內建 | 由您自行處理 |
-| **憑證有效期** | 工作階段範圍；需要時重新整理 | 長效；不會自行過期 |
+| **憑證有效期** | 工作階段範圍；需要時重新整理 | 長效；只有在簽發時設定了到期時間才會過期 |
 | **傳送的標頭** | `x-access-token: acc_...` | `x-api-key: api_...` |
 
 > 兩種憑證類型都是一等公民。大多數資源都接受任一種。依賴使用者上下文的部分功能（文件成品、每位使用者的聊天歷史）僅在使用存取權杖時才有意義。
 
 ### 標頭參考
 
-| 憑證 | 傳送的標頭 |
+| 選項 | 傳送的標頭 |
 | --- | --- |
 | `apiKey` / `api_key` | `x-api-key: api_xxx...` |
-| `accessToken` / `access_token` | `x-access-token: acc_xxx...` |
+| `accessToken` / `access_token` | `x-access-token: acc_xxx...`（JWT 權杖 `eyJ...` 若搭配組織 id，則改以 `Authorization: Bearer` 傳送） |
+| `organizationId` / `organization_id` | `x-organization-id: <org id>` — 設定後，TypeScript 會在每個請求中傳送；Python 只在使用存取權杖時傳送，使用 API 金鑰時不傳送 |
 
-組織上下文**編碼在憑證本身內部** — 每個 API 金鑰和每個存取權杖都繫結到恰好一個組織。閘道會根據您傳送的憑證在每個請求上解析組織。您可以選擇性地在建構函式中傳遞 `organizationId`（TypeScript）或 `organization_id`（Python）來覆寫它。
+每個 API 金鑰和每個 `acc_` 存取權杖都屬於恰好一個組織，閘道會從憑證解析出組織，因此大多數呼叫的 `organizationId` 都是**選用**的。AI agent（`chatAi`、`aiAgent`）與文件 AI 即使使用 API 金鑰也需要組織 id：使用它們時，請在建構函式中傳入 `organizationId`（TypeScript）或 `organization_id`（Python）。使用 API 金鑰時，Python SDK 不會傳送該標頭，只會把 id 複製到需要它的 AI agent 請求本文中。
+
+只傳入一種憑證。如果兩者都設定，TypeScript 會同時傳送兩個標頭，Python 則只傳送 `x-api-key`。`setAccessToken()`（以及下方的登入輔助方法）會讓用戶端從 API 金鑰切換為使用權杖。
 
 如需逐步憑證設定（環境變數、dotenv、secrets），請參閱[設定指南](/getting-started/setup/#configure-credentials)。
 
@@ -57,7 +60,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 選用；AI agent 與文件 AI 需要
       env:            "cloud",
     });
     ```
@@ -69,7 +72,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 選用；AI agent 與文件 AI 需要
         env="cloud",
     )
     ```
@@ -124,6 +127,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
     ```typescript
     import { ImbraceClient } from "@imbrace/sdk"
 
+    // 尚未提供憑證，因此建構函式會記錄 "No credentials provided" 警告 — 這裡屬於預期行為。
     const client = new ImbraceClient({
       env: "cloud",
     })
@@ -132,13 +136,14 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
     await client.requestOtp("user@example.com")
 
     // 步驟 2：使用者提交收到的 OTP。SDK 會儲存短期 login_acc_... 權杖，
-    //         並在同一次呼叫中取得使用者的組織清單。
-    const { organizations } = await client.loginWithOtp("user@example.com", "ABC123")
+    //         同一個回應也帶有使用者的組織清單。
+    const res = await client.loginWithOtp("user@example.com", "123456")
+    const organizations = res.organizations as { organization_id: string; display_name: string }[]
     const chosen = organizations[0]  // ← 請替換為您 UI 中的選擇
 
     // 步驟 3：將 login_acc_ 權杖兌換為綁定組織的 acc_ 權杖。
     //         SDK 會自動更新內部權杖與 x-organization-id。
-    await client.selectOrganization(chosen.id)
+    await client.selectOrganization(chosen.organization_id)
 
     // 現在使用任何資源
     const { data: boards } = await client.boards.list()
@@ -148,7 +153,8 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
     ```python
     from imbrace import ImbraceClient
 
-    client = ImbraceClient()
+    # 尚未提供憑證，因此建構函式會發出 "no credentials" 警告 — 這裡屬於預期行為。
+    client = ImbraceClient(env="cloud")
 
     # 步驟 1：將 OTP 傳送至使用者的電子郵件
     client.request_otp("user@example.com")
@@ -171,14 +177,15 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
     ```python
     from imbrace import AsyncImbraceClient
 
-    async with AsyncImbraceClient() as client:
-        await client.request_otp("user@example.com")
-        res = await client.login_with_otp("user@example.com", "123456")
-        chosen = res["organizations"][0]  # ← 請替換為您 UI 中的選擇
+    async def main():
+        async with AsyncImbraceClient(env="cloud") as client:
+            await client.request_otp("user@example.com")
+            res = await client.login_with_otp("user@example.com", "123456")
+            chosen = res["organizations"][0]  # ← 請替換為您 UI 中的選擇
 
-        await client.select_organization(chosen["organization_id"])
+            await client.select_organization(chosen["organization_id"])
 
-        me = await client.platform.get_me()
+            me = await client.platform.get_me()
     ```
   </TabItem>
 </Tabs>
@@ -198,12 +205,13 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 
     const client = new ImbraceClient({ env: "cloud" })
 
-    // 步驟 1：登入。回傳 { token: "login_acc_...", organizations: [...] }。
-    const { organizations } = await client.login("user@example.com", "password")
+    // 步驟 1：登入。會儲存 login_acc_ 權杖；回應中帶有使用者的組織清單。
+    const res = await client.login("user@example.com", "password")
+    const organizations = res.organizations as { organization_id: string; display_name: string }[]
     const chosen = organizations[0]  // ← 請替換為您 UI 中的選擇
 
     // 步驟 2：將 login_acc_ 兌換為綁定組織的 acc_ 權杖。
-    await client.selectOrganization(chosen.id)
+    await client.selectOrganization(chosen.organization_id)
 
     // 現在使用任何資源
     const { data: boards } = await client.boards.list()
@@ -213,9 +221,9 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
     ```python
     from imbrace import ImbraceClient
 
-    client = ImbraceClient()
+    client = ImbraceClient(env="cloud")
 
-    # 步驟 1：登入。回傳 { token: "login_acc_...", organizations: [...] }。
+    # 步驟 1：登入。會儲存 login_acc_ 權杖；回應中帶有使用者的組織清單。
     res = client.login("user@example.com", "password123")
     chosen = res["organizations"][0]  # ← 請替換為您 UI 中的選擇
 
@@ -235,7 +243,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
-    // 取代權杖（例如在重新整理後）
+    // 取代權杖（例如在重新整理後）。若先前設定了 API 金鑰，也會停止傳送它。
     client.setAccessToken("acc_new_token...")
 
     // 清除權杖（例如在登出時）
@@ -244,7 +252,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
   </TabItem>
   <TabItem label="Python">
     ```python
-    # 取代權杖（例如在重新整理後）
+    # 取代權杖（例如在重新整理後）。若先前設定了 API 金鑰，也會停止傳送它。
     client.set_access_token("acc_new_token...")
 
     # 清除權杖（例如在登出時）
@@ -267,9 +275,10 @@ from imbrace import ImbraceClient, AsyncImbraceClient
 with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
     me = client.platform.get_me()
 
-# 非同步
-async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
-    me = await client.platform.get_me()
+# 非同步（在 async 函式內）
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        me = await client.platform.get_me()
 ```
 
 ---

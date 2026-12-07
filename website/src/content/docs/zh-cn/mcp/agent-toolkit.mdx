@@ -5,12 +5,15 @@ description: 适用于 Claude Code、ChatGPT 和 Codex 的 iMBrace Developer 插
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-**iMBrace Agent Toolkit** 是 iMBrace 官方的 AI 编程代理插件。安装一次，你的代理就知道如何在 iMBrace 上构建：TypeScript/Python SDK、托管的 [MCP 服务器](/zh-cn/mcp/overview/)、CLI、AI 代理、工作流、知识库和 CRM 数据面板。
+**iMBrace Agent Toolkit** 是 iMBrace 官方的 AI 编程代理插件。安装一次，你的代理就知道如何在 iMBrace 上构建：TypeScript/Python SDK、托管的 [MCP 服务器](/mcp/overview/)、CLI、AI 代理、工作流、知识库和 CRM 数据面板。
 
-插件名为 **iMBrace Developer**，有两种形式：
+插件名为 **iMBrace Developer**（当前版本 `0.3.5`），分为三个包构建：
 
-- **Claude Code** — 六个技能**加上**托管的 iMBrace MCP 服务器，代理还能读取（如果你允许，也能修改）你的 iMBrace 数据。
-- **ChatGPT 和 Codex** — 同样的六个技能，以纯技能插件的形式提供。它只包含说明，不调用任何服务，也不保存任何凭据。如需工具，请自行连接 MCP 服务器（[其他 MCP 客户端](#other-mcp-clients)）。
+- **Claude Code**——六个技能**加上**托管的 iMBrace MCP 服务器，代理还能读取（如果你允许，也能修改）你的 iMBrace 数据。
+- **Codex**——同样的六个技能，以纯技能插件的形式提供。它只包含说明，不调用任何服务，也不保存任何凭证。如需工具，请自行连接 MCP 服务器（[其他 MCP 客户端](#other-mcp-clients)）。
+- **ChatGPT**——一个名为 **iMBrace** 的包，通过 OAuth 登录把 ChatGPT 连接到生产环境的 MCP 服务器，并包含同样的技能。
+
+Codex 和 ChatGPT 的包尚未在 OpenAI 插件目录中上架（[见下文](#chatgpt-and-codex)）。
 
 源码和问题反馈：[github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit)（MIT）。
 
@@ -18,14 +21,16 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 技能 | 用途 |
 |---|---|
-| `imbrace-get-started` | 首次使用：选择环境、安全地获取 API key、完成一次经过验证的调用 |
+| `imbrace-get-started` | 首次使用：选择环境、安全地获取 API Key、完成一次经过验证的调用 |
 | `imbrace-sdk` | TypeScript `@imbrace/sdk` 和 Python `imbrace`：客户端设置、命名空间、错误处理 |
-| `imbrace-mcp` | 在任意客户端连接托管 MCP 服务器；OAuth 登录，API key 作为备选 |
+| `imbrace-mcp` | 在任意客户端连接托管 MCP 服务器；OAuth 登录，API Key 作为备选 |
 | `imbrace-cli` | 安装、登录并用脚本驱动 `imbrace` CLI；在本地运行 `imbrace mcp` |
 | `imbrace-build-agents-workflows` | 端到端构建 AI 代理 + 流式聊天、工作流、知识库、CRM 数据面板 |
-| `imbrace-vibe-code` | 在 iMBrace 上构建、部署并托管完整应用（遵循 [`/skill.md`](https://engineer.imbrace.co/skill.md)） |
+| `imbrace-vibe-code` | 使用 [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) CLI 在 iMBrace 上构建、部署并托管完整应用 |
 
 当你的请求与技能匹配时，技能会自动加载。开启一个新会话，例如问：*"Help me get started with iMBrace"*。
+
+`imbrace-vibe-code` 技能只保留适用于所有 CLI 版本的规则（浏览器登录；绝不替你选择 iMBrace 或在控制台中替你批准；相对 URL；Hono 和函数的约定；数据存放在数据面板上；运行时限制；验证部署后的 URL）。命令和步骤来自已安装的 CLI：它的 `--help`、npm 包内附带的指南，以及 `create` 生成的项目文件。代理在安装 `imbrace-vibe-code` 之前会先征求你的同意，也不会从网上下载说明来照做。应用的访问地址为 `<dashboard host>/<org>/<app>/`。
 
 ## 在 Claude Code 中安装
 
@@ -49,7 +54,7 @@ claude plugin install imbrace-developer@imbrace-developer-tools
 
 ### 选择环境
 
-插件把 MCP 服务器添加为 `imbrace`，**插件中不保存任何凭据**。它连接到生产环境；各环境的 MCP URL 如下：
+插件把 MCP 服务器添加为 `imbrace`，**插件中不保存任何凭证**。它连接到生产环境；各环境的 MCP URL 如下：
 
 | 环境 | MCP URL |
 |---|---|
@@ -57,7 +62,7 @@ claude plugin install imbrace-developer@imbrace-developer-tools
 | Sandbox | `https://app-gateway.sandbox.imbrace.co/mcp` |
 | 本地部署 | `https://<你的网关>/mcp` |
 
-要使用其他环境，请自行添加服务器（[见下文](#multiple-environments)）。每个环境都有各自的账号、组织和 API key：请在要连接的环境中登录或生成 key。在 URL 上加 `?services=` 或 `?tags=` 可以缩小列出和可调用的工具范围（参见 [MCP 服务器](/zh-cn/mcp/overview/#read-only-by-default)）；这只是过滤，不是访问控制。
+要使用其他环境，请自行添加服务器（[见下文](#multiple-environments)）。每个环境都有各自的账号、组织和 API Key：请在要连接的环境中登录或生成 key。在 URL 上加 `?services=` 或 `?tags=` 可以缩小列出和可调用的工具范围（参见 [MCP 服务器](/mcp/overview/#read-only-by-default)）；这只是过滤，不是访问控制。
 
 <a id="multiple-environments"></a>
 
@@ -74,14 +79,17 @@ claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
 
 ## ChatGPT 和 Codex
 
-同样的技能将以 **iMBrace Developer** 的名称发布到 OpenAI 插件目录；发布时会在工具包 README 中加上目录链接。这个包只包含技能：如果也想让 Codex 使用 iMBrace 工具，请按[其他 MCP 客户端](#other-mcp-clients)中的说明把 MCP 服务器添加到 Codex。
+已为 OpenAI 插件目录构建了两个包；目前都尚未上架，发布时会在工具包 README 中加上目录链接：
+
+- **iMBrace Developer**（Codex）——只包含技能。如果也想让 Codex 使用 iMBrace 工具，请按[其他 MCP 客户端](#other-mcp-clients)中的说明把 MCP 服务器添加到 Codex。
+- **iMBrace**（ChatGPT）——生产环境的 MCP 服务器（`https://app-gatewayv2.imbrace.co/mcp`），支持 OAuth 登录和组织选择，并包含同样的技能。
 
 ## 连接 MCP 服务器
 
-有两种登录方式，每个连接选一种：**OAuth**（在浏览器中登录，无需复制任何东西）和 **API key**（`api_...`）。
+有两种登录方式，每个连接选一种：**OAuth**（在浏览器中登录，无需复制任何东西）和 **API Key**（`api_...`）。
 
 <Aside type="note" title="哪些环境支持 OAuth">
-生产环境已支持 OAuth 登录。Sandbox 和本地部署的网关可能尚未支持；此时请使用 **API key**（[见下文](#api-key-instead)）。两种方式下技能都能正常工作。
+生产环境和 sandbox 已支持 OAuth 登录。本地部署的网关可能尚未支持；此时请使用 **API Key**（[见下文](#api-key-instead)）。两种方式下技能都能正常工作。
 
 检查网关：`GET <gateway>/.well-known/oauth-protected-resource/mcp` 在启用 OAuth 时返回 JSON，未启用时返回 404。
 </Aside>
@@ -114,9 +122,9 @@ claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
 - **切换组织或权限：** `/mcp` → `imbrace` → 清除认证（clear authentication），然后再次 **Authenticate** 并重新选择。
 - **撤销：** 在客户端中清除认证即可删除其保存的 token。访问 token 不会对照撤销列表检查，所以已签发的 token 在过期前（最多 1 小时）仍然有效。把某人移出组织或修改其角色会立即生效，因为网关在每次调用时都会检查成员身份和角色。
 
-### 改用 API key
+### 改用 API Key
 
-在网关尚未启用 OAuth、用于 CI 和无界面机器、或客户端不支持 OAuth 时，使用 API key。在 iMBrace Portal 的 **GovernCore → Generate External Token** 生成组织 key（`api_...`）（参见[获取 API Key](/zh-cn/guides/api-key/)），并自行把它放进环境变量 — 永远不要把 key 粘贴到聊天中或提交到代码库。
+在网关尚未启用 OAuth、用于 CI 和无界面机器、或客户端不支持 OAuth 时，使用 API Key。在 iMBrace 控制台的 **GovernCore → Generate External Token** 下，在你要连接的网关所在的同一环境中生成组织 key（`api_...`）（参见[获取 API Key](/guides/api-key/)），并自行把它放进环境变量 — 永远不要把 key 粘贴到聊天中或提交到代码库。
 
 在 Claude Code 中用 key 添加服务器；如果不想出现两个条目，请停用插件的 `imbrace` 服务器（或整个插件）：
 
@@ -125,7 +133,7 @@ claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp \
   --header "Authorization: Bearer $IMBRACE_API_KEY"
 ```
 
-API key 连接默认**只读**，除非 URL 带有 `?allowWrite=1`（创建和更新）或 `?allowDestructive=1`（还包括删除）。固定的 `Authorization` 头会关闭客户端的 OAuth 流程，所以每个连接只用一种方式。
+API Key 连接默认**只读**，除非 URL 带有 `?allowWrite=1`（创建和更新）或 `?allowDestructive=1`（还包括删除）。固定的 `Authorization` 头会关闭客户端的 OAuth 流程，所以每个连接只用一种方式。
 
 ## 其他 MCP 客户端
 
@@ -140,7 +148,7 @@ OAuth：
 claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp
 ```
 
-然后 `/mcp` → `imbrace` → **Authenticate**。使用 API key 时，请用[改用 API key](#api-key-instead)中的命令。
+然后 `/mcp` → `imbrace` → **Authenticate**。使用 API Key 时，请用[改用 API Key](#api-key-instead)中的命令。
 
 </TabItem>
 <TabItem label="Cursor">
@@ -155,7 +163,7 @@ claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp
 }
 ```
 
-API key：
+API Key：
 
 ```json
 {
@@ -178,14 +186,14 @@ API key：
 url = "https://app-gatewayv2.imbrace.co/mcp"
 ```
 
-OAuth：运行 `codex mcp login imbrace`（适用于支持 MCP OAuth 的 Codex 版本）。API key：改为在 `[mcp_servers.imbrace]` 下添加 `bearer_token_env_var = "IMBRACE_API_KEY"`。
+OAuth：运行 `codex mcp login imbrace`（适用于支持 MCP OAuth 的 Codex 版本）。API Key：改为在 `[mcp_servers.imbrace]` 下添加 `bearer_token_env_var = "IMBRACE_API_KEY"`。
 
 </TabItem>
 <TabItem label="Claude Desktop / claude.ai">
 
 OAuth：将 iMBrace 添加为**自定义连接器**（custom connector），参见 [Web、桌面和移动端的 Claude](#custom-connector)。
 
-使用 API key 时（仅 Claude Desktop），在 `claude_desktop_config.json` 中通过 `mcp-remote` 桥接，参见 [MCP 服务器](/zh-cn/mcp/overview/)。
+使用 API Key 时（仅 Claude Desktop），在 `claude_desktop_config.json` 中通过 `mcp-remote` 桥接，参见 [MCP 服务器](/mcp/overview/)。
 
 </TabItem>
 <TabItem label="仅支持 stdio 的客户端">
@@ -196,14 +204,14 @@ OAuth：将 iMBrace 添加为**自定义连接器**（custom connector），参�
 npx -y mcp-remote https://app-gatewayv2.imbrace.co/mcp
 ```
 
-API key：
+API Key：
 
 ```bash
 npx -y mcp-remote https://app-gatewayv2.imbrace.co/mcp \
   --header "Authorization: Bearer $IMBRACE_API_KEY"
 ```
 
-完全不用 URL：CLI 可以根据已保存的 profile 运行本地 stdio 服务器 — [`imbrace mcp`](/zh-cn/cli/commands/#mcp-server)。
+完全不用 URL：CLI 可以根据已保存的 profile 运行本地 stdio 服务器 — [`imbrace mcp`](/cli/commands/#mcp-server)。
 
 </TabItem>
 </Tabs>
@@ -212,7 +220,7 @@ npx -y mcp-remote https://app-gatewayv2.imbrace.co/mcp \
 
 ## Web、桌面和移动端的 Claude（自定义连接器）
 
-不使用 Claude Code 时，可以把 iMBrace 作为**自定义连接器**（custom connector）连接到 Claude——包括 claude.ai、Claude Desktop 和移动应用。这需要网关已启用 OAuth：自定义连接器无法发送 API key。
+不使用 Claude Code 时，可以把 iMBrace 作为**自定义连接器**（custom connector）连接到 Claude——包括 claude.ai、Claude Desktop 和移动应用。这需要网关已启用 OAuth：自定义连接器无法发送 API Key。
 
 1. 打开 **Settings → Connectors**，选择 **Add custom connector**。如果是 Team 或 Enterprise 套餐，需要由 Owner 先在组织的连接器设置中添加，成员再在自己的设置中连接。
 2. 按环境命名，例如 `iMBrace` 或 `iMBrace (sandbox)`，并粘贴[选择环境](#environments)中的 MCP URL。高级设置中的 OAuth client ID 和 secret 留空：Claude 会自行向 iMBrace 注册。
@@ -227,16 +235,16 @@ npx -y mcp-remote https://app-gatewayv2.imbrace.co/mcp \
 
 | 现象 | 原因 | 解决方法 |
 |---|---|---|
-| `/mcp` 显示 `imbrace` 失败：*Dynamic Client Registration rejected (HTTP 404)* … `Cannot POST /register` | 该网关未启用 OAuth，无法开始登录 | 停用插件的 `imbrace` 服务器，[改用 API key 连接](#api-key-instead) |
+| `/mcp` 显示 `imbrace` 失败：*Dynamic Client Registration rejected (HTTP 404)* … `Cannot POST /register` | 该网关未启用 OAuth，无法开始登录 | 停用插件的 `imbrace` 服务器，[改用 API Key 连接](#api-key-instead) |
 | `401` 并带有 `invalid_token` | 未登录，或登录已过期 | `/mcp` → `imbrace` → 清除认证，然后再次 **Authenticate** |
-| 使用 API key 时出现 `401` | key 错误、已过期、属于其他环境或为空 | 检查 key 和网关主机名 |
+| 使用 API Key 时出现 `401` | key 错误、已过期、属于其他环境或为空 | 检查 key 和网关主机名 |
 | `403` | 你在该组织中的角色缺少相应权限 | 联系组织管理员 |
 | `402` `plan_feature_unavailable`（*MCP access is not included in your plan*） | 该组织的套餐不包含 MCP 访问权限 | 请 iMBrace 管理员为该套餐开启 MCP 访问，或重新 **Authenticate** 并选择套餐包含 MCP 的组织 |
-| 缺少写入或删除类工具，或提示 *tool not enabled* | OAuth：授权中没有 `imbrace.write` / `imbrace.delete`。API key：URL 中没有 `?allowWrite=1` / `?allowDestructive=1`。或者 `?services=` / `?tags=` 过滤排除了该工具 | 重新认证并授予写（或删除）权限，或修正 URL |
-| 自定义连接器无法连接 | 网关未启用 OAuth，或无法从互联网访问 | 检查 `<gateway>/.well-known/oauth-protected-resource/mcp`。改用已启用 OAuth 的网关，或在 Claude Code 中使用 API key |
+| 缺少写入或删除类工具，或提示 *tool not enabled* | OAuth：授权中没有 `imbrace.write` / `imbrace.delete`。API Key：URL 中没有 `?allowWrite=1` / `?allowDestructive=1`。或者 `?services=` / `?tags=` 过滤排除了该工具 | 重新认证并授予写（或删除）权限，或修正 URL |
+| 自定义连接器无法连接 | 网关未启用 OAuth，或无法从互联网访问 | 检查 `<gateway>/.well-known/oauth-protected-resource/mcp`。改用已启用 OAuth 的网关，或在 Claude Code 中使用 API Key |
 
 ## 支持
 
 在工具包的 [GitHub Issues](https://github.com/imbrace-co/imbrace-agent-toolkit/issues) 中报告问题和提问。
 
-MCP 服务器由 iMBrace Limited 运营。调用以你登录的 iMBrace 用户和组织（或你的 API key）身份运行，受 [iMBrace 隐私政策](https://www.imbrace.co/privacy-policy/)和[条款](https://www.imbrace.co/terms-and-conditions/)约束。技能只会建议命令和代码；你运行它们时，会调用 iMBrace 的服务（以及用于安装 SDK 和 CLI 的 npm 或 PyPI），完整列表见插件 README 的 [Network and data](https://github.com/imbrace-co/imbrace-agent-toolkit/blob/main/plugins/imbrace-developer/README.md#network-and-data) 部分。
+MCP 服务器由 iMBrace Limited 运营。调用以你登录的 iMBrace 用户和组织（或你的 API Key）身份运行，受 [iMBrace 隐私政策](https://www.imbrace.co/privacy-policy/)和[条款](https://www.imbrace.co/terms-and-conditions/)约束。技能只会建议命令和代码；你运行它们时，会调用 iMBrace 的服务（以及用于安装 SDK 和 CLI 的 npm 或 PyPI），完整列表见插件 README 的 [Network and data](https://github.com/imbrace-co/imbrace-agent-toolkit/blob/main/plugins/imbrace-developer/README.md#network-and-data) 部分。

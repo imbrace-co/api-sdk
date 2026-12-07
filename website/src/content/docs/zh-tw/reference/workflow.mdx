@@ -78,6 +78,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | `updated` | string | ISO 8601 更新時間戳 |
 | `projectId` | string | 專案 ID |
 | `name` | string? | 伺服器名稱 |
+| `token` | string? | 用於伺服器 SSE URL 的密鑰 |
+| `tools` | McpServerTool[]? | 提供的工具：`{ type: "PIECE", toolName, pieceMetadata }` 或 `{ type: "FLOW", toolName, flowId }` |
+
+### 分頁
+
+列表方法會傳回 `{ data, next, previous }`。將 `next` 的值作為 `cursor` 傳回即可取得下一頁。Python 列表方法預設 `limit=10`。
 
 ---
 
@@ -89,18 +95,38 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |--------|-----------|--------|------|
 | 列出流程 | `listFlows` | `list_flows` | 分頁的流程列表 |
 | 取得流程 | `getFlow` | `get_flow` | 依 ID 取得單一流程 |
-| 建立流程 | `createFlow` | `create_flow` | 建立新流程 |
+| 建立流程 | `createFlow` | `create_flow` | 建立新流程（TypeScript 中 `projectId` 為選填，Python 中 `project_id` 為必填） |
 | 刪除流程 | `deleteFlow` | `delete_flow` | 刪除流程 |
 | 套用流程操作 | `applyFlowOperation` | `apply_flow_operation` | 對流程套用操作（例如發佈、啟用） |
+| 建構流程 | `buildFlow` | — | 一次呼叫建立帶有觸發器與（巢狀）步驟的流程；會自動填入 `propertySettings` 與步驟位置 |
+| 新增步驟 | `addSteps` | — | 以同樣的自動填入方式，將步驟附加到現有流程 |
 | 觸發流程 | `triggerFlow` | `trigger_flow` | 非同步觸發流程 |
 | 同步觸發流程 | `triggerFlowSync` | `trigger_flow_sync` | 觸發流程並等待結果 |
+| 解析專案 ID | `resolveProjectId` | `resolve_project_id` | 組織的工作流程專案 ID（會快取） |
+| 頻道自動化 | `listChannelAutomation` | `list_channel_automation` | 頻道自動化工作流程，可依 `channelType` / `channel_type` 篩選 |
 
 ### 流程執行紀錄
 
 | 方法 | TypeScript | Python | 說明 |
 |--------|-----------|--------|------|
-| 列出執行紀錄 | `listRuns` | `list_runs` | 列出執行歷史 |
+| 列出執行紀錄 | `listRuns` | `list_runs` | 列出執行歷史（TypeScript 另可依 `tags`、`createdAfter`、`createdBefore` 篩選） |
 | 取得執行紀錄 | `getRun` | `get_run` | 依 ID 取得單一執行 |
+
+### Pieces 與觸發器
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
+| 列出 pieces | `listPieces` | `list_pieces` | 可用的整合（pieces） |
+| 觸發器執行狀態 | `getTriggerRunStatus` | `get_trigger_run_status` | 每個 piece 每日的成功與失敗次數 |
+| 測試觸發器 | `testTrigger` | `test_trigger` | 執行觸發器測試 |
+
+### 資料表
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
+| 列出資料表 | `listTables` | `list_tables` | 列出工作流程資料表 |
+| 取得資料表 | `getTable` | `get_table` | 依 ID 取得資料表 |
+| 列出紀錄 | `listRecords` | `list_records` | 資料表的紀錄（`tableId` / `table_id` 為必填） |
 
 ### 資料夾
 
@@ -125,11 +151,19 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 方法 | TypeScript | Python | 說明 |
 |--------|-----------|--------|------|
-| 列出 MCP 伺服器 | `listMcpServers` | `list_mcp_servers` | 列出 MCP 伺服器 |
+| 列出 MCP 伺服器 | `listMcpServers` | `list_mcp_servers` | 列出 MCP 伺服器；省略專案 ID 時會自動解析 |
 | 取得 MCP 伺服器 | `getMcpServer` | `get_mcp_server` | 依 ID 取得伺服器 |
-| 建立 MCP 伺服器 | `createMcpServer` | `create_mcp_server` | 註冊新的 MCP 伺服器 |
+| 建立 MCP 伺服器 | `createMcpServer` | `create_mcp_server` | 註冊新的 MCP 伺服器；省略 `projectId` 時會自動解析 |
+| 更新 MCP 伺服器 | `updateMcpServer` | `update_mcp_server` | 重新命名伺服器，或取代其完整的 `tools` 清單 |
 | 刪除 MCP 伺服器 | `deleteMcpServer` | `delete_mcp_server` | 移除伺服器 |
 | 輪替權杖 | `rotateMcpToken` | `rotate_mcp_token` | 輪替伺服器的驗證權杖 |
+
+### 使用者邀請
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
+| 列出邀請 | `listInvitations` | `list_invitations` | `type` 為必填：`"PLATFORM"` 或 `"PROJECT"` |
+| 刪除邀請 | `deleteInvitation` | `delete_invitation` | 刪除邀請 |
 
 ---
 
@@ -270,18 +304,16 @@ conn = client.workflows.upsert_connection({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const server = await client.workflows.createMcpServer({
-  name: "My MCP Server",
-  projectId: "project_id",
-});
+// projectId 為選填：省略時 SDK 會解析組織的專案
+const server = await client.workflows.createMcpServer({ name: "My MCP Server" });
+console.log(server.id, server.token);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-server = client.workflows.create_mcp_server({
-    "name": "My MCP Server",
-    "projectId": "project_id",
-})
+# "projectId" 為選填：省略時 SDK 會解析組織的專案
+server = client.workflows.create_mcp_server({"name": "My MCP Server"})
+print(server["id"], server.get("token"))
 ```
 </TabItem>
 </Tabs>

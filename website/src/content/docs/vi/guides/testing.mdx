@@ -15,12 +15,13 @@ cd py
 pip install -e ".[dev]"
 ```
 
-Tạo `py/.env` (chỉ cần cho integration tests):
+Tạo `py/.env` (chỉ cần cho integration tests). Integration tests chạy trên môi trường `develop` (nội bộ iMBrace, cần VPN), nên API key phải là key được cấp trên `develop`:
 
 ```env
 IMBRACE_API_KEY=api_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
+IMBRACE_GATEWAY_URL=https://app-gateway.dev.imbrace.co
 IMBRACE_ORGANIZATION_ID=org_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+# tùy chọn, cho các test access token: IMBRACE_ACCESS_TOKEN=acc_...
 ```
 
 ### TypeScript SDK
@@ -117,11 +118,13 @@ npx vitest run tests/unit/resources/contacts.test.ts
 npm run test:watch
 ```
 
-### Chạy Tất cả (Unit + Local Tests)
+### Chạy mọi file test
 
 ```bash
 npm run test:all
 ```
+
+`test:all` là `vitest run` trên toàn bộ thư mục `ts/`, nên nó cũng chạy cả `ts/__tests__/`. Để chỉ chạy bộ unit test, hãy dùng `npm test`.
 
 > Integration test cho TypeScript hiện chưa có — xem [`py/tests/integration/`](https://github.com/imbrace-co/api-sdk/tree/main/py/tests/integration) để kiểm tra với API thật, hoặc [`test/test-local-pkg/ts/`](https://github.com/imbrace-co/api-sdk/tree/main/test/test-local-pkg/ts) để có các script kiểm thử thủ công với API thật.
 

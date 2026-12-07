@@ -16,27 +16,45 @@ For the full SDK reference see [SDK Overview](/sdk/overview/).
 | `data-board list` | `client.boards.list()` |
 | `data-board create` | `client.boards.create(body)` |
 | `data-board create-field <boardId>` | `client.boards.createField(boardId, body)` |
-| `data-board create-item <boardId>` | `client.boards.createItem(boardId, body)` |
-| `data-board list-items` | `client.boards.listItems(boardId, params)` or `client.boards.search(boardId, { q })` |
-| `data-board update-item <boardId> <itemId>` | `client.boards.updateItem(boardId, itemId, body)` |
+| `data-board create-item <boardId>` | `client.boards.createItem(boardId, body)` (interactive mode reads the fields with `client.boards.get(boardId)`) |
+| `data-board list-items` | `client.boards.listItems(boardId, params)` or `client.boards.search(boardId, { q, limit })` |
+| `data-board update-item <boardId> <itemId>` | `client.boards.updateItem(boardId, itemId, body)` (interactive mode reads the fields with `client.boards.get(boardId)`) |
 | `data-board delete-item <boardId> <itemId>` | `client.boards.deleteItem(boardId, itemId)` |
 | `data-board export-csv` | `client.boards.exportCsv(boardId)` |
 
 ---
 
-## AI Agent — `client.agent`, `client.chatAi`, `client.ai`, `client.boards`
-
-Most AI Agent commands use the `client.agent` resource (use-case management). Updates additionally use `client.chatAi`.
+## DataIQ v2 — `client.dataiq`
 
 | CLI Command | SDK Method |
 |---|---|
-| `ai-agent list` | `client.agent.list()` |
-| `ai-agent get <id>` | `client.agent.get(id)` |
+| `dataiq health` | `client.dataiq.health()` + `client.dataiq.routing()` |
+| `dataiq boards list` / `get` / `create` / `delete` | `client.dataiq.boards.list()` / `.get()` / `.create()` / `.delete()` |
+| `dataiq fields add <boardId>` | `client.dataiq.fields.add(...)` |
+| `dataiq items list <boardId>` | `client.dataiq.items.list(...)` (+ `client.dataiq.boards.get()` to resolve field names) |
+| `dataiq items query <boardId>` | `client.dataiq.items.query(...)` (+ `client.dataiq.boards.get()`) |
+| `dataiq items create` / `update` | `client.dataiq.items.create(...)` / `.update(...)` (+ `client.dataiq.boards.get()`) |
+| `dataiq items delete` | `client.dataiq.items.delete(...)`, or `client.dataiq.items.deleteMany(...)` for several IDs |
+| `dataiq sql schema` | `client.dataiq.sql.schema(...)`, or `client.dataiq.sql.boardSchema(...)` with `--board-id` |
+| `dataiq sql run` | `client.dataiq.sql.run(...)`, or `client.dataiq.sql.runOnBoard(...)` with `--board-id` |
+| `dataiq runs list` / `values` / `confirm` / `reject` | `client.dataiq.runs.list()` / `.values()` / `.confirm()` / `.reject()` |
+| `dataiq sources list` | `client.dataiq.sources.list(...)` |
+
+---
+
+## AI Agent — `client.agent`, `client.chatAi`, `client.ai`, `client.boards`
+
+AI Agent commands use the `client.agent` resource (use cases: the agent's card and its assistant). Updates additionally read and write the assistant through `client.chatAi`.
+
+| CLI Command | SDK Method |
+|---|---|
+| `ai-agent list` | `client.agent.listUseCases()` |
+| `ai-agent get <id>` | `client.agent.getUseCase(id)` |
 | `ai-agent create` | `client.agent.createUseCase(body)` |
-| `ai-agent update <id>` | `client.agent.updateUseCase(id, body)` + `client.chatAi.updateAiAgent(assistantId, body)` |
-| `ai-agent delete <id>` | `client.agent.delete(id)` |
-| `ai-agent list-providers` | `client.ai.listProviders()` |
-| `ai-agent list-models --provider-id <id>` | `client.ai.listProviders()` (filtered in-memory) |
+| `ai-agent update <id>` | `client.agent.getUseCase(id)` + `client.chatAi.getAiAgent(assistantId)` + `client.chatAi.updateAiAgent(assistantId, body)` + `client.agent.updateUseCase(id, body)` |
+| `ai-agent delete <id>` | `client.agent.deleteUseCase(id)` |
+| `ai-agent list-providers` | `client.ai.listProviders({ includeSystem: false })` + `client.ai.getLlmModels()` (the `system` row) |
+| `ai-agent list-models --provider-id <id>` | `client.ai.getLlmModels()` for `system`, else `client.ai.listProviders()` (filtered in-memory) |
 | `ai-agent list-folders` | `client.boards.searchFolders(query)` |
 | `ai-agent list-files --folder-id <id>` | `client.boards.searchFiles({ folderId })` |
 
@@ -62,10 +80,10 @@ Orchestrator is a special AI Agent with `agent_type: "team_lead"`. Uses the same
 
 | CLI Command | SDK Method |
 |---|---|
-| `orchestrator list` | `client.agent.list()` |
-| `orchestrator get <id>` | `client.agent.get(id)` |
-| `orchestrator create` | `client.agent.createUseCase(body)` + `client.chatAi.updateAiAgent(assistantId, body)` |
-| `orchestrator delete <id>` | `client.agent.delete(id)` |
+| `orchestrator list` | `client.agent.listUseCases()` (filtered to `agent_type: "team_lead"`) |
+| `orchestrator get <id>` | `client.agent.getUseCase(id)` + `client.chatAi.getAiAgent(assistantId)` |
+| `orchestrator create` | `client.agent.createUseCase(body)` + `client.chatAi.getAiAgent(assistantId)` + `client.chatAi.updateAiAgent(assistantId, body)` |
+| `orchestrator delete <id>` | `client.agent.deleteUseCase(id)` |
 
 ---
 
@@ -76,7 +94,7 @@ Orchestrator is a special AI Agent with `agent_type: "team_lead"`. Uses the same
 | `guardrail list` | `client.ai.listGuardrails()` |
 | `guardrail get <id>` | `client.ai.getGuardrail(id)` |
 | `guardrail create` | `client.ai.createGuardrail(body)` (+ `client.account.getAccount()` to resolve org ID) |
-| `guardrail update <id>` | `client.ai.updateGuardrail(id, body)` |
+| `guardrail update <id>` | `client.ai.getGuardrail(id)` + `client.ai.updateGuardrail(id, body)` (merged, because the backend `PUT` replaces the whole guardrail) |
 | `guardrail delete <id>` | `client.ai.deleteGuardrail(id)` |
 
 ---
@@ -87,7 +105,7 @@ Orchestrator is a special AI Agent with `agent_type: "team_lead"`. Uses the same
 |---|---|
 | `workflow list` | `client.workflows.listFlows(params)` |
 | `workflow get <id>` | `client.workflows.getFlow(id)` |
-| `workflow create` | `client.workflows.createFlow(body)` |
+| `workflow create` | `client.workflows.createFlow(body)` (+ `client.workflows.resolveProjectId()` without `--project-id`) |
 | `workflow delete <id>` | `client.workflows.deleteFlow(id)` |
 | `workflow move <id>` | `client.workflows.applyFlowOperation(id, CHANGE_FOLDER)` |
 | `workflow publish <id>` | `client.workflows.applyFlowOperation(id, LOCK_AND_PUBLISH)` |
@@ -97,19 +115,19 @@ Orchestrator is a special AI Agent with `agent_type: "team_lead"`. Uses the same
 | `workflow runs` | `client.workflows.listRuns()` |
 | `workflow run-detail <runId>` | `client.workflows.getRun(runId)` |
 | `workflow node list <id>` | `client.workflows.getFlow(id)` (parsed) |
-| `workflow node add <id>` | `client.workflows.applyFlowOperation(id, ADD_ACTION / UPDATE_TRIGGER)` |
-| `workflow node update <id> <node>` | `client.workflows.applyFlowOperation(id, UPDATE_ACTION)` |
+| `workflow node add <id>` | `client.api.workflow.getPiece({ name })` (piece version) + `client.workflows.getFlow(id)` + `client.workflows.applyFlowOperation(id, ADD_ACTION / UPDATE_TRIGGER)` |
+| `workflow node update <id> <node>` | `client.workflows.getFlow(id)` + `client.workflows.applyFlowOperation(id, UPDATE_ACTION / UPDATE_TRIGGER)` |
 | `workflow node delete <id> <node>` | `client.workflows.applyFlowOperation(id, DELETE_ACTION)` |
 | `workflow node add-raw <id>` | `client.workflows.applyFlowOperation(id, body)` |
 | `workflow piece list` | `client.workflows.listPieces()` |
-| `workflow piece detail <pieceName>` | Direct HTTP: `GET /activepieces/v1/pieces/{pieceName}` via `gatewayFetch()` |
+| `workflow piece detail <pieceName>` | `client.api.workflow.getPiece({ name })` |
 | `workflow conn list` | `client.workflows.listConnections()` |
 | `workflow conn get <connId>` | `client.workflows.getConnection(connId)` |
-| `workflow conn create` | `client.workflows.upsertConnection(body)` |
+| `workflow conn create` | `client.workflows.resolveProjectId()` + `client.workflows.upsertConnection(body)` |
 | `workflow conn delete <id>` | `client.workflows.deleteConnection(id)` |
 | `workflow folder list` | `client.workflows.listFolders()` |
 | `workflow folder get <id>` | `client.workflows.getFolder(id)` |
-| `workflow folder create` | `client.workflows.createFolder(body)` |
+| `workflow folder create` | `client.workflows.createFolder(body)` (+ `client.workflows.resolveProjectId()` without `--project-id`) |
 | `workflow folder update <id>` | `client.workflows.updateFolder(id, body)` |
 | `workflow folder delete <id>` | `client.workflows.deleteFolder(id)` |
 | `workflow mcp list` | `client.workflows.listMcpServers()` |
@@ -117,3 +135,13 @@ Orchestrator is a special AI Agent with `agent_type: "team_lead"`. Uses the same
 | `workflow mcp create` | `client.workflows.createMcpServer(body)` |
 | `workflow mcp delete <id>` | `client.workflows.deleteMcpServer(id)` |
 | `workflow mcp rotate-token <id>` | `client.workflows.rotateMcpToken(id)` |
+
+---
+
+## MCP server and sign-in
+
+| CLI Command | SDK Method |
+|---|---|
+| `mcp` | Each tool calls `client.api.<service>.<operationId>(args)` from the SDK's `OPERATIONS` registry; the `aiAgent_*` tools call `client.agent`, `client.chatAi` and `client.ai` |
+| `login --api-key` / `profile create` | `client.boards.list()` (checks the key before it is saved) |
+| `login --email --password` | `client.login(email, password)` + `client.selectOrganization(orgId)` |

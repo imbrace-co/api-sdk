@@ -33,31 +33,40 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | Method | TypeScript | Python | Description |
 |--------|-----------|--------|-------------|
-| List | `list` | `list` | Paginated list of conversations |
-| Get | `get` | `get` | Get a conversation by internal ID |
-| Get by conversation ID | `getByConversationId` | — | Get by the public conversation ID |
-| Search | `search` | `search` | Full-text search within a business unit |
-| Get views count | `getViewsCount` | `get_views_count` | Count conversations per view/status |
-| Create | `create` | `create` | Create a new conversation |
+| List | `list` | `list` | Paginated list of a business unit's conversations — see [list](#list--list) |
+| Get | `get` | `get` | Get a conversation by internal ID (`/team_conversations/:id`) |
+| Get conversation | `getConversation` | `get_conversation` | Same record through the `/conversations/:id` alias |
+| Get by conversation ID | `getByConversationId` | `get_by_conversation_id` | Legacy lookup. TypeScript sends `type=conversation_id&q=<id>` and Python sends `conversationId=<id>`; both return a page (`data`), not a single conversation |
+| Search | `search` | `search` | Full-text search (`businessUnitId` / `business_unit_id`, `q`, `limit`, `skip`) |
+| Get views count | `getViewsCount` | `get_views_count` | Count conversations per view; pass a business unit ID for the business-unit-scoped (v2) counts |
+| Get outstanding | `getOutstanding` | `get_outstanding` | Outstanding conversations of a business unit |
+| Create | `create` | `create` | Create a new conversation (Python takes no body) — see [create](#create--create) |
 | Join | `join` | `join` | Join a conversation as a team member |
+| Join request | `joinRequest` | `join_request` | Ask to join a conversation |
 | Leave | `leave` | `leave` | Leave a conversation |
 | Update status | `updateStatus` | `update_status` | Change the conversation status |
-| Update name | `updateName` | — | Rename a conversation |
-| Init video call | `initVideoCall` | — | Start a video call in a conversation |
-| Assign team member | `assignTeamMember` | — | Assign a team member to the conversation |
-| Remove team member | `removeTeamMember` | — | Remove a team member |
-| Get invitable users | `getInvitableUsers` | — | List users that can be invited |
+| Update name | `updateName` | `update_name` | Rename a conversation |
+| Init video call | `initVideoCall` | `init_video_call` | Start a video call in a conversation |
+| Assign team member | `assignTeamMember` | `assign_team_member` | Assign a team member to the conversation |
+| Remove team member | `removeTeamMember` | `remove_team_member` | Remove a team member |
+| Get invitable users | `getInvitableUsers` | `get_invitable_users` | List users that can be invited |
 
 ---
 
 ## list / list
 
+`list` reads `GET /v2/team_conversations`, which is scoped to one business unit: pass `type: "business_unit_id"` and the business unit ID as `q`.
+
+:::caution
+The service also requires `channel_types` on this route and returns an empty page without it; neither SDK's `list` sends it. In Python, calling `list()` with no arguments requests `/v1/conversations`, which the service does not serve. For an organization-wide list in TypeScript, use the generated client: `client.api.channel.listConversations({ status: "open", limit: 20 })`.
+:::
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const page = await client.conversations.list({
-  type: "open",
-  q: "billing",
+  type: "business_unit_id",
+  q: "bu_id",
   limit: 20,
   skip: 0,
 });
@@ -68,7 +77,7 @@ for (const conv of page.data) {
 </TabItem>
 <TabItem label="Python">
 ```python
-page = client.conversations.list(type="open", q="billing", limit=20, skip=0)
+page = client.conversations.list(type="business_unit_id", q="bu_id", limit=20, skip=0)
 for conv in page.get("data", []):
     print(conv["id"], conv.get("name"), conv.get("status"))
 ```
@@ -103,6 +112,8 @@ results = client.conversations.search(
 ---
 
 ## create / create
+
+Both SDKs post to `/v1/conversations`, a route the current channel-service does not serve; conversations are normally created when a contact sends a message to a channel. The Python method takes no arguments.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -164,7 +175,7 @@ client.conversations.update_status({
 
 ---
 
-## assignTeamMember
+## assignTeamMember / assign_team_member
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -177,7 +188,10 @@ await client.conversations.assignTeamMember({
 </TabItem>
 <TabItem label="Python">
 ```python
-# Not available in Python SDK
+client.conversations.assign_team_member({
+    "conversation_id": "conversation_id",
+    "user_id": "agent_user_id",
+})
 ```
 </TabItem>
 </Tabs>
@@ -201,18 +215,24 @@ client.conversations.leave({"conversation_id": "conversation_id"})
 
 ---
 
-## getByConversationId
+## getByConversationId / get_by_conversation_id
+
+A legacy lookup that returns a page of conversations (`data`), not a single object. The two SDKs send different query parameters (see the methods table), so check the result before relying on it.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const conversation = await client.conversations.getByConversationId("public_conversation_id");
-console.log(conversation.id, conversation.status);
+const result: any = await client.conversations.getByConversationId("public_conversation_id");
+for (const conv of result.data ?? []) {
+  console.log(conv.id, conv.status);
+}
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-# Not available in Python SDK
+result = client.conversations.get_by_conversation_id("public_conversation_id")
+for conv in result.get("data", []):
+    print(conv["id"], conv.get("status"))
 ```
 </TabItem>
 </Tabs>
@@ -221,24 +241,28 @@ console.log(conversation.id, conversation.status);
 
 ## getViewsCount / get_views_count
 
+With no argument, returns the organization-wide counts per view. Pass a business unit ID for that unit's counts.
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const counts = await client.conversations.getViewsCount({ type: "open" });
-console.log(counts);
+const counts = await client.conversations.getViewsCount();
+const buCounts = await client.conversations.getViewsCount({ businessUnitId: "bu_id" });
+console.log(counts, buCounts);
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-counts = client.conversations.get_views_count(type="open")
-print(counts)
+counts = client.conversations.get_views_count()
+bu_counts = client.conversations.get_views_count(business_unit_id="bu_id")
+print(counts, bu_counts)
 ```
 </TabItem>
 </Tabs>
 
 ---
 
-## updateName
+## updateName / update_name
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -251,14 +275,17 @@ await client.conversations.updateName({
 </TabItem>
 <TabItem label="Python">
 ```python
-# Not available in Python SDK
+client.conversations.update_name({
+    "conversation_id": "conversation_id",
+    "name": "VIP Support Thread",
+})
 ```
 </TabItem>
 </Tabs>
 
 ---
 
-## removeTeamMember
+## removeTeamMember / remove_team_member
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -271,14 +298,17 @@ await client.conversations.removeTeamMember({
 </TabItem>
 <TabItem label="Python">
 ```python
-# Not available in Python SDK
+client.conversations.remove_team_member({
+    "conversation_id": "conversation_id",
+    "user_id": "agent_user_id",
+})
 ```
 </TabItem>
 </Tabs>
 
 ---
 
-## getInvitableUsers
+## getInvitableUsers / get_invitable_users
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -291,14 +321,15 @@ for (const u of users) {
 </TabItem>
 <TabItem label="Python">
 ```python
-# Not available in Python SDK
+users = client.conversations.get_invitable_users("conversation_id")
+print(users)
 ```
 </TabItem>
 </Tabs>
 
 ---
 
-## initVideoCall
+## initVideoCall / init_video_call
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -311,7 +342,8 @@ console.log(result.conversation);
 </TabItem>
 <TabItem label="Python">
 ```python
-# Not available in Python SDK
+result = client.conversations.init_video_call({"conversation_id": "conversation_id"})
+print(result.get("conversation"))
 ```
 </TabItem>
 </Tabs>
