@@ -14,9 +14,7 @@ Hướng dẫn này bao gồm mọi thứ bạn cần để đi từ số không
 | Yêu cầu | Phiên bản tối thiểu |
 | ----------- | --------------- |
 | Node.js     | 18.0.0+         |
-| npm         | 8.0.0+          |
 | Python      | 3.9+            |
-| pip         | 23.0+           |
 
 ---
 
@@ -35,7 +33,7 @@ yarn add @imbrace/sdk
 pnpm add @imbrace/sdk
 ```
 
-**Monorepo / phát triển cục bộ:**
+**Phát triển chính SDK** (từ một bản clone của [github.com/imbrace-co/api-sdk](https://github.com/imbrace-co/api-sdk)):
 
 ```bash
 # Bước 1 — cài đặt phụ thuộc và xây dựng
@@ -71,7 +69,7 @@ pip install imbrace
 uv add imbrace
 ```
 
-**Monorepo / phát triển cục bộ (chế độ editable):**
+**Phát triển chính SDK (chế độ editable, từ một bản clone của repo):**
 
 ```bash
 cd py
@@ -94,26 +92,43 @@ print("SDK loaded:", ImbraceClient)
 
 ### Môi trường
 
-| Tên       | URL Gateway                             | Sử dụng khi           |
-| --------- | --------------------------------------- | --------------------- |
-| `develop` | `https://app-gateway.dev.imbrace.co`    | Phát triển nội bộ     |
-| `sandbox` | `https://app-gateway.sandbox.imbrace.co`| Kiểm thử tích hợp     |
-| `cloud`   | `https://app-gatewayv2.imbrace.co`      | Production (mặc định). Tên cũ: `stable`, `prodv2` |
+| Tên       | URL Gateway                             | Dashboard                     | Sử dụng khi           |
+| --------- | --------------------------------------- | ----------------------------- | --------------------- |
+| `cloud`   | `https://app-gatewayv2.imbrace.co`      | `https://cloud.imbrace.co`    | Production (mặc định). Tên cũ: `stable`, `prodv2` |
+| `sandbox` | `https://app-gateway.sandbox.imbrace.co`| `https://sandbox.imbrace.co`  | Dùng thử, kiểm thử tích hợp |
+| `develop` | `https://app-gateway.dev.imbrace.co`    | `https://webapp.dev.imbrace.co` | Chỉ dành cho phát triển nội bộ của iMBrace |
 
-Chuyển đổi môi trường qua tùy chọn constructor `env`, hoặc ghi đè URL trực tiếp bằng `baseUrl`:
+Mỗi môi trường có tài khoản, tổ chức và API key riêng: key chỉ hoạt động trên môi trường đã cấp ra nó.
+
+<Aside>
+  Tên `cloud` có từ TypeScript SDK 1.10.0 và Python SDK 1.7.0. Các phiên bản cũ hơn chỉ biết `stable` (hoặc `prodv2`), hai tên này vẫn hoạt động và trỏ tới cùng một gateway. CLI cũng gọi môi trường này là `stable`.
+</Aside>
+
+Chuyển đổi môi trường qua tùy chọn constructor `env`. Với gateway on-premise hoặc gateway của khách hàng, hãy truyền URL của gateway đó (`baseUrl` trong TypeScript, `base_url` trong Python):
 
 <Tabs>
   <TabItem label="TypeScript">
 
 ```typescript
-const client = new ImbraceClient({ env: "sandbox" });
+import { ImbraceClient } from "@imbrace/sdk";
+
+const client = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY, env: "sandbox" });
+
+// Gateway on-premise / của khách hàng
+const onPrem = new ImbraceClient({ apiKey: process.env.IMBRACE_API_KEY, baseUrl: "https://app-gateway.example.com" });
 ```
 
   </TabItem>
   <TabItem label="Python">
 
 ```python
-client = ImbraceClient(env="sandbox")
+import os
+from imbrace import ImbraceClient
+
+client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], env="sandbox")
+
+# Gateway on-premise / của khách hàng
+on_prem = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], base_url="https://app-gateway.example.com")
 ```
 
   </TabItem>
@@ -128,20 +143,20 @@ client = ImbraceClient(env="sandbox")
 SDK không tự động đọc biến môi trường — bạn truyền thông tin xác thực trực tiếp vào constructor. Tệp `.env` là một quy ước người dùng để lưu trữ bí mật; sử dụng `dotenv` hoặc trình tải env của framework để đọc chúng.
 
 ```env
-# Thông tin xác thực
-IMBRACE_API_KEY=your_api_key_here
-IMBRACE_ACCESS_TOKEN=your_jwt_token_here
+# Thông tin xác thực: một API key (server, script, CI) hoặc access token của người dùng
+IMBRACE_API_KEY=api_your_key_here
+IMBRACE_ACCESS_TOKEN=acc_your_token_here
 
-# ID Tổ chức — được gửi với mọi yêu cầu
+# ID tổ chức: tùy chọn với hầu hết các lời gọi (API key đã xác định
+# tổ chức), cần cho AI agent và document AI
 IMBRACE_ORGANIZATION_ID=your_org_id_here
-
-# Tùy chọn: ghi đè URL gateway trực tiếp
-IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
 ```
+
+Hãy thêm `.env` vào `.gitignore` trước khi tạo tệp này, và không bao giờ commit một key.
 
 #### Lấy API Key
 
-Xem [Hướng dẫn lấy API Key](/guides/api-key) để biết hướng dẫn đầy đủ.
+Trong iMBrace dashboard: **GovernCore → Generate External Token**. Key chỉ hiển thị một lần. Xem [Hướng dẫn lấy API Key](/guides/api-key/) để biết chi tiết.
 
 ---
 
@@ -154,29 +169,30 @@ Xem [Hướng dẫn lấy API Key](/guides/api-key) để biết hướng dẫn 
 import { ImbraceClient } from "@imbrace/sdk";
 
 // Phía máy chủ — API Key
-const client = new ImbraceClient({
+const server = new ImbraceClient({
   apiKey:         process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn; cần cho AI agent và document AI
   env:            "cloud",
 });
 
-// Phía client — Access Token (ví dụ: từ lần đăng nhập trước, hoặc token bạn tự lưu)
-const client = new ImbraceClient({
+// Phía client — Access Token (một token acc_ từ lần đăng nhập trước, do ứng dụng của bạn lưu)
+const user = new ImbraceClient({
   accessToken: process.env.IMBRACE_ACCESS_TOKEN,
   env:         "cloud",
 });
 
-// Đăng nhập bằng mật khẩu (POST /v1/login/sign_in) — phổ biến nhất cho ứng dụng end-user.
-// Trả về { token: "login_acc_...", organizations: [...] } trong một lần gọi; chọn một
-// bằng selectOrganization() và SDK sẽ đổi sang acc_ token gắn với tổ chức đó.
+// Đăng nhập bằng mật khẩu (platform POST /v1/login/authenticate) — phổ biến nhất cho ứng dụng end-user.
+// Trả về một token login_acc_ ngắn hạn cùng danh sách tổ chức của người dùng trong một lần gọi;
+// selectOrganization() đổi token đó lấy token acc_ gắn với tổ chức.
 const anon = new ImbraceClient({ env: "cloud" });
-const { organizations } = await anon.login("user@example.com", "password");
-await anon.selectOrganization(organizations[0].id);
+const res = await anon.login("user@example.com", "password");
+const organizations = res.organizations as { organization_id: string; display_name: string }[];
+await anon.selectOrganization(organizations[0].organization_id);
 
 // Luồng đăng nhập OTP (thay thế — cho UX dùng email-OTP thay vì mật khẩu)
 await anon.requestOtp("user@example.com");
 await anon.loginWithOtp("user@example.com", "123456");
-// Token được lưu tự động trên client
+// Token được lưu tự động trên client; sau đó gọi selectOrganization() như ở trên
 ```
 
   </TabItem>
@@ -189,14 +205,14 @@ from imbrace import ImbraceClient
 # Phía máy chủ — API Key
 client = ImbraceClient(
     api_key=os.environ["IMBRACE_API_KEY"],
-    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn; cần cho AI agent và document AI
     env="cloud",
 )
 
-# Phía client — Access Token
+# Phía client — Access Token (một token acc_ từ lần đăng nhập trước)
 client = ImbraceClient(
-    access_token="eyJhbGci...",
-    organization_id="org_xxx",
+    access_token=os.environ["IMBRACE_ACCESS_TOKEN"],
+    env="cloud",
 )
 
 # Đăng nhập bằng mật khẩu (POST /platform/v1/login/authenticate) — phổ biến nhất cho ứng dụng end-user.
@@ -215,10 +231,11 @@ anon.login_with_otp("user@example.com", "123456")
   <TabItem label="Python (bất đồng bộ)">
 
 ```python
+import os
 from imbrace import AsyncImbraceClient
 
 async def main():
-    async with AsyncImbraceClient(api_key="api_...") as client:
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
         me = await client.platform.get_me()
         print(me)
 ```
@@ -234,7 +251,7 @@ async def main():
 # Cài đặt toàn cục
 npm install -g @imbrace/cli
 
-# Đăng nhập để bắt đầu
+# Đăng nhập (stable = iMBrace Cloud, mặc định; hoặc --env sandbox)
 imbrace login --api-key api_xxx...
 ```
 
@@ -251,6 +268,7 @@ Sử dụng khi một microservice chạy ở địa chỉ khác (ví dụ: dev 
 
 ```typescript
 const client = new ImbraceClient({
+  apiKey: process.env.IMBRACE_API_KEY,
   env: "develop",
   services: {
     aiAgent: "http://localhost:4000/ai-agent",
@@ -265,6 +283,7 @@ const client = new ImbraceClient({
 
 ```python
 client = ImbraceClient(
+    api_key=os.environ["IMBRACE_API_KEY"],
     env="develop",
     services={
         "ai_agent":       "http://localhost:4000/ai-agent",
@@ -284,11 +303,13 @@ Tất cả các key dịch vụ hợp lệ:
 | `gateway`            | `gateway`           | App Gateway                         |
 | `platform`           | `platform`          | Dịch vụ Platform                    |
 | `channel_service`    | `channelService`    | Dịch vụ Channel                     |
-| `data_board`         | `dataBoard`         | Data Board                          |
-| `backend`            | `backend`           | Monolith cũ (`/v1/backend`) — dùng cho đăng nhập xác thực, template và một số route chưa được tách ra |
+| `data_board`         | `dataBoard`         | Data Board (v1: boards, items, fields, KnowledgeHub) |
+| `data_board_v2`      | `dataBoardV2`       | DataIQ v2 (`client.dataiq`)         |
+| `backend`            | `backend`           | Backend cũ (`/v1/backend`) — một vài route board và workflow chưa được tách ra |
 | `ips`                | `ips`               | Dịch vụ IPS                         |
 | `ai`                 | `ai`                | Dịch vụ AI                          |
-| `marketplaces`       | `marketplaces`      | Dịch vụ Marketplace                 |
+| `marketplaces`       | `marketplaces`      | Dịch vụ Marketplace (v2)            |
+| —                    | `marketplacesV3`    | Marketplace v3 (mẫu use-case, `client.api.marketplace`) |
 | `file_service`       | `fileService`       | Dịch vụ File                        |
 | `message_suggestion` | `messageSuggestion` | Dịch vụ Message Suggestion          |
 | `predict`            | `predict`           | Dịch vụ Predict                     |
@@ -324,8 +345,8 @@ cd py && pip install -e ".[dev]"
 
 ##### `401 Unauthorized`
 
-API Key đã hết hạn hoặc không hợp lệ. Tạo key mới từ [Imbrace Dashboard](https://cloud.imbrace.co) hoặc xem [hướng dẫn API Key](/guides/api-key).
+API key đã hết hạn, không hợp lệ, hoặc được cấp bởi môi trường khác (key sandbox không hoạt động trên `cloud`). Tạo key mới trong dashboard của môi trường bạn gọi tới (**GovernCore → Generate External Token**) hoặc xem [hướng dẫn API Key](/guides/api-key/).
 
-##### `UserWarning: ImbraceClient: no credentials provided`
+##### Cảnh báo `No credentials provided`
 
-Không có `api_key` hoặc `access_token` nào được truyền. Nếu cố ý (ví dụ: luồng chỉ đăng nhập), bỏ qua cảnh báo này. Nếu không, hãy kiểm tra tệp `.env` của bạn.
+TypeScript ghi log `[ImbraceClient] No credentials provided`, Python phát `UserWarning: ImbraceClient: no credentials provided`: không có API key hoặc access token nào được truyền vào. SDK không đọc biến môi trường, nên bạn phải tự truyền chúng vào. Nếu cố ý (ví dụ: luồng chỉ đăng nhập), hãy bỏ qua cảnh báo này.

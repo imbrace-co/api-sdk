@@ -13,22 +13,26 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 <TabItem label="TypeScript">
 ```
 Error
-└── ImbraceError          (基礎 — 可捕捉所有 SDK 錯誤)
-    ├── AuthError          (401, 403 — 無效或過期的憑證)
-    ├── ApiError           (4xx/5xx — 請求被伺服器拒絕)
-    └── NetworkError       (逾時、連線拒絕、DNS 失敗)
+└── ImbraceError          (base — catch-all for SDK errors)
+    ├── AuthError          (401, 403 — invalid or expired credentials)
+    ├── ApiError           (4xx/5xx — request rejected by the server)
+    ├── NetworkError       (timeout, connection refused, DNS failure, aborted signal)
+    └── DataIqError        (client.dataiq only — code: disabled | plan_limit | read_only)
 ```
 </TabItem>
 <TabItem label="Python">
 ```
 Exception
-└── ImbraceError          (基礎 — 可捕捉所有 SDK 錯誤)
-    ├── AuthError          (401, 403 — 無效或過期的憑證)
-    ├── ApiError           (4xx/5xx — 請求被伺服器拒絕)
-    └── NetworkError       (逾時、連線拒絕、DNS 失敗)
+└── ImbraceError          (base — catch-all for SDK errors)
+    ├── AuthError          (401, 403 — invalid or expired credentials)
+    ├── ApiError           (4xx/5xx — request rejected by server)
+    ├── NetworkError       (timeout, connection refused, DNS failure)
+    └── DataIqError        (client.dataiq only — code: disabled | plan_limit | read_only)
 ```
 </TabItem>
 </Tabs>
+
+`ImbraceError` 本身會在送出任何請求之前就發現問題時拋出，例如呼叫的方法所對應的後端路由已停用（若有替代方法，訊息中會指出）。
 
 有關特定錯誤訊息和已知修復，請參閱[疑難排解](/guides/troubleshooting/)。
 
@@ -36,7 +40,7 @@ Exception
 
 ## AuthError
 
-當伺服器回傳 **401** 或 **403** 時拋出 — 憑證無效、過期或已被撤銷。
+當伺服器回傳 **401** 或 **403** 時拋出 — 憑證無效、過期、已被撤銷，或屬於其他環境。403 也可能表示缺少組織 id，或該憑證不得呼叫此路由；伺服器提供的原因在 TypeScript 中會附加在訊息後（`— server: ...`），在 Python 中則保留於 `e.status_code` / `e.body`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -85,7 +89,7 @@ try {
 } catch (e) {
   if (e instanceof ApiError) {
     console.error(`HTTP ${e.statusCode}: ${e.message}`);
-    // e.g. "HTTP 404: Contact not found"
+    // e.g. 'HTTP 404: [404] {"message":"Contact not found"}'
   }
 }
 ```
@@ -93,7 +97,7 @@ try {
 | 屬性 | 類型 | 說明 |
 | ------------ | -------- | ---------------------------------- |
 | `statusCode` | `number` | HTTP 狀態碼 |
-| `message` | `string` | 來自伺服器回應的錯誤訊息 |
+| `message` | `string` | `[statusCode]` 後接原始回應本文 |
 </TabItem>
 <TabItem label="Python">
 ```python
@@ -103,12 +107,13 @@ try:
     client.contacts.get("nonexistent_id")
 except ApiError as e:
     print(f"HTTP {e.status_code}: {e}")
-    # e.g. "HTTP 404: Contact not found"
+    # e.g. 'HTTP 404: [404] {"message":"Contact not found"}'
 ```
 
 | 屬性 | 類型 | 說明 |
 | ------------- | ----- | ---------------------------------- |
 | `status_code` | `int` | HTTP 狀態碼 |
+| `str(e)` | `str` | `[status_code]` 後接原始回應本文 |
 </TabItem>
 </Tabs>
 
@@ -141,7 +146,7 @@ try:
     client.platform.get_me()
 except NetworkError as e:
     print(f"Network error: {e}")
-    # e.g. "Network error or timeout: ConnectTimeout(...)"
+    # e.g. "Network error or timeout: timed out"
 ```
 </TabItem>
 </Tabs>
@@ -163,14 +168,16 @@ import {
   NetworkError,
 } from "@imbrace/sdk";
 
-try {
-  await client.platform.getMe();
-} catch (e) {
-  if (e instanceof AuthError) return handleAuthError(e);
-  if (e instanceof ApiError) return handleApiError(e);
-  if (e instanceof NetworkError) return handleNetworkError(e);
-  if (e instanceof ImbraceError) return handleUnknown(e);
-  throw e; // 重新拋出非 SDK 錯誤
+async function getMe(client: ImbraceClient) {
+  try {
+    return await client.platform.getMe();
+  } catch (e) {
+    if (e instanceof AuthError) return handleAuthError(e);
+    if (e instanceof ApiError) return handleApiError(e);
+    if (e instanceof NetworkError) return handleNetworkError(e);
+    if (e instanceof ImbraceError) return handleUnknown(e);
+    throw e; // 重新拋出非 SDK 錯誤
+  }
 }
 ```
 </TabItem>
@@ -231,6 +238,8 @@ const client = new ImbraceClient({
 | HTTP **401 / 403** | 不重試 — 立即拋出 `AuthError` |
 | HTTP **4xx**（其他） | 不重試 — 立即拋出 `ApiError` |
 
+POST 和 PATCH 在逾時、網路錯誤或 503 以外的 5xx 時不會重試：伺服器可能已經執行了它們。
+
 **退避：** 遇到 429/503 時，若伺服器回傳 `Retry-After` 標頭（秒數或 HTTP 日期），SDK 依其等待，最長 60 秒；更長的 `Retry-After` 會立即拋出 `ApiError`。否則嘗試之間間隔 `2^retryCount` 秒（1 秒 → 2 秒 → 4 秒）。最壞情況總計：4 次嘗試。
 
 **設定（1.4.0+）：** `max_retries` 設定重試次數（`0` = 只嘗試一次）。
@@ -245,17 +254,20 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], max_retries=0)
 
 ## 請求逾時
 
-在建立用戶端時設定逾時（預設：**30 秒**）。當逾時觸發時，進行中的請求將被中止並拋出/引發 `NetworkError`。
+在建立用戶端時設定逾時（預設：**30 秒**）。它套用於每一次嘗試：逾時觸發時，該次嘗試會被中止；GET、HEAD、OPTIONS、PUT 和 DELETE 會重試（見上文），重試次數用完後則拋出/引發 `NetworkError`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const client = new ImbraceClient({ timeout: 15_000 }); // 毫秒
+const client = new ImbraceClient({
+  apiKey: process.env.IMBRACE_API_KEY,
+  timeout: 15_000, // 毫秒
+});
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-client = ImbraceClient(timeout=15)  # 秒
+client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], timeout=15)  # 秒
 ```
 </TabItem>
 </Tabs>
@@ -265,15 +277,17 @@ client = ImbraceClient(timeout=15)  # 秒
 非同步用戶端會拋出相同的例外類型：
 
 ```python
+import os
 from imbrace import AsyncImbraceClient, AuthError, ApiError
 
-async with AsyncImbraceClient() as client:
-    try:
-        me = await client.platform.get_me()
-    except AuthError:
-        print("Re-authenticate")
-    except ApiError as e:
-        print(f"[{e.status_code}] {e}")
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        try:
+            me = await client.platform.get_me()
+        except AuthError:
+            print("Re-authenticate")
+        except ApiError as e:
+            print(e)  # "[404] {...}" — 訊息本身已以狀態碼開頭
 ```
 
 ---
@@ -293,7 +307,7 @@ async function safeGetMe(client: ImbraceClient) {
     return await client.platform.getMe();
   } catch (e) {
     if (e instanceof AuthError) {
-      await refreshCredentials();
+      client.setAccessToken(await getFreshToken()); // 您自己的重新整理／重新登入邏輯
       return await client.platform.getMe();
     }
     throw e;
@@ -303,8 +317,11 @@ async function safeGetMe(client: ImbraceClient) {
 </TabItem>
 <TabItem label="Python">
 ```python
+import os
+from imbrace import ImbraceClient, AuthError, ApiError
+
 # 1. 使用 context manager 確保連線被確定性地關閉
-with ImbraceClient() as client:
+with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
     ...
 
 # 2. 單獨處理 AuthError — 憑證需要重新整理才能重試

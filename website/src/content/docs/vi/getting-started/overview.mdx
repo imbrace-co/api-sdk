@@ -1,9 +1,20 @@
 ---
 title: Tổng quan
-description: Imbrace là gì và bạn có thể xây dựng những gì với SDK.
+description: iMBrace là gì, bốn cách xây dựng trên nền tảng này, và mỗi cách dùng loại thông tin xác thực nào.
 ---
 
-Imbrace là một nền tảng tương tác khách hàng — nó xử lý các kênh chat, pipeline CRM, AI agents, workflow tự động hóa và xử lý tài liệu trong một nơi. SDK cho phép bạn nhúng các tính năng đó trực tiếp vào ứng dụng của riêng bạn mà không cần xây dựng cơ sở hạ tầng.
+iMBrace là một nền tảng tương tác khách hàng: kênh chat, CRM board, AI agent, workflow tự động hóa và xử lý tài liệu ở cùng một nơi. Mọi thứ đều đi qua một **gateway** cho mỗi môi trường, và bạn có thể xây dựng trên nền tảng này theo bốn cách.
+
+Mới làm quen với iMBrace? [Tham gia khóa học](/learn/).
+
+### Chọn một hướng
+
+| Bạn muốn… | Dùng | Đăng nhập bằng |
+|---|---|---|
+| Gọi iMBrace từ ứng dụng hoặc backend của riêng bạn (TypeScript / Python) | [SDK](/sdk/overview/) `@imbrace/sdk` / `imbrace` | API key, hoặc access token theo từng người dùng |
+| Cho một AI agent đọc hoặc thay đổi dữ liệu iMBrace của bạn | [MCP server host sẵn](/mcp/overview/), hoặc plugin [Agent Toolkit](/mcp/agent-toolkit/) có đóng gói sẵn server đó | Đăng nhập qua trình duyệt (OAuth) trên iMBrace Cloud và Sandbox; API key trên các gateway không có OAuth (một số bản on-premise) |
+| Viết script cho iMBrace từ terminal hoặc CI | [CLI](/cli/overview/) `@imbrace/cli` | API key, hoặc email + mật khẩu |
+| Để coding agent của bạn xây dựng và host cả một ứng dụng trên iMBrace | [Vibe coding](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) với `imbrace-vibe-code` và [`/skill.md`](https://engineer.imbrace.co/skill.md) | Đăng nhập qua trình duyệt, không cần sao chép key |
 
 ### Những gì bạn có thể xây dựng
 
@@ -11,12 +22,7 @@ Imbrace là một nền tảng tương tác khách hàng — nó xử lý các k
 - **Workflow tự động hóa** — kích hoạt và quản lý các tự động hóa đa bước qua công cụ workflow
 - **Pipeline CRM** — tạo board, quản lý khách hàng tiềm năng, tìm kiếm và xuất dữ liệu giao dịch
 - **Xử lý tài liệu** — trích xuất dữ liệu có cấu trúc từ PDF và hóa đơn, tạo embeddings
-
-### Công cụ CLI
-
-Imbrace cũng cung cấp giao diện dòng lệnh (`@imbrace/cli`) để tương tác với nền tảng từ terminal. Nó được thiết kế cho nhà phát triển và tác nhân lập trình — cài đặt nó cùng với SDK để tạo mẫu nhanh, gỡ lỗi và tự động hóa.
-
-Xem [Tổng quan CLI](/cli/overview/) để biết chi tiết.
+- **Ứng dụng được host** — ứng dụng hoàn chỉnh được triển khai dưới tổ chức của bạn tại `<dashboard>/<organization>/<app>/`
 
 ### SDK có sẵn
 
@@ -25,22 +31,26 @@ Xem [Tổng quan CLI](/cli/overview/) để biết chi tiết.
 | TypeScript / JavaScript | `@imbrace/sdk` | Node.js 18+, trình duyệt |
 | Python | `imbrace` | Python 3.9+ |
 
+### Môi trường
+
+| Môi trường | `env` của SDK | Gateway | Dashboard |
+|---|---|---|---|
+| iMBrace Cloud (production, mặc định) | `cloud` | `https://app-gatewayv2.imbrace.co` | `https://cloud.imbrace.co` |
+| iMBrace Sandbox (để dùng thử) | `sandbox` | `https://app-gateway.sandbox.imbrace.co` | `https://sandbox.imbrace.co` |
+| On-premise / iMBrace riêng của công ty bạn | `baseUrl` (TS) / `base_url` (Python) | hỏi quản trị viên của bạn | |
+
+Mỗi môi trường có tài khoản, tổ chức và API key riêng. CLI gọi iMBrace Cloud là `stable`. Xem thêm trong [Hướng dẫn thiết lập](/getting-started/setup/#environments).
+
 ### Xác thực
 
-Có hai cách để xác thực:
+Có hai loại thông tin xác thực:
 
-- **Access token** — cho ứng dụng hướng đến người dùng. Lấy được sau khi người dùng đăng nhập qua OTP hoặc OAuth. Truyền nó dưới dạng `accessToken` khi khởi tạo client.
-- **API key** — cho tích hợp máy chủ-máy chủ. Tạo một key từ bảng điều khiển quản trị Imbrace. Truyền nó dưới dạng `apiKey`.
+- **API key** (`api_...`) — cho server, script và CI. Mỗi tổ chức một key: tạo key trong iMBrace dashboard tại **GovernCore → Generate External Token** (key chỉ hiển thị một lần). Truyền nó dưới dạng `apiKey`. Xem [Lấy API Key](/guides/api-key/).
+- **Access token** (`acc_...`) — cho ứng dụng mà mỗi người dùng tự đăng nhập. Ứng dụng của bạn lấy token này bằng đăng nhập OTP qua email hoặc bằng mật khẩu của SDK, sau đó gọi `selectOrganization()`. Truyền nó dưới dạng `accessToken`. Xem [Xác thực](/sdk/authentication/).
 
-### Gateway
+Các SDK không đọc biến môi trường: hãy nạp key của bạn từ `.env` (hoặc cấu hình của framework) rồi truyền vào. `organizationId` là tùy chọn với hầu hết các lời gọi, vì API key đã xác định tổ chức; hãy truyền nó khi dùng AI agent và document AI.
 
-Tất cả các yêu cầu SDK đều đi qua:
-
-```
-https://app-gatewayv2.imbrace.co
-```
-
-Gateway được đặt mặc định — bạn không cần cấu hình trừ khi bạn đang nhắm đến một môi trường khác.
+MCP server và `imbrace-vibe-code` cũng có thể đăng nhập cho bạn qua trình duyệt, nên bạn không bao giờ phải sao chép key.
 
 ### Ví dụ nhanh
 
@@ -48,13 +58,14 @@ Gateway được đặt mặc định — bạn không cần cấu hình trừ k
 import { ImbraceClient } from "@imbrace/sdk"
 
 const client = new ImbraceClient({
-  accessToken: process.env.IMBRACE_ACCESS_TOKEN,
+  apiKey: process.env.IMBRACE_API_KEY,
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // cần cho AI agent
   env: "cloud",
 })
 
 const stream = await client.aiAgent.streamChat({
   assistant_id: "asst_xxx",
-  messages: [{ role: "user", content: "Những giao dịch nào đã chốt trong quý này?" }],
+  messages: [{ role: "user", content: "What deals closed this quarter?" }],
 })
 ```
 

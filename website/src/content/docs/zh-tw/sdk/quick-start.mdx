@@ -12,10 +12,11 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
+    import "dotenv/config" // 將 .env 載入 process.env（npm install dotenv）
     import { ImbraceClient } from "@imbrace/sdk"
 
     const client = new ImbraceClient({
-      accessToken: process.env.IMBRACE_ACCESS_TOKEN,
+      accessToken: process.env.IMBRACE_ACCESS_TOKEN, // acc_... 權杖
       env: "cloud",
     })
     ```
@@ -29,7 +30,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     load_dotenv()
 
     client = ImbraceClient(
-        access_token=os.environ["IMBRACE_ACCESS_TOKEN"],
+        access_token=os.environ["IMBRACE_ACCESS_TOKEN"],  # acc_... 權杖
         env="cloud",
     )
     ```
@@ -41,11 +42,12 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
+    import "dotenv/config" // 將 .env 載入 process.env（npm install dotenv）
     import { ImbraceClient } from "@imbrace/sdk"
 
     const client = new ImbraceClient({
-      apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      apiKey:         process.env.IMBRACE_API_KEY,         // 來自 GovernCore → Generate External Token 的 api_...
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略；AI 代理和 Document AI 需要
       env:            "cloud",
     })
     ```
@@ -59,14 +61,16 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     load_dotenv()
 
     client = ImbraceClient(
-        api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        api_key=os.environ["IMBRACE_API_KEY"],  # 來自 GovernCore → Generate External Token 的 api_...
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可省略；AI 代理和 Document AI 需要
         env="cloud",
     )
     ```
   </TabItem>
 </Tabs>
 </AuthOnly>
+
+SDK 本身不讀取任何環境變數；範例以 dotenv 載入 `.env`（`python-dotenv` 會隨 `imbrace` 一起安裝）。沒有憑證時，用戶端只會記錄一則警告，之後每個呼叫都會以 `AuthError` 失敗。
 
 <Aside type="tip">
   不確定該使用哪種憑證？請參閱[認證 →](/sdk/authentication/)

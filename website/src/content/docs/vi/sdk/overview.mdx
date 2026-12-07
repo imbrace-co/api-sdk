@@ -14,14 +14,14 @@ Imbrace SDK là client chính thức cho Imbrace Gateway, có sẵn cho **TypeSc
 |---|---|
 | **An toàn kiểu dữ liệu** | TypeScript types và Python type hints trên mọi resource |
 | **Hai loại thông tin xác thực** | `apiKey` hoặc `accessToken` — xem [Xác thực](/sdk/authentication/) |
-| **Tự động thử lại** | Thử lại 429 và 5xx với exponential backoff, không cần cấu hình |
+| **Tự động thử lại** | 429/503 với mọi phương thức; các lỗi 5xx khác, timeout và lỗi mạng với các phương thức idempotent. Exponential backoff, tôn trọng `Retry-After`, có thể cấu hình — xem [Xử lý lỗi](/sdk/error-handling/#automatic-retry-behavior) |
 | **Streaming AI** | SSE / async iterator cho `streamChat` và AI completions |
 | **Async & đồng bộ (Py)** | `ImbraceClient` (đồng bộ) và `AsyncImbraceClient` (bất đồng bộ) |
 | **Hủy (TS)** | Truyền `AbortSignal` để hủy tác vụ đang thực hiện |
 
 ### Cài đặt
 
-> **Phiên bản hiện tại:** `@imbrace/sdk` `v1.4.0` (npm) · `imbrace` `v1.2.1` (PyPI)
+> **Phiên bản hiện tại:** `@imbrace/sdk` `v1.10.1` (npm) · `imbrace` `v1.7.1` (PyPI)
 
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
@@ -59,13 +59,13 @@ Imbrace SDK là client chính thức cho Imbrace Gateway, có sẵn cho **TypeSc
 
 ### Các resource có sẵn
 
-Mọi namespace đều có trên cả hai SDK. Các phương thức tuân theo quy ước ngôn ngữ — `client.aiAgent.streamChat()` trong TS, `client.ai_agent.stream_chat()` trong Python.
+Các namespace dưới đây có trên cả hai SDK (`client.api` chỉ có trong TypeScript; xem [Resources](/sdk/resources/) để biết vài namespace chỉ có trên một SDK). Các phương thức tuân theo quy ước ngôn ngữ — `client.aiAgent.streamChat()` trong TS, `client.ai_agent.stream_chat()` trong Python.
 
 | Namespace | Microservice | Mục đích |
 |---|---|---|
 | `client.aiAgent` / `client.ai_agent` | ai-agent | Chat AI streaming, embeddings, parquet, sub-API chat-client |
-| `client.chatAi` / `client.chat_ai` | ai-service-v2 | AI Agent CRUD (tạo/cập nhật/xóa/danh sách) |
-| `client.documentAi` / `client.document_ai` | ai-service-v2 | Phân tích tài liệu, trích xuất, AI trên tệp |
+| `client.chatAi` / `client.chat_ai` | chat-ai (`/v3/ai`) | AI Agent CRUD (tạo/cập nhật/xóa/danh sách) |
+| `client.documentAi` / `client.document_ai` | chat-ai (`/v3/ai`) | Phân tích tài liệu, trích xuất, AI trên tệp |
 | `client.agent` | marketplace | **Mẫu** AI agent + use-case (tạo đồng thời assistant + workflow + channel trong một thao tác qua `createUseCase`) |
 | `client.workflows` | workflow-engine | Tự động hóa workflow — flows, triggers, runs |
 | `client.boards` | data-board | CRM boards — CRUD, items, fields, search, segments, CSV; KnowledgeHub thư mục & tệp |
@@ -73,9 +73,9 @@ Mọi namespace đều có trên cả hai SDK. Các phương thức tuân theo q
 | `client.contacts`, `client.conversations`, `client.messages`, `client.channel`, `client.categories`, `client.campaign`, `client.outbound` | channel-service | Liên hệ, hội thoại, tin nhắn, quản lý kênh/chiến dịch |
 | `client.marketplace` | marketplace | Tệp marketplace, mẫu email, workflow kênh |
 | `client.fileService` | file-service | Tải tệp theo ngữ cảnh (đính kèm board, tệp liên hệ, tệp tài chính, presigned URL) |
-| `client.ips`, `client.schedule` | ips | Lịch / quy tắc tự động giữa các tiến trình |
-| `client.ai` | ai-service-v2 | Completions/embeddings tương thích OpenAI, providers, guardrails |
-| `client.auth` | platform / backend cũ | Đăng nhập (OTP, mật khẩu, SSO), exchange token |
+| `client.schedule`, `client.ips` | data-board, channel-service | Bộ lập lịch (`schedule`, `ips.listSchedulers`) và đồng bộ dữ liệu bên ngoài (`ips`). Bản thân service IPS đã ngừng hoạt động; các phương thức profile của nó sẽ ném lỗi |
+| `client.ai` | chat-ai (`/v3`) | Completions/embeddings tương thích OpenAI, providers, guardrails |
+| `client.auth` | platform | Đăng nhập (OTP, mật khẩu, SSO), exchange token, tạo API key |
 
 Để xem danh sách đầy đủ và tài liệu tham khảo phương thức, hãy xem [Resources](/sdk/resources/).
 
@@ -96,9 +96,9 @@ Cùng registry operation này cũng là nền tảng của [MCP server host sẵ
 
 ### Khi nào nên chọn loại thông tin xác thực nào
 
-| | API Key (`api_...`) | Access Token (`eyJ...`) |
+| | API Key (`api_...`) | Access Token (`acc_...`) |
 |---|---|---|
-| **Cách lấy** | Imbrace Dashboard → Generate External Token | Đăng nhập OTP (`requestOtp` / `loginWithOtp`) |
+| **Cách lấy** | Imbrace dashboard → **GovernCore → Generate External Token** | Người dùng đăng nhập (`requestOtp` / `loginWithOtp` hoặc `login`), sau đó `selectOrganization` |
 | **Phù hợp nhất cho** | Script phía server, tích hợp backend, pipeline CI | Ứng dụng hướng đến người dùng cuối, nơi mỗi người dùng đăng nhập |
 | **Phạm vi** | Tổ chức của bạn — truy cập toàn bộ API | Phiên theo người dùng — giới hạn theo quyền của người dùng đó |
 

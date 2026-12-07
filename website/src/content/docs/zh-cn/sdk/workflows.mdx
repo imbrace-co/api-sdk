@@ -5,9 +5,9 @@ description: 工作流 — 可视化工作流构建器和渠道自动化 — 通
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.workflows` 同时暴露渠道自动化（v2/backend 路由）和流程引擎（增删改查流程、运行、文件夹、连接、组件、MCP 服务器、表格、邀请）。
+`client.workflows` 同时暴露渠道自动化（channel-service）和位于 `<gateway>/activepieces` 的工作流引擎（增删改查流程、运行、文件夹、连接、组件、MCP 服务器、表格、邀请）。
 
-首先初始化客户端（参见[安装](/zh-cn/sdk/installation/)或[快速入门](/zh-cn/sdk/quick-start/)）。有关将工作流绑定到 AI 代理的端到端演练，请参见[完整流程指南 §2](/zh-cn/sdk/full-flow-guide/#2-create-a-workflow-and-bind-it-to-an-ai-agent)。
+首先初始化客户端（参见[安装](/sdk/installation/)或[快速入门](/sdk/quick-start/)）。有关将工作流绑定到 AI 代理的端到端演练，请参见[完整流程指南 §2](/sdk/full-flow-guide/#2-create-a-workflow-and-bind-it-to-an-ai-agent)。
 
 ---
 
@@ -245,10 +245,14 @@ client.workflows.delete_folder("folder_id")
 ```typescript
 const { data: connections } = await client.workflows.listConnections();
 const connection            = await client.workflows.getConnection("connection_id");
+// 请求体会原样传给引擎；secret-text 类型的连接如下所示
 await client.workflows.upsertConnection({
-  name: "slack-integration",
-  type: "OAUTH2",
-  value: { access_token: "xoxb-xxx" },
+  externalId: "openai-key",
+  displayName: "OpenAI",
+  pieceName: "@activepieces/piece-openai",
+  projectId: "project_id",
+  type: "SECRET_TEXT",
+  value: { type: "SECRET_TEXT", secret_text: "sk-xxx" },
 });
 await client.workflows.deleteConnection("connection_id");
 ```
@@ -257,7 +261,15 @@ await client.workflows.deleteConnection("connection_id");
 ```python
 connections = client.workflows.list_connections().get("data", [])
 connection  = client.workflows.get_connection("connection_id")
-client.workflows.upsert_connection({"name": "slack-integration", "type": "OAUTH2", "value": {"access_token": "xoxb-xxx"}})
+# 请求体会原样传给引擎；secret-text 类型的连接如下所示
+client.workflows.upsert_connection({
+    "externalId": "openai-key",
+    "displayName": "OpenAI",
+    "pieceName": "@activepieces/piece-openai",
+    "projectId": "project_id",
+    "type": "SECRET_TEXT",
+    "value": {"type": "SECRET_TEXT", "secret_text": "sk-xxx"},
+})
 client.workflows.delete_connection("connection_id")
 ```
 </TabItem>
@@ -288,13 +300,25 @@ pieces = client.workflows.list_pieces(limit=20)
 <TabItem label="TypeScript">
 ```typescript
 const status = await client.workflows.getTriggerRunStatus();
-await client.workflows.testTrigger({ pieceName: "@activepieces/piece-webhook", flowId: "flow_id" });
+
+// flowVersionId 即 getFlow 返回的 flow.version.id
+await client.workflows.testTrigger({
+  flowId: "flow_id",
+  flowVersionId: "flow_version_id",
+  testStrategy: "SIMULATION",  // 或 "TEST_FUNCTION"
+});
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 status = client.workflows.get_trigger_run_status()
-client.workflows.test_trigger({"pieceName": "@activepieces/piece-webhook", "flowId": "flow_id"})
+
+# flowVersionId 即 get_flow 返回的 flow["version"]["id"]
+client.workflows.test_trigger({
+    "flowId": "flow_id",
+    "flowVersionId": "flow_version_id",
+    "testStrategy": "SIMULATION",  # 或 "TEST_FUNCTION"
+})
 ```
 </TabItem>
 </Tabs>
@@ -324,23 +348,39 @@ records = client.workflows.list_records(table_id="table_id").get("data", [])
 
 ## MCP 服务器
 
+这里的项目 id 是可选的：省略时，SDK 会通过 `resolveProjectId()` / `resolve_project_id()` 解析你所在组织的工作流项目。
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const { data: servers } = await client.workflows.listMcpServers("project_id");
+const { data: servers } = await client.workflows.listMcpServers();  // 或 listMcpServers("project_id")
 const server            = await client.workflows.getMcpServer("mcp_server_id");
-const newServer         = await client.workflows.createMcpServer({ projectId: "project_id", name: "My MCP" });
-await client.workflows.deleteMcpServer("mcp_server_id");
+const newServer         = await client.workflows.createMcpServer({ name: "My MCP" });
+
+// 重命名，或替换整个工具列表（每个工具对应一个组件动作或一整个流程）
+await client.workflows.updateMcpServer("mcp_server_id", {
+  name: "CRM tools",
+  tools: [{ type: "FLOW", toolName: "update_crm", flowId: "flow_id" }],
+});
+
 await client.workflows.rotateMcpToken("mcp_server_id");
+await client.workflows.deleteMcpServer("mcp_server_id");
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-servers    = client.workflows.list_mcp_servers(project_id="project_id").get("data", [])
+servers    = client.workflows.list_mcp_servers().get("data", [])  # 或 list_mcp_servers(project_id="project_id")
 server     = client.workflows.get_mcp_server("mcp_server_id")
-new_server = client.workflows.create_mcp_server({"projectId": "project_id", "name": "My MCP"})
-client.workflows.delete_mcp_server("mcp_server_id")
+new_server = client.workflows.create_mcp_server({"name": "My MCP"})
+
+# 重命名，或替换整个工具列表（每个工具对应一个组件动作或一整个流程）
+client.workflows.update_mcp_server("mcp_server_id", {
+    "name": "CRM tools",
+    "tools": [{"type": "FLOW", "toolName": "update_crm", "flowId": "flow_id"}],
+})
+
 client.workflows.rotate_mcp_token("mcp_server_id")
+client.workflows.delete_mcp_server("mcp_server_id")
 ```
 </TabItem>
 </Tabs>

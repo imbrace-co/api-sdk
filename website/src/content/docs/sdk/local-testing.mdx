@@ -37,7 +37,7 @@ Each test folder reads a `.env` in its own directory (the steps below copy `.env
 
 ---
 
-## TypeScript — link the built dist
+## TypeScript — install the packed build
 
 ### One-time setup
 
@@ -70,7 +70,7 @@ Credentials are read from the `.env` you created above. With both `IMBRACE_ACCES
 
 ### Iterating on SDK changes
 
-Every edit needs a rebuild for the link to pick it up:
+Every edit needs a rebuild and a fresh tarball for the test suite to pick it up:
 
 ```bash
 # terminal 1 — ts/

@@ -7,6 +7,10 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 `client.channel` quản lý các kênh nhắn tin — điểm đầu vào mà qua đó các liên hệ tiếp cận AI agent của bạn. Các loại kênh được hỗ trợ: **Web, WhatsApp, Facebook Messenger, Instagram, Email, WeChat, LINE**.
 
+:::caution[Python: model kênh]
+Trong Python SDK (1.7.1), các method trả về model `Channel` (`list`, `list_all`, `get`, `create`, `update`, `replace`, `create_web` và các method kênh `create_*` / `update_*` khác) sẽ ném `ValidationError` của pydantic với những kênh có `type` là tên nền tảng như `web` hoặc `whatsapp`: model Python chỉ chấp nhận `direct`, `group`, `broadcast` và `support`. Các method trả về dict thuần không bị ảnh hưởng: `get_count`, `get_conv_count`, `delete`, các method credential, workflow và nhóm, cùng `create_whats_app` / `create_whats_app_v2` / `create_whats_app_v3` / `update_whats_app`.
+:::
+
 ---
 
 ## Schema
@@ -42,26 +46,29 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | Phương thức | TypeScript | Python | Mô tả |
 |--------|-----------|--------|-------|
-| Danh sách kênh | `list` | `list` | Danh sách tất cả kênh, có thể lọc theo loại |
+| Danh sách kênh | `list` | `list` | Danh sách kênh, có thể lọc theo loại. Response có dạng `{ data, total }` |
+| Duyệt tất cả kênh | — | `list_all` | Generator Python duyệt qua mọi trang |
 | Lấy kênh | `get` | `get` | Lấy kênh theo ID |
 | Tạo kênh | `create` | `create` | Tạo kênh tổng quát |
 | Cập nhật kênh | `update` | `update` | Bật/tắt trạng thái hoặc cập nhật cấu hình |
+| Thay thế kênh | `replace` | `replace` | Thay thế một kênh (`channel_id` trong body) |
 | Xóa kênh | `delete` / `deleteV3` | `delete` / `delete_v3` | Xóa kênh |
-| Lấy số lượng | `getCount` | `get_count` | Tổng số kênh |
+| Lấy số lượng | `getCount` | `get_count` | Số kênh theo từng loại |
+| Lấy số hội thoại | `getConvCount` | `get_conv_count` | Số hội thoại của người dùng hiện tại theo từng loại kênh (`view`, `teamId` / `team_id`) |
 
 ### Tạo theo loại
 
 | Phương thức | TypeScript | Python | Mô tả |
 |--------|-----------|--------|-------|
-| Tạo Web | `createWeb` | `create_web` | Kênh chat Web |
+| Tạo Web | `createWeb` / `createWebV3` | `create_web` / `create_web_v3` | Kênh chat Web |
 | Tạo Facebook | `createFacebook` | `create_facebook` | Kênh Facebook Messenger |
 | Cập nhật Facebook | `updateFacebook` | `update_facebook` | Cập nhật cấu hình Facebook |
-| Tạo Instagram | `createInstagram` | `create_instagram` | Kênh Instagram |
+| Tạo Instagram | `createInstagram` / `createInstagramV2` | `create_instagram` / `create_instagram_v2` | Kênh Instagram |
 | Tạo Email | `createEmail` | `create_email` | Kênh Email |
 | Tạo WeChat | `createWechat` | `create_wechat` | Kênh WeChat |
 | Tạo LINE | `createLine` | `create_line` | Kênh LINE |
-| Tạo WhatsApp | `createWhatsApp` | `create_whatsapp` | Kênh WhatsApp |
-| Cập nhật WhatsApp | `updateWhatsApp` | `update_whatsapp` | Cập nhật cấu hình WhatsApp |
+| Tạo WhatsApp | `createWhatsApp` / `createWhatsAppV2` / `createWhatsAppV3` | `create_whatsapp` / `create_whatsapp_v2` / `create_whatsapp_v3` (trả về dict: `create_whats_app`, `create_whats_app_v2`, `create_whats_app_v3`) | Kênh WhatsApp (route onboarding v1, v2, v3) |
+| Cập nhật WhatsApp | `updateWhatsApp` | `update_whatsapp` (trả về dict: `update_whats_app`) | Cập nhật cấu hình WhatsApp |
 
 ### Thông tin xác thực
 
@@ -88,17 +95,24 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const channels = await client.channel.list({ type: "whatsapp" });
-for (const ch of channels) {
-  console.log(ch.id, ch.name, ch.is_active);
+import type { Channel } from "@imbrace/sdk";
+
+// Server trả về { data, total }; kiểu trả về trong TypeScript lại ghi Channel[].
+const res = (await client.channel.list({ type: "whatsapp" })) as unknown as {
+  data: Channel[];
+  total: number;
+};
+for (const ch of res.data) {
+  console.log(ch.id, ch.name, ch.type);
 }
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
+# Xem cảnh báo ở trên: với bản 1.7.1, lệnh này ném lỗi cho các loại kênh như "whatsapp".
 channels = client.channel.list(type="whatsapp")
 for ch in channels.data:
-    print(ch.id, ch.name, ch.is_active)
+    print(ch.id, ch.name, ch.type)
 ```
 </TabItem>
 </Tabs>

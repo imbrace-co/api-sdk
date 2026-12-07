@@ -14,35 +14,30 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 ## 環境 URL
 
-同一組閘道基礎 URL 適用於兩個 SDK。在您的測試環境中設定一次：
+同一組閘道基礎 URL 適用於兩個 SDK。下列測試套件會從 `IMBRACE_GATEWAY_URL` 讀取閘道：
 
 | 環境 | `IMBRACE_GATEWAY_URL` |
 | ----------- | ------------------------------------------ |
-| develop     | `https://app-gateway.dev.imbrace.co`       |
+| cloud       | `https://app-gatewayv2.imbrace.co`（未設定時的預設值） |
 | sandbox     | `https://app-gateway.sandbox.imbrace.co`   |
-| cloud       | `https://app-gatewayv2.imbrace.co`         |
+| develop     | `https://app-gateway.dev.imbrace.co`（iMBrace 內部使用，需要 VPN） |
+
+憑證只能在核發它的環境中使用。
 
 ## 憑證
 
-從倉儲根目錄的範本建立 `.env`，然後貼上由 Imbrace 入口網站核發的憑證：
-
-```bash
-# 從 SDK 倉儲根目錄
-cp .env.example .env
-```
-
-即時呼叫所需的最低要求：
+每個測試資料夾都會讀取自己目錄中的 `.env`（下列步驟會從儲存庫根目錄複製 `.env.example`）。請填入：
 
 | 變數 | 取得位置 |
 | ----------------- | --------------------------------------------------------------------------------------------- |
-| `IMBRACE_API_KEY`     | Imbrace 入口網站，或使用現有存取權杖 `POST /private/backend/v1/third_party_token` |
-| `IMBRACE_GATEWAY_URL` | 上方表格中的 URL 之一（未設定時預設為 dev）              |
-
-組織上下文已編碼在 API 金鑰內部 — 您不需要傳遞組織 ID。
+| `IMBRACE_API_KEY`     | 儀表板 → **GovernCore → Generate External Token**，或以現有存取權杖呼叫 `client.auth.getThirdPartyToken()`（[取得 API 金鑰](/guides/api-key/)） |
+| `IMBRACE_ACCESS_TOKEN` | 選填：`acc_...` 權杖，用來改為測試存取權杖模式 |
+| `IMBRACE_ORGANIZATION_ID` | 您的組織 ID。缺少它時 TypeScript 測試套件會直接結束，Python 完整流程測試也會用到它 |
+| `IMBRACE_GATEWAY_URL` | 上方表格中的 URL 之一（未設定時為 cloud）              |
 
 ---
 
-## TypeScript — 連結已建置的 dist
+## TypeScript — 安裝打包好的建置
 
 ### 一次性設定
 
@@ -53,13 +48,13 @@ npm run build
 npm pack        # 產生 ts/imbrace-sdk-<version>.tgz
 ```
 
-然後在測試資料夾中：
+接著從儲存庫根目錄進入測試資料夾，明確安裝該 tarball（此資料夾已提交的 `package.json` 中，`@imbrace/sdk` 項目指向舊的檔名）：
 
 ```bash
 cd test/test-local-pkg/ts
-npm install     # 從本機 .tgz 安裝 @imbrace/sdk
+npm install ../../../ts/imbrace-sdk-<version>.tgz   # npm pack 剛產生的檔案
 cp ../../../.env.example .env
-# 填入 .env
+# 填入 .env，並刪除 IMBRACE_TIMEOUT=30：此測試套件以毫秒讀取該值
 ```
 
 ### 執行測試
@@ -71,18 +66,18 @@ npm run test:all
 
 也可以單獨執行各個套件 — `npm run test:full-flow`、`npm run test:ai`、
 `npm run test:crm` 等。完整清單請見該資料夾中的 `package.json`。
-憑證會從您上面建立的 `.env` 讀取。
+憑證會從您上面建立的 `.env` 讀取。若同時設定了 `IMBRACE_ACCESS_TOKEN` 和 `IMBRACE_API_KEY`，測試套件會使用存取權杖。
 
 ### 疊代 SDK 變更
 
-每次編輯都需要重新建置，連結才能取得更新：
+每次編輯都需要重新建置並重新打包 tarball，測試套件才能取得更新：
 
 ```bash
 # 終端機 1 — ts/
 npm run build && npm pack
 
 # 終端機 2 — test/test-local-pkg/ts
-npm install && npm run test:all
+npm install ../../../ts/imbrace-sdk-<version>.tgz && npm run test:all
 ```
 
 ---
@@ -104,6 +99,7 @@ pip install -e .
 
 ```bash
 cd py
+pip install build             # 只需一次
 python -m build               # 產生 dist/imbrace-*.whl
 pip install dist/imbrace-*.whl --force-reinstall
 ```
@@ -118,17 +114,22 @@ pip install -e ".[dev]"
 python -m pytest tests/
 ```
 
+單元測試不需要憑證；除非 `py/.env` 設定了 `IMBRACE_API_KEY`，否則整合測試會被略過（請參閱[測試指南](/guides/testing/)）。
+
 如需鏡像[完整流程指南](/sdk/full-flow-guide/)的完整流程回歸測試（從儲存庫根目錄執行）：
 
 ```bash
-cd test-pip-pkg/py
+cd test/test-pip-pkg/py
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-python -m pytest tests/test_guide_flow.py -v
+pip install -r requirements.txt   # 固定為較舊的已發佈 imbrace 版本
+pip install -e ../../../py        # 改為測試您的本機建置
+cp ../../../.env.example .env     # 填入 .env
+AUTH_MODE=apikey python tests/test_guide_flow.py
+AUTH_MODE=token python tests/test_guide_flow.py
 ```
 
-同一個測試會以 `IMBRACE_API_KEY` 和 `IMBRACE_ACCESS_TOKEN` 執行，以涵蓋兩種認證模式。
+`test_guide_flow.py` 是一個指令碼，不是 pytest 測試套件。`AUTH_MODE=apikey`（預設）使用 `IMBRACE_API_KEY`，`AUTH_MODE=token` 使用 `IMBRACE_ACCESS_TOKEN`；兩者都執行即可涵蓋兩種認證模式。
 
 ---
 
@@ -137,13 +138,17 @@ python -m pytest tests/test_guide_flow.py -v
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```bash
-IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co node test-local.mjs
+# 在 test/test-local-pkg/ts 中
+IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co npm run test:all
 ```
 </TabItem>
 <TabItem label="Python">
 ```bash
-IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co python -m pytest tests/
+# 在 test/test-pip-pkg/py 中
+IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co AUTH_MODE=apikey python tests/test_guide_flow.py
 ```
+
+`py/tests/integration` 中的整合測試一律以 `develop` 為目標。
 </TabItem>
 </Tabs>
 
@@ -152,7 +157,7 @@ IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co python -m pytest test
 ## 疑難排解
 
 **`Cannot find package '@imbrace/sdk'`**（TypeScript）
-在 `test/test-local-pkg/ts` 中再次執行 `npm install`。它會從 `ts/` 建置出的 `.tgz` 解析 `@imbrace/sdk` — 若該檔案遺失或過期，請在 `ts/` 重新執行 `npm pack`。
+在 `test/test-local-pkg/ts` 中重新安裝 tarball：`npm install ../../../ts/imbrace-sdk-<version>.tgz`。若該檔案遺失或過期，請先在 `ts/` 重新執行 `npm run build && npm pack`。
 
 **`ERR_MODULE_NOT_FOUND` 指向 dist 檔案**（TypeScript）
 尚未執行建置，或新增了原始檔但未重新建置。在 `ts/` 中執行 `npm run build`。
@@ -161,13 +166,14 @@ IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co python -m pytest test
 套件未安裝在啟用的虛擬環境中。重新執行 `pip install -e .`（editable）或 `pip install dist/imbrace-*.whl`。
 
 **即時呼叫時出現 401 / 403**
-您的憑證已過期、被撤銷或錯誤。對於 API 金鑰，產生一個新的：
+您的憑證已過期、被撤銷、錯誤，或來自與 `IMBRACE_GATEWAY_URL` 不同的環境。對於 API 金鑰，請在儀表板（**GovernCore → Generate External Token**）產生新的金鑰，或以現有存取權杖向您測試的同一個閘道產生：
 
 ```bash
-curl -X POST https://app-gateway.dev.imbrace.co/private/backend/v1/third_party_token \
-  -H "x-access-token: <your_existing_token>" \
+curl -X POST https://app-gatewayv2.imbrace.co/v1/platform/third_party_token \
+  -H "x-access-token: <your_existing_acc_token>" \
   -H "Content-Type: application/json" \
   -d '{"expirationDays": 30}'
+# 新的金鑰位於 apiKey.token
 ```
 
 有關其他執行時期錯誤，請參閱[錯誤處理](/sdk/error-handling/)和[疑難排解](/guides/troubleshooting/)。

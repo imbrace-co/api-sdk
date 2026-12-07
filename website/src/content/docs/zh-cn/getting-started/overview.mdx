@@ -1,24 +1,28 @@
 ---
 title: 概览
-description: Imbrace 是什么以及你可以用 SDK 构建什么。
+description: iMBrace 是什么、在其上构建的四种方式，以及每种方式使用哪种凭证。
 ---
 
-Imbrace 是一个客户互动平台 — 它在一个地方处理聊天渠道、CRM 管道、AI 代理、自动化工作流和文档处理。SDK 让你直接将这些功能嵌入到你自己的应用程序中，而无需自行构建基础设施。
+iMBrace 是一个客户互动平台：聊天渠道、CRM 数据面板、AI 代理、自动化工作流和文档处理集中在一处。所有请求都经过每个环境各自的一个**网关**，你可以通过四种方式在其上构建。
 
-初次接触 iMBrace？[来学这门课程](/zh-cn/learn/)。
+初次接触 iMBrace？[来学这门课程](/learn/)。
+
+### 选择方式
+
+| 你想要…… | 使用 | 登录方式 |
+|---|---|---|
+| 从你自己的应用或后端调用 iMBrace（TypeScript / Python） | [SDK](/sdk/overview/) `@imbrace/sdk` / `imbrace` | API Key，或每个用户各自的访问令牌 |
+| 让 AI 代理读取或修改你在 iMBrace 上的数据 | [托管 MCP 服务器](/mcp/overview/)，或内置该服务器的 [Agent Toolkit](/mcp/agent-toolkit/) 插件 | 在 iMBrace Cloud 和 Sandbox 上通过浏览器登录（OAuth）；在不支持 OAuth 的网关上（部分本地部署）使用 API Key |
+| 在终端或 CI 中用脚本操作 iMBrace | [CLI](/cli/overview/) `@imbrace/cli` | API Key，或邮箱 + 密码 |
+| 让编程代理在 iMBrace 上构建并托管一个完整应用 | 使用 `imbrace-vibe-code` 和 [`/skill.md`](https://engineer.imbrace.co/skill.md) 进行 [Vibe Coding](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) | 浏览器登录，无需复制密钥 |
 
 ### 你可以构建什么
 
 - **AI 代理** — 从基于你的知识库训练的 AI 代理流式传输实时响应
 - **自动化工作流** — 通过工作流引擎触发和管理多步骤自动化
-- **CRM 管道** — 创建面板、管理线索、搜索和导出交易数据
+- **CRM 管道** — 创建数据面板、管理线索、搜索和导出交易数据
 - **文档处理** — 从 PDF 和发票中提取结构化数据，生成嵌入
-
-### CLI 工具
-
-Imbrace 还提供了一个命令行界面（`@imbrace/cli`），用于在终端中与平台交互。它是为开发者和编码代理设计的 — 与 SDK 一起安装，用于快速原型开发、调试和自动化。
-
-详情请参见[CLI 概览](/zh-cn/cli/overview/)。
+- **托管应用** — 部署在你的组织之下、地址为 `<dashboard>/<organization>/<app>/` 的完整应用
 
 ### 可用 SDK
 
@@ -27,22 +31,26 @@ Imbrace 还提供了一个命令行界面（`@imbrace/cli`），用于在终端�
 | TypeScript / JavaScript | `@imbrace/sdk` | Node.js 18+、浏览器 |
 | Python | `imbrace` | Python 3.9+ |
 
+### 环境
+
+| 环境 | SDK `env` | 网关 | 控制台 |
+|---|---|---|---|
+| iMBrace Cloud（生产环境，默认） | `cloud` | `https://app-gatewayv2.imbrace.co` | `https://cloud.imbrace.co` |
+| iMBrace Sandbox（用于试用） | `sandbox` | `https://app-gateway.sandbox.imbrace.co` | `https://sandbox.imbrace.co` |
+| 本地部署 / 你公司自己的 iMBrace | `baseUrl`（TS）/ `base_url`（Python） | 请询问你的管理员 | |
+
+每个环境都有各自的账号、组织和 API Key。CLI 把 iMBrace Cloud 称为 `stable`。更多内容请参见[设置指南](/getting-started/setup/#environments)。
+
 ### 认证
 
-有两种认证方式：
+有两种凭证：
 
-- **访问令牌** — 用于面向用户的应用。用户在通过 OTP 或 OAuth 登录后获取。初始化客户端时作为 `accessToken` 传入。
-- **API Key** — 用于服务器间集成。从 Imbrace 管理仪表盘生成。作为 `apiKey` 传入。
+- **API Key**（`api_...`）— 用于服务器、脚本和 CI。每个组织一个：在 iMBrace 控制台的 **GovernCore → Generate External Token** 下生成（只显示一次）。作为 `apiKey` 传入。参见[获取 API Key](/guides/api-key/)。
+- **访问令牌**（`acc_...`）— 用于需要用户各自登录的应用。你的应用通过 SDK 的邮箱 OTP 登录或密码登录获取它，然后调用 `selectOrganization()`。作为 `accessToken` 传入。参见[认证](/sdk/authentication/)。
 
-### 网关
+SDK 不会读取环境变量：请从 `.env`（或你所用框架的配置）中加载密钥并传入。大多数调用的 `organizationId` 是可选的，因为 API Key 已经指明了组织；调用 AI 代理和 Document AI 时需要传入。
 
-所有 SDK 请求都通过：
-
-```
-https://app-gatewayv2.imbrace.co
-```
-
-网关是默认设置的 — 除非你针对不同环境，否则不需要配置。
+MCP 服务器和 `imbrace-vibe-code` 也可以让你在浏览器中登录，因此你永远不需要复制密钥。
 
 ### 快速示例
 
@@ -50,7 +58,8 @@ https://app-gatewayv2.imbrace.co
 import { ImbraceClient } from "@imbrace/sdk"
 
 const client = new ImbraceClient({
-  accessToken: process.env.IMBRACE_ACCESS_TOKEN,
+  apiKey: process.env.IMBRACE_API_KEY,
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // AI 代理需要
   env: "cloud",
 })
 

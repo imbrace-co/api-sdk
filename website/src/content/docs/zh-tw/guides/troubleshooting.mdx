@@ -5,12 +5,22 @@ description: 使用 Imbrace SDK 時的常見錯誤和解決方案。
 
 ## `AuthError: Invalid or expired API key (x-api-key).`（HTTP 401）
 
-`.env` 中的 API 金鑰已過期。
+這是 Python 的訊息；TypeScript 則顯示 `Auth failed [401] with x-api-key — server: ...`。金鑰遭到拒絕：
+
+- 金鑰已過期或已被刪除。請在儀表板的 **GovernCore → Generate External Token** 產生新的金鑰（[取得 API 金鑰](/guides/api-key/)）。
+- 金鑰是在其他環境核發的。金鑰只能在核發它的環境中使用；用戶端預設為 `env: "cloud"`，因此 sandbox 的金鑰需要 `env: "sandbox"`。
 
 ```bash
 # 更新 .env
-IMBRACE_API_KEY=new_api_key
+IMBRACE_API_KEY=api_new_key
 ```
+
+---
+
+## 呼叫 AI 代理或 Document AI 時出現 `AuthError`（403）
+
+即使使用 API 金鑰，AI 代理和 Document AI 也需要組織 ID。請將 `organizationId`（TypeScript）或 `organization_id`（Python）傳給建構函式；何時會送出它，請參閱[標頭參考](/sdk/authentication/#header-reference)。伺服器提供的原因位於錯誤訊息中（TypeScript）或 `e.body` 中（Python）。
+
 ---
 
 ## `ApiError: [404]` URL 中包含雙重路徑
@@ -31,7 +41,7 @@ IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
 
 ## 整合測試全部被跳過
 
-未設定 `IMBRACE_API_KEY`。
+未設定 `IMBRACE_API_KEY`。Python 整合測試會對 `develop` 環境執行，因此金鑰必須來自該環境。
 
 ```bash
 # 在執行期間暫時設定
@@ -51,7 +61,6 @@ echo "IMBRACE_API_KEY=api_xxx" >> py/.env
 | -------------------------------- | --------------------------------- |
 | `tests/unit/*.test.ts`           | `../../src/client.js`             |
 | `tests/unit/resources/*.test.ts` | `../../../src/resources/x.js`     |
-| `tests/integration/*.test.ts`    | `../../src/client.js`             |
 
 ---
 
@@ -67,10 +76,11 @@ mypy src/imbrace --exclude site-packages
 
 ## CLI：指令回傳 `401 Unauthorized`
 
-您的憑證已過期，或 API 伺服器有過期的權杖。
+您的憑證已過期，或屬於與該設定檔不同的環境。
 
 ```bash
-imbrace login --api-key api_xxx...
+imbrace login --api-key api_xxx...                 # stable = iMBrace Cloud（預設）
+imbrace login --api-key api_xxx... --env sandbox   # 在 sandbox 核發的金鑰
 ```
 
 ---

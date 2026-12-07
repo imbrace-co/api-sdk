@@ -5,6 +5,8 @@ description: Tham chiếu đầy đủ cho tất cả lệnh Imbrace CLI.
 
 import { Aside } from "@astrojs/starlight/components";
 
+Các lệnh tính đến `@imbrace/cli` 0.10.1. `login`, `logout` và `whoami` được trình bày trong [Cài đặt](/cli/installation/#authentication). Mọi lệnh đều in đầy đủ hướng dẫn sử dụng với `--help`.
+
 ## Data Board
 
 Board là một pipeline CRM — khách hàng tiềm năng, giao dịch, nhiệm vụ, hoặc bất kỳ dữ liệu có cấu trúc nào.
@@ -62,7 +64,7 @@ imbrace data-board list-items --board-id <boardId> [--limit 20] [--skip 0] [--q 
 imbrace data-board update-item <boardId> <itemId> --data '<json>' [--json]
 ```
 
-`--data` là một mảng JSON các đối tượng `{ key, value }`.
+`--data` là một mảng JSON các đối tượng `{ key, value }`. Nếu không có `--data`, lệnh sẽ lấy các trường của board và hỏi giá trị cho từng trường.
 
 ### Xóa Mục
 
@@ -77,6 +79,75 @@ imbrace data-board export-csv --board-id <boardId> [--out ./board.csv]
 ```
 
 Nếu không có `--out`, xuất CSV ra stdout.
+
+---
+
+## DataIQ v2
+
+Các board DataIQ v2 (`/data-board/v2`) tách biệt với các board `data-board` ở trên và vẫn hoạt động ngay cả khi tổ chức còn được định tuyến tới v1. Ở mọi lệnh nhận một trường (`--fields`, `--filter`, `--sort`), bạn có thể dùng ID, key hoặc tên của trường.
+
+### Kiểm tra tình trạng
+
+```bash
+imbrace dataiq health [--json]
+```
+
+Cho biết DataIQ v2 có khả dụng trên môi trường này hay không, và các data board của tổ chức đang được định tuyến tới phiên bản nào (v1/v2).
+
+### Board
+
+```bash
+imbrace dataiq boards list [--search <name>] [--type General,DocumentAI] [--hidden | --no-hidden] [--limit <n>] [--skip <n>] [--json]
+imbrace dataiq boards get <boardId> [--json]
+imbrace dataiq boards create --name "<name>" [--description <text>] [--type <type>] [--fields '<json>'] [--json] [--id-only]
+imbrace dataiq boards delete <boardId> [--yes] [--json]
+```
+
+`boards get` liệt kê các trường của board kèm ID và key. `boards create --fields` nhận một mảng JSON, ví dụ `'[{"name":"Title","type":"ShortText"},{"name":"Amount","type":"Number"}]'`; các lựa chọn của trường selection đặt trong `"data": [{"value":"Open"}]`. `--type` mặc định là `General`.
+
+### Trường
+
+```bash
+imbrace dataiq fields add <boardId> --name "<name>" --type <fieldType> [--options "A,B"] [--settings '<json>'] [--key <key>] [--json]
+```
+
+Các loại trường: `ShortText`, `LongText`, `Number`, `Email`, `Phone`, `Date`, `Datetime`, `Time`, `SingleSelection`, `MultipleSelection`, `Checkbox`, `Currency`, `Link`, `Rating`, `Assignee`, `MultipleAssignee`, `Priority`, `Country`, `Notes`, `Attachment`. `--options` là danh sách phân cách bằng dấu phẩy cho các trường selection; `--key` đặt key ổn định và tên cột SQL (mặc định: suy ra từ tên).
+
+### Mục
+
+```bash
+imbrace dataiq items list <boardId> [--limit <n>] [--skip <n>] [--sort <terms>] [--json]
+imbrace dataiq items query <boardId> [--filter '<json>'] [--search <text>] [--sort <terms>] [--limit <n>] [--skip <n>] [--time-zone <IANA>] [--json]
+imbrace dataiq items create <boardId> --fields '<json>' [--json] [--id-only]
+imbrace dataiq items update <boardId> <itemId> --fields '<json>' [--json]
+imbrace dataiq items delete <boardId> <itemId> [<itemId>...] [--yes] [--json]
+```
+
+- `--fields` là một đối tượng JSON dạng trường → giá trị: `'{"title":"Acme","amount":120}'`. Không thể ghi vào các trường tính toán (Formula, Rollup, AutoId, backlink). `update` chỉ thay đổi các trường bạn truyền vào.
+- `--filter` có dạng `{"match":"and"|"or","rules":[{"fieldId","op","value"}]}`, ví dụ `'{"match":"and","rules":[{"fieldId":"amount","op":"gte","value":100}]}'`. Các toán tử gồm `is`, `is_not`, `contains`, `eq`, `gt`, `gte`, `lt`, `lte`, `before`, `after`, `between` (giá trị `[from, to]`), `is_any_of`, `is_empty`, `is_not_empty`; chạy `imbrace dataiq items query --help` để xem danh sách đầy đủ. Giá trị ngày có thể là tương đối, ví dụ `last:7:day`.
+- `--sort` nhận các mục phân cách bằng dấu phẩy (một trường, `created_at` hoặc `updated_at`), tiền tố `-` để sắp xếp giảm dần: `--sort -amount,title`.
+- `items delete` nhận nhiều ID mục; các mục bị xóa sẽ vào thùng rác của board.
+
+### SQL
+
+```bash
+imbrace dataiq sql schema [--board-id <boardId> | --tables <t1,t2>] [--json]
+imbrace dataiq sql run (--sql "<query>" | --file <path>) [--board-id <boardId>] [--limit <n>] [--offset <n>] [--json]
+```
+
+`sql run` thực thi một truy vấn chỉ đọc (cú pháp PostgreSQL). Tên bảng và tên cột lấy từ `sql schema`; khi có `--board-id`, truy vấn được giới hạn trong board đó và phải dùng tên bảng của board (giá trị `root` hiển thị bởi `sql schema --board-id`).
+
+### Lượt trích xuất AI
+
+```bash
+imbrace dataiq runs list [--board-id <boardId>] [--status queued|running|proposed|applied|failed|cancelled] [--trigger source|ai_column|record_file|manual] [--source-id <id>] [--limit <n>] [--cursor <next>] [--json]
+imbrace dataiq runs values <runId> [--json]
+imbrace dataiq runs confirm <runId> [--value-ids <id1,id2>] [--json]
+imbrace dataiq runs reject <runId> --value-ids <id1,id2> [--json]
+imbrace dataiq sources list [--origin <origin>] [--format email|chat|voice|pdf|image|sheet|doc|video|audio|other] [--q <text>] [--parent-id <id>] [--limit <n>] [--cursor <next>] [--json]
+```
+
+Các lượt chạy ở trạng thái `proposed` chờ một người duyệt: `runs values` hiển thị từng giá trị được đề xuất kèm độ tin cậy và bằng chứng, `runs confirm` ghi tất cả các giá trị đó (hoặc chỉ các `--value-ids`) vào board, còn `runs reject` hoàn lại các ô mà lượt chạy đã điền. `sources list` hiển thị các mục nguồn (tệp đã tải lên, email, cuộc chat, …) mà DataIQ trích xuất bản ghi từ đó.
 
 ---
 
@@ -98,6 +169,8 @@ imbrace ai-agent list-folders [--search <query>] [--json]
 imbrace ai-agent list-files --folder-id <folderId> [--json]
 ```
 
+`list-providers` hiển thị một dòng `system` (các model của chính nền tảng) cùng các provider tùy chỉnh của tổ chức. Dùng `--provider-id system` với `list-models` để xem các model hệ thống.
+
 ### Lấy / Xóa
 
 ```bash
@@ -107,7 +180,7 @@ imbrace ai-agent delete <agentId> [--yes] [--json]
 
 ### Cờ Tạo / Cập nhật
 
-`create` và `update` chấp nhận cùng các cờ hành vi. `update` giữ nguyên các trường không thay đổi thông qua PUT-merge. `--id-only` chỉ có trên `create`.
+`create` và `update` chấp nhận cùng các cờ hành vi. `update` giữ nguyên các trường không thay đổi thông qua PUT-merge. `--id-only` và `--agent-type` chỉ có trên `create`.
 
 | Cờ | Ánh xạ tới | Ghi chú |
 |---|---|---|
@@ -116,8 +189,8 @@ imbrace ai-agent delete <agentId> [--yes] [--json]
 | `--description` / `-d` | `description` + `short_description` | Hiển thị dưới tiêu đề trong UI |
 | `--instructions` / `-i` | `instructions` | System prompt |
 | **Mô hình** | | |
-| `--model` | `model_id` | Mặc định `Default` (nhà cung cấp hệ thống) |
-| `--provider-id` | `provider_id` | UUID, mặc định `system` |
+| `--model` | `model_id` | Mặc định `Default` (model mặc định của provider) |
+| `--provider-id` | `provider_id` | UUID của provider lấy từ `list-providers`; mặc định `default` (model mặc định của tổ chức) |
 | `--mode` | `mode` | `standard` / `advanced` |
 | `--temperature` | `temperature` | 0.0–2.0, mặc định 0.1 |
 | **Cài đặt Hành vi** | | |
@@ -126,7 +199,7 @@ imbrace ai-agent delete <agentId> [--yes] [--json]
 | `--tone` | `tone_and_style` | |
 | `--response-length` | `response_length` | `short` / `medium` / `long` |
 | `--banned-words` | `banned_words` | Bộ lọc đầu ra phân cách bằng dấu phẩy |
-| `--category` | `category` | `Support` / `Sales` / `Marketing` / `Team` / `Other` |
+| `--category` | `category` | `Support` / `Sales` / `Marketing` / `Team` / `Other`; mặc định `Support` |
 | `--guardrail-id` | `guardrail_id` | Đính kèm một guardrail |
 | `--preload-information` | `preload_information` | Thông tin tĩnh trong ngữ cảnh |
 | **Hỗ trợ Kiến thức** | | |
@@ -181,7 +254,7 @@ Cờ `--agent-type` trên `ai-agent create` chấp nhận `agent`, `assistant`, 
 
 ## Document AI
 
-Document AI agent trích xuất JSON có cấu trúc từ các tài liệu phi cấu trúc (PDF, hình ảnh, biểu mẫu được quét). Mỗi agent có một **schema** xác định các trường cần trích xuất, **instructions** hướng dẫn LLM, và một **model + provider**. Được lưu dưới dạng AI Agents với `agent_type: "document_ai"`.
+Document AI agent trích xuất JSON có cấu trúc từ các tài liệu phi cấu trúc (PDF, hình ảnh, biểu mẫu được quét). Mỗi agent có **instructions** hướng dẫn LLM và một **model + provider**. Các trường cần trích xuất không được lưu trên agent: hãy định nghĩa chúng thành một DocIQ Document Model và truyền board của nó vào `process --board-id`. Được lưu dưới dạng AI Agents với `agent_type: "document_ai"`.
 
 ### CRUD
 
@@ -189,14 +262,17 @@ Document AI agent trích xuất JSON có cấu trúc từ các tài liệu phi c
 imbrace document-ai list [--search <q>] [--all] [--json]
 imbrace document-ai get <agentId> [--json]
 imbrace document-ai create -n "<name>" -i "<instructions>" --model <id> \
-  (--schema '<json>' | --schema-file <path>) \
   [--provider-id <uuid>] [--description <text>] [--workflow-name <name>] \
   [--json] [--id-only]
-imbrace document-ai update <agentId> [--name | --instructions | --model | --provider-id | --schema | --schema-file | --description | --workflow-name] [--json]
+imbrace document-ai update <agentId> [--name | --instructions | --model | --provider-id | --description | --workflow-name] [--json]
 imbrace document-ai delete <agentId> [--yes] [--json]
 ```
 
-`list` mặc định lọc với `documentAiOnly: true`. Thêm `--all` để bao gồm cả agent thông thường.
+`list` mặc định lọc với `documentAiOnly: true`. Thêm `--all` để bao gồm cả agent thông thường. `create` sẽ hỏi tên, instructions hoặc model nếu còn thiếu, trừ khi dùng `--json` hoặc `--id-only` — khi đó cả ba đều bắt buộc. `--workflow-name` mặc định là `document_extraction`.
+
+<Aside type="caution">
+  `--schema` và `--schema-file` không còn được chấp nhận: agent không thể chứa schema (backend loại bỏ nó), nên lệnh sẽ dừng kèm lỗi. Hãy dùng DocIQ Document Model thay thế.
+</Aside>
 
 ### Xử lý tài liệu
 
@@ -211,7 +287,7 @@ imbrace document-ai process \
   [--no-enhanced-processing] [--json]
 ```
 
-Bắt buộc một trong hai: `--agent-id` (sử dụng model + instructions đã lưu của agent) hoặc `--model` (ghi đè).
+Bắt buộc một trong hai: `--agent-id` (sử dụng model + instructions đã lưu của agent) hoặc `--model` (ghi đè). `--org-id` được gửi trong body của request và trong header `x-organization-id`. `--board-id` chỉ định board (Document Model) mà các bản ghi trích xuất được ghi vào.
 
 ### Đề xuất schema
 
@@ -219,17 +295,7 @@ Bắt buộc một trong hai: `--agent-id` (sử dụng model + instructions đ�
 imbrace document-ai suggest-schema --url <url> --org-id <orgId> [--model <id>] [--json]
 ```
 
-Yêu cầu LLM kiểm tra một tài liệu mẫu và đề xuất schema trích xuất.
-
-### Ví dụ Schema
-
-```json
-{
-  "invoice_number": { "type": "string", "description": "Mã hóa đơn" },
-  "total_amount":   { "type": "number" },
-  "due_date":       { "type": "string", "format": "date" }
-}
-```
+Yêu cầu LLM kiểm tra một tài liệu mẫu và đề xuất schema trích xuất, mà bạn có thể dùng để thiết kế các trường của Document Model.
 
 ---
 
@@ -246,6 +312,8 @@ imbrace orchestrator create -n "<name>" -i "<routing instructions>" \
   [--json] [--id-only]
 imbrace orchestrator delete <id> [--yes] [--json]
 ```
+
+`--provider-id` mặc định là `default` (model mặc định của tổ chức).
 
 ### Đặc thù backend (được xử lý tự động)
 
@@ -274,7 +342,9 @@ imbrace guardrail create -n "<name>" -i "<rules>" \
   [--custom-unsafe-patterns "regex1,regex2"] \
   [--competitor-keywords "X,Y"] \
   [--json] [--id-only]
-imbrace guardrail update <id> -n -i --model [partial flags] [--json]
+imbrace guardrail update <id> [-n <name>] [-i <rules>] [--model <model>] \
+  [--guardrail-provider-id <uuid>] [--description <text>] [--unsafe-categories <list>] \
+  [--custom-unsafe-patterns <list>] [--competitor-keywords <list>] [--json]
 imbrace guardrail delete <id> [--yes] [--json]
 ```
 
@@ -287,6 +357,7 @@ imbrace guardrail delete <id> [--yes] [--json]
    - hoặc bất kỳ model guardrail-provider tùy chỉnh nào khi kết hợp với `--guardrail-provider-id`
 3. **`model-armor` bỏ qua `instructions`, `custom_unsafe_patterns`, và `competitor_keywords`.** CLI tự động loại bỏ chúng.
 4. **Backend trả về `guardrails_config_id`, không phải `_id`.** CLI chuẩn hóa điều này để `--id-only` và `get <id>` hoạt động như mong đợi.
+5. **`PUT` ở backend thay thế toàn bộ.** `update` lấy guardrail hiện tại rồi gộp các cờ của bạn lên trên, nên chỉ cần truyền những gì thay đổi.
 
 ---
 
@@ -310,10 +381,12 @@ Workflow là một chuỗi các node: một trigger kích hoạt, sau đó các 
 ```bash
 imbrace workflow list [--folder-id <id|NULL>] [--json]
 imbrace workflow get <id> [--json]
-imbrace workflow create --name "<name>" [--folder-id <id>] [--json] [--id-only]
+imbrace workflow create --name "<name>" [--folder-id <id>] [--project-id <id>] [--json] [--id-only]
 imbrace workflow move <flowId> --folder-id <id|NULL> [--json]
 imbrace workflow delete <id> [--yes] [--json]
 ```
+
+`create` tạo một flow trống (thêm node bằng `workflow node add` hoặc trình dựng trên UI). Nếu bỏ qua, `--project-id` được xác định từ các flow hiện có của bạn; `folder create` và `mcp create` cũng nhận cờ này.
 
 ### Quản lý Node
 
@@ -321,16 +394,18 @@ imbrace workflow delete <id> [--yes] [--json]
 imbrace workflow node list <flowId> [--json]
 imbrace workflow node add <flowId> \
   --type trigger --piece <pieceName> \
-  --trigger-name <triggerId> [--input '<json>'] [--json]
+  --trigger-name <triggerId> [--input '<json>'] [--display-name <name>] [--json]
 imbrace workflow node add <flowId> \
   --type action --piece <pieceName> \
   --action-name <actionId> \
-  [--after <parentStep>] [--input '<json>'] [--json]
+  [--after <parentStep>] [--name <step_N>] [--display-name <name>] [--input '<json>'] [--json]
 imbrace workflow node update <flowId> <nodeName> \
   [--input '<json>'] [--display-name <name>] [--json]
 imbrace workflow node delete <flowId> <nodeName> [--yes] [--json]
 imbrace workflow node add-raw <flowId> (--op-file <path> | --op '<json>' | --stdin) [--json]
 ```
+
+`--piece` nhận `slack` hoặc `@activepieces/piece-slack`. `node delete` chỉ xóa được action; để thay trigger, dùng `node add --type trigger`. `add-raw` gửi một flow operation thô `{ type, request }` cho các loại node mà `node add` không dựng được (ROUTER, LOOP_ON_ITEMS, CODE).
 
 ### Khám phá Piece
 
@@ -357,7 +432,7 @@ imbrace workflow conn delete <connId> [--yes] [--json]
 ```bash
 imbrace workflow folder list [--json]
 imbrace workflow folder get <folderId> [--json]
-imbrace workflow folder create --name "<name>" [--json] [--id-only]
+imbrace workflow folder create --name "<name>" [--project-id <id>] [--json] [--id-only]
 imbrace workflow folder update <folderId> --name "<newName>" [--json]
 imbrace workflow folder delete <folderId> [--yes] [--json]
 ```
@@ -371,15 +446,19 @@ Nền tảng tự động tạo 4 thư mục hệ thống:
 | AI Agent Skills | `AI Agent Capabilities` |
 | Others | `Others` |
 
+Xóa một thư mục không xóa các flow bên trong; chúng trở thành flow không thuộc thư mục nào.
+
 ### MCP Servers
 
 ```bash
 imbrace workflow mcp list [--json]
 imbrace workflow mcp get <mcpId> [--json]
-imbrace workflow mcp create --name "<name>" [--json] [--id-only]
+imbrace workflow mcp create --name "<name>" [--project-id <id>] [--json] [--id-only]
 imbrace workflow mcp delete <mcpId> [--yes] [--json]
 imbrace workflow mcp rotate-token <mcpId> [--yes] [--json]
 ```
+
+Token chỉ hiển thị một lần, bởi `create` và bởi `rotate-token` (token cũ ngừng hoạt động ngay lập tức); `get` không hiển thị token.
 
 ### Vòng đời & Lượt chạy
 
@@ -391,6 +470,8 @@ imbrace workflow run <flowId> [--payload '<json>'] [--sync] [--json]
 imbrace workflow runs [--limit 10] [--json]
 imbrace workflow run-detail <runId> [--json]
 ```
+
+`publish` khóa bản nháp hiện tại thành phiên bản production; `enable` cần có một phiên bản đã xuất bản. `run --payload` trở thành `trigger.body` trong flow (mặc định `{}`); không có `--sync` thì lượt chạy được kích hoạt rồi bỏ đó (fire-and-forget), có `--sync` thì lệnh chờ tối đa khoảng 60 giây.
 
 ### Cú pháp Biến
 
@@ -407,7 +488,7 @@ imbrace workflow run-detail <runId> [--json]
 
 > `@imbrace/cli` `v0.8.0`+. Đừng nhầm với `imbrace workflow mcp ...` ở trên — nhóm lệnh đó quản lý tài nguyên MCP-server của chính workflow engine. Muốn không phải cài gì? Gateway host sẵn cùng bộ tool này qua HTTP — xem [MCP Server](/mcp/overview/).
 
-`imbrace mcp` chạy một server [Model Context Protocol](https://modelcontextprotocol.io) qua **stdio**, mở API Imbrace thành tool cho AI agent (Claude Code, Claude Desktop, Cursor, …). Tool được sinh từ cùng bộ spec OpenAPI `agent-tools` với bề mặt [`client.api`](/sdk/overview/#the-full-api-surface--clientapi-typescript) của SDK — 272 operation trên 5 service — và đặt tên dạng `<service>_<operationId>`, ví dụ `dataBoard_listBoards`, `workflow_listFlows`.
+`imbrace mcp` chạy một server [Model Context Protocol](https://modelcontextprotocol.io) qua **stdio**, mở API Imbrace thành tool cho AI agent (Claude Code, Claude Desktop, Cursor, …). Phần lớn tool được sinh từ cùng bộ spec OpenAPI `agent-tools` với bề mặt [`client.api`](/sdk/overview/#the-full-api-surface--clientapi-typescript) của SDK (272 operation trên 5 service, với `@imbrace/sdk` 1.10.1); CLI bổ sung 16 tool `aiAgent` viết tay (agent, chat, guardrail, provider, A2A), tổng cộng 288 tool. Tool được đặt tên dạng `<service>_<operationId>`, ví dụ `dataBoard_listBoards`, `workflow_listFlows`, `aiAgent_listAgents`, và mô tả của mỗi tool cho biết tool đó chỉ đọc, ghi hay xóa dữ liệu.
 
 ```bash
 imbrace mcp                                     # tool chỉ đọc (mặc định)
@@ -420,11 +501,11 @@ imbrace mcp --profile dev                       # chạy với một profile c�
 
 | Chế độ | Số tool |
 |---|---|
-| mặc định (chỉ đọc) | 140 |
-| `--allow-write` | 229 |
-| `--allow-destructive` (bao hàm `--allow-write`) | 272 |
+| mặc định (chỉ đọc) | 148 |
+| `--allow-write` | 243 |
+| `--allow-destructive` (bao hàm `--allow-write`) | 288 |
 
-Service: `dataBoard`, `channel`, `platform`, `marketplace`, `workflow`.
+Số liệu áp dụng cho CLI 0.10.1 với `@imbrace/sdk` 1.10.1; khi khởi động, lệnh in số tool nó mở ra stderr. Service: `dataBoard`, `channel`, `platform`, `marketplace`, `workflow`, `aiAgent`.
 
 **Đăng nhập trước.** stdout là kênh JSON-RPC nên lệnh sẽ báo lỗi ngay thay vì hỏi tương tác:
 
@@ -462,7 +543,7 @@ Tạo một profile mới và xác minh thông tin xác thực với nền tản
 imbrace profile create <name> --api-key api_xxx... [--env stable|sandbox|develop|prodv2] [--org-id <orgId>] [--base-url <url>] [--timeout <ms>] [--check-health] [--services '<json>'] [--json] [--force]
 ```
 
-`--force` bỏ qua bước xác minh thông tin xác thực. Nếu profile đã tồn tại, lệnh sẽ báo lỗi.
+`--env` mặc định là `stable` (iMBrace Cloud); dùng `--base-url` cho gateway on-premise hoặc của khách hàng. `--force` bỏ qua bước xác minh thông tin xác thực. Nếu profile đã tồn tại, lệnh sẽ báo lỗi. Để lưu một lần đăng nhập bằng email + mật khẩu vào profile, dùng `imbrace login --profile <name>`.
 
 ### Danh sách
 
@@ -539,12 +620,12 @@ imbrace update --version 0.6.5  # cài đặt phiên bản cụ thể
 imbrace update --json       # đầu ra dạng JSON
 ```
 
-Đầu ra của `--check`:
+`imbrace update` hỏi npm phiên bản mới nhất rồi chạy `npm install -g @imbrace/cli@<version>`. Đầu ra của `--check --json`:
 
 ```json
 {
-  "current": "0.6.9",
-  "latest": "0.6.9",
+  "current": "0.10.1",
+  "latest": "0.10.1",
   "up_to_date": true
 }
 ```
@@ -565,4 +646,5 @@ imbrace update --json       # đầu ra dạng JSON
 6. **Trường `prompt` của AI Connector** — Phải là `{ prompt: { prompt: "text" } }`.
 7. **Khóa flow** — Nếu một flow đang mở trong trình duyệt, các cập nhật CLI có thể bị từ chối.
 8. **`--no-use-memory` khi tạo** — Có thể không giữ được. Cập nhật sau khi tạo.
-9. **Model nhà cung cấp hệ thống** — Chỉ có `Default`. Các tên khác làm dropdown UI trống.
+9. **Model của provider hệ thống** — Chọn tên model từ `ai-agent list-models --provider-id system`. Tên mà provider không có sẽ khiến dropdown chọn model trên UI bị trống.
+10. **`ai-agent create --help`** ghi giá trị mặc định của `--model` là `gpt-4o`; thực tế lệnh gửi `Default` khi bỏ qua `--model`.

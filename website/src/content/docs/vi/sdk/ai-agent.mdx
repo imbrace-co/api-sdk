@@ -1,6 +1,6 @@
 ---
 title: AI Agent
-description: Tài liệu tham khảo cho chatAi / chat_ai (quản lý AI agent), aiAgent / ai_agent (streaming chat, embeddings, parquet, tracing), và dịch vụ client.ai tương thích OpenAI.
+description: Tài liệu tham khảo cho chatAi / chat_ai (quản lý AI agent), aiAgent / ai_agent (streaming chat, chat client, parquet, tracing), và dịch vụ client.ai tương thích OpenAI.
 ---
 
 import { Tabs, TabItem, Aside } from "@astrojs/starlight/components";
@@ -9,9 +9,9 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 Trang này bao gồm hai không gian tên AI liên quan:
 
 - **`chatAi` / `chat_ai`** — tạo và quản lý AI agents, xử lý tài liệu/tệp, và document AI.
-- **`aiAgent` / `ai_agent`** — streaming chat (SSE), quản lý embedding, dữ liệu Parquet, distributed tracing, và Chat Client sub-API.
+- **`aiAgent` / `ai_agent`** — streaming chat (SSE), dữ liệu Parquet, distributed tracing, và Chat Client sub-API.
 
-Tài nguyên AI Agent kết nối đến một dịch vụ chuyên biệt chạy trên một base URL riêng biệt với API gateway chính.
+Tất cả đều đi qua cùng một API gateway như phần còn lại của SDK: `aiAgent` gọi dịch vụ AI Agent tại `<gateway>/ai-agent`, còn `chatAi` và `client.ai` gọi dịch vụ chat-ai tại `<gateway>/v3/ai`.
 
 Để biết ví dụ từ đầu đến cuối kết nối các tính năng này, xem [Hướng dẫn toàn diện §1](/sdk/full-flow-guide/#1-create-an-ai-agent-and-start-chatting).
 
@@ -60,6 +60,9 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], organization_id=os
 ```
 </TabItem>
 </Tabs>
+
+Khi dùng API key, hãy giữ `organizationId` / `organization_id`. TypeScript SDK gửi giá trị này dưới dạng `x-organization-id` với mọi yêu cầu, header mà chat-ai (agents, Document AI) cần kể cả khi dùng key. Python SDK chỉ gửi header đó khi dùng access token; với API key, `organization_id` chỉ đến được máy chủ ở những method đưa nó vào yêu cầu (ví dụ `stream_chat` và `list_chats`).
+
 </AuthOnly>
 
 Cả client đồng bộ (`ImbraceClient`) và bất đồng bộ (`AsyncImbraceClient`) đều cung cấp cùng một tập phương thức — các phương thức bất đồng bộ được await và client sử dụng `AsyncAiAgentResource` bên dưới.
@@ -94,8 +97,8 @@ const agent = await client.chatAi.getAiAgent("9f77692f-33d0-436a-8138-2efb268838
 // SDK tự điền { provider_id: "default", model_id: "Default" }
 // khi bị bỏ trống; "Default" định tuyến tới model mặc định đã cấu hình của tổ chức
 // và dùng được ở mọi tổ chức. Tên cụ thể như "gpt-4o" chỉ hoạt động nếu
-// nhà cung cấp system của tổ chức thực sự có model đó — `client.ai.listModels()` cho biết
-// model nào có sẵn. Truyền `streaming: true` để /v2/chat phát các sự kiện SSE text-delta
+// nhà cung cấp system của tổ chức thực sự có model đó — `client.ai.getLlmModels()` liệt kê
+// các model của nó. Truyền `streaming: true` để /v2/chat phát các sự kiện SSE text-delta
 // mà `streamChatText` (bên dưới) có thể phân tích; nếu không, server trả về
 // toàn bộ câu trả lời trong một response text/plain và các parser SSE không nhận được gì.
 const created = await client.agent.createUseCase({
@@ -149,8 +152,8 @@ agent = client.chat_ai.get_ai_agent("9f77692f-33d0-436a-8138-2efb268838e6")
 # SDK tự điền {"provider_id": "default", "model_id": "Default"}
 # khi bị bỏ trống; "Default" định tuyến tới model mặc định đã cấu hình của tổ chức và
 # dùng được ở mọi tổ chức. Tên cụ thể như "gpt-4o" chỉ hoạt động nếu nhà cung cấp
-# system của tổ chức thực sự có model đó — `client.ai.list_models()` cho biết model nào
-# có sẵn. Truyền `streaming: True` để /v2/chat phát các sự kiện SSE text-delta
+# system của tổ chức thực sự có model đó — `client.ai.get_llm_models()` liệt kê các model
+# của nó. Truyền `streaming: True` để /v2/chat phát các sự kiện SSE text-delta
 # mà `stream_chat_text` (bên dưới) có thể phân tích; nếu không, server trả về
 # toàn bộ câu trả lời trong một response text/plain và các parser SSE không nhận được gì.
 use_case = client.agent.create_use_case({
@@ -186,6 +189,41 @@ client.chat_ai.update_ai_agent_instructions(
 
 # Xoá thẻ cùng với agent
 client.agent.delete_use_case(use_case["_id"])
+```
+</TabItem>
+</Tabs>
+
+`client.chatAi.createAiAgent` và `client.chatAi.deleteAiAgent` (Python `create_ai_agent`, `delete_ai_agent`) vẫn được giữ cho các agent chỉ dùng qua API.
+
+### Orchestrator và tool server
+
+Orchestrator (agent loại `team_lead`) chuyển câu hỏi cho các sub-agent của nó; việc nó có được ủy quyền khi chat hay không phụ thuộc vào gói của tổ chức (tính năng Orchestrator). `setSubAgents` thay thế các sub-agent của một agent và biến nó thành team lead. `createOrchestrator` cũng tồn tại, nhưng giống `createAiAgent`, nó không tạo thẻ trên dashboard: muốn có thẻ, hãy tạo agent bằng `createUseCase` (`agent_type: "team_lead"`) rồi gọi `setSubAgents`.
+
+`setToolServers` thay thế các tool server MCP hoặc OpenAPI mà agent có thể gọi (lưu trong `metadata.tool_servers` của agent); với một workflow MCP server, `url` là SSE URL của nó. `listToolServers` đọc lại danh sách này.
+
+<Tabs syncKey="lang">
+<TabItem label="TypeScript">
+```typescript
+// Biến một agent thành team lead của hai agent có sẵn
+await client.chatAi.setSubAgents(agentId, [billingAgentId, shippingAgentId]);
+
+// Cho phép agent gọi một MCP server
+await client.chatAi.setToolServers(agentId, [
+  { enabled: true, type: "mcp", url: "https://my-tools.example.com/mcp", auth_type: "bearer", key: "secret" },
+]);
+const servers = await client.chatAi.listToolServers(agentId);
+```
+</TabItem>
+<TabItem label="Python">
+```python
+# Biến một agent thành team lead của hai agent có sẵn
+client.chat_ai.set_sub_agents(agent_id, [billing_agent_id, shipping_agent_id])
+
+# Cho phép agent gọi một MCP server
+client.chat_ai.set_tool_servers(agent_id, [
+    {"enabled": True, "type": "mcp", "url": "https://my-tools.example.com/mcp", "auth_type": "bearer", "key": "secret"},
+])
+servers = client.chat_ai.list_tool_servers(agent_id)
 ```
 </TabItem>
 </Tabs>
@@ -249,13 +287,16 @@ Tải tệp lên và trích xuất nội dung thô.
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// Tải tệp lên agent cụ thể
+// Tải tệp lên agent cụ thể (fileBuffer là một Blob)
 const formData = new FormData();
 formData.append("file", fileBuffer, "report.pdf");
+formData.append("agent_id", "asst_abc");
 const uploaded = await client.chatAi.uploadAgentFile(formData);
 
-// Trích xuất nội dung từ tệp đã tải lên
-const extracted = await client.chatAi.extractFile(formData);
+// Trích xuất nội dung của một tệp
+const toExtract = new FormData();
+toExtract.append("file", fileBuffer, "report.pdf");
+const extracted = await client.chatAi.extractFile(toExtract);
 ```
 </TabItem>
 <TabItem label="Python">
@@ -263,7 +304,7 @@ const extracted = await client.chatAi.extractFile(formData);
 # Tải tệp lên agent cụ thể
 uploaded = client.chat_ai.upload_agent_file(files={"file": open("report.pdf", "rb")}, agent_id="asst_abc")
 
-# Trích xuất nội dung từ tệp đã tải lên
+# Trích xuất nội dung của một tệp
 extracted = client.chat_ai.extract_file(files={"file": open("report.pdf", "rb")})
 ```
 </TabItem>
@@ -271,7 +312,7 @@ extracted = client.chat_ai.extract_file(files={"file": open("report.pdf", "rb")}
 
 ### Phiên Chat v1
 
-Các endpoint REST chat cũ để duy trì lịch sử hội thoại. Có sẵn trên `client.ai_agent` cho cả TypeScript và Python. Xem [Chat v1 cũ](#legacy-v1-chat) bên dưới.
+Các method lịch sử chat cũ (`listChats`, `getChat`, `deleteChat`) nằm trên `client.aiAgent` / `client.ai_agent` và giờ đọc từ kho Chat Client. Xem [Chat v1 cũ](#legacy-v1-chat) bên dưới.
 
 ### Knowledge Hub — thư mục & knowledge bases
 
@@ -280,8 +321,6 @@ Thư mục và knowledge bases được quản lý qua `client.boards` (TypeScri
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-import { type CreateFolderInput } from "@imbrace/sdk";
-
 // Thư mục
 const folders = await client.boards.searchFolders({ organizationId: "org_xxx" });
 const folder  = await client.boards.createFolder({ name: "Q1 Reports" });
@@ -590,7 +629,7 @@ client.ai.delete_rag_file(uploaded["_id"])
 
 ### AI Agents (qua `client.ai`)
 
-Các endpoint đọc/cập nhật AI agent bổ sung trên namespace `client.ai`. Để CRUD tạo/xóa đầy đủ, sử dụng [`client.chatAi`](#ai-agents--chatai--chat_ai) ở trên.
+Các endpoint đọc/cập nhật AI agent bổ sung trên namespace `client.ai`. Để tạo hoặc xóa agent, xem [CRUD AI Agent](#ai-agent-crud) ở trên.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -639,6 +678,8 @@ client.ai.patch_instructions("asst_abc", {
 
 AI Agent Apps liên kết AI agent với cấu hình workflow hoặc ứng dụng. Giống `chatAi.createAiAgent`, `createAiAgentApp` chỉ tạo agent, không có thẻ trên dashboard; muốn tạo agent hiện trong AgentIQ thì dùng `client.agent.createUseCase` ([CRUD AI Agent](#ai-agent-crud)).
 
+`updateAiAgentApp` thay thế toàn bộ agent: máy chủ từ chối phần thân thiếu `name` và `workflow_name`, và các trường bạn bỏ qua sẽ quay về giá trị mặc định. Để cập nhật một phần, hãy dùng `client.chatAi.updateAiAgent`, method này tự điền các trường bạn bỏ qua.
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
@@ -651,8 +692,13 @@ const app = await client.ai.createAiAgentApp({
   provider_id: "default",
 });
 
-// Cập nhật và xóa
-await client.ai.updateAiAgentApp(app._id, { name: "Support App v2" });
+// Cập nhật (gửi toàn bộ agent) và xóa
+await client.ai.updateAiAgentApp(app._id, {
+  name: "Support App v2",
+  workflow_name: "support_workflow_v1",
+  model_id: "Default",
+  provider_id: "default",
+});
 await client.ai.deleteAiAgentApp(app._id);
 
 // Chỉ cập nhật định nghĩa workflow
@@ -676,8 +722,13 @@ app = client.ai.create_ai_agent_app({
     "provider_id": "default",
 })
 
-# Cập nhật và xóa
-client.ai.update_ai_agent_app(app["_id"], {"name": "Support App v2"})
+# Cập nhật (gửi toàn bộ agent) và xóa
+client.ai.update_ai_agent_app(app["_id"], {
+    "name": "Support App v2",
+    "workflow_name": "support_workflow_v1",
+    "model_id": "Default",
+    "provider_id": "default",
+})
 client.ai.delete_ai_agent_app(app["_id"])
 
 # Chỉ cập nhật định nghĩa workflow
@@ -723,7 +774,13 @@ if result["success"]:
 
 ### Khuyến nghị: `streamChatText` / `stream_chat_text`
 
-Các helper tiện lợi này bao bọc `streamChat`, phân tích luồng sự kiện SSE và trả về từng đoạn văn bản thuần. Chúng giả định agent đã được tạo với `streaming: true`.
+Các helper tiện lợi này bao bọc `streamChat`, phân tích luồng sự kiện SSE và trả về từng đoạn văn bản thuần. Chúng giả định agent đã được tạo với `streaming: true`. Nếu server stream về một sự kiện `error` (ví dụ model không hợp lệ), chúng ném ra `ImbraceError`.
+
+Trong phần thân yêu cầu, `id` (id của chat) là tùy chọn: SDK tự tạo một id. Khi bạn bỏ qua `user_id`, SDK trước tiên tra cứu nó từ thông tin xác thực của bạn (`POST /chat-client/auth/user`). `organization_id` mặc định là `organizationId` của client.
+
+<Aside type="note" title="Python đọc toàn bộ câu trả lời trước">
+Tầng vận chuyển của Python đọc toàn bộ response trước khi trả về, nên `stream_chat_text` chỉ trả các chunk sau khi agent đã chạy xong. Helper TypeScript trả từng chunk ngay khi nhận được.
+</Aside>
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -755,7 +812,7 @@ for chunk in client.ai_agent.stream_chat_text({
 
 ### Xử lý cả agent streaming và non-streaming
 
-Khi bạn không kiểm soát cách agent được tạo, hãy rẽ nhánh theo `Content-Type`:
+Khi bạn không kiểm soát cách agent được tạo, hãy rẽ nhánh theo `Content-Type` và đọc response bạn đã có. (Gọi `streamChatText` ở thời điểm này sẽ gửi tin nhắn lần thứ hai.)
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -766,20 +823,37 @@ const body = {
   messages: [{ role: "user", content: "What can you do?" }],
 };
 
+// Một phản hồi không phải 2xx đã ném ApiError / AuthError tại đây.
 const res = await client.aiAgent.streamChat(body);
-if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
 
 const contentType = res.headers.get("content-type") ?? "";
 let reply = "";
 
-if (contentType.includes("text/event-stream")) {
-  // agent streaming — phân tích lại qua helper của SDK
-  for await (const chunk of client.aiAgent.streamChatText(body)) {
-    reply += chunk;
-    process.stdout.write(chunk);   // hiển thị ngay khi nhận được
+if (contentType.includes("text/event-stream") && res.body) {
+  // agent streaming: đọc các sự kiện SSE của chính response này
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split("\n");
+    buf = lines.pop() ?? "";
+    for (const line of lines) {
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === "[DONE]") continue;
+      let evt: any;
+      try { evt = JSON.parse(data); } catch { continue; } // heartbeat
+      if (evt.type === "text-delta") {
+        reply += evt.delta;
+        process.stdout.write(evt.delta);   // hiển thị ngay khi nhận được
+      }
+    }
   }
 } else {
-  // agent non-streaming — body là toàn bộ câu trả lời
+  // agent non-streaming: body là toàn bộ câu trả lời
   reply = await res.text();
   process.stdout.write(reply);
 }
@@ -787,21 +861,33 @@ if (contentType.includes("text/event-stream")) {
 </TabItem>
 <TabItem label="Python">
 ```python
+import json
+
 body = {
     "id": "chat_id",
     "assistant_id": "asst_abc",
     "messages": [{"role": "user", "content": "What can you do?"}],
 }
 
+# Một phản hồi không phải 2xx đã đưa ra ApiError / AuthError tại đây.
 res = client.ai_agent.stream_chat(body)
-res.raise_for_status()
 
 if "text/event-stream" in res.headers.get("content-type", ""):
-    # agent streaming — phân tích lại qua helper của SDK
-    for chunk in client.ai_agent.stream_chat_text(body):
-        print(chunk, end="", flush=True)
+    # agent streaming: đọc các sự kiện SSE của chính response này
+    for line in res.iter_lines():
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if not data or data == "[DONE]":
+            continue
+        try:
+            evt = json.loads(data)
+        except ValueError:
+            continue  # heartbeat
+        if evt.get("type") == "text-delta":
+            print(evt["delta"], end="", flush=True)
 else:
-    # agent non-streaming — body là toàn bộ câu trả lời
+    # agent non-streaming: body là toàn bộ câu trả lời
     print(res.text)
 ```
 
@@ -809,10 +895,14 @@ else:
 
 ```python
 import asyncio
+import os
 from imbrace import AsyncImbraceClient
 
 async def main():
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(
+        api_key=os.environ["IMBRACE_API_KEY"],
+        organization_id=os.environ["IMBRACE_ORGANIZATION_ID"],
+    ) as client:
         res = await client.ai_agent.stream_chat({
             "id": "chat_id",
             "assistant_id": "asst_abc",
@@ -911,77 +1001,43 @@ suggestions = client.ai_agent.get_agent_prompt_suggestion("asst_abc")
 
 ## Embeddings & Knowledge Base
 
-Quản lý tệp được sử dụng cho Retrieval-Augmented Generation (RAG). Tải tệp lên trước qua [`client.boards.uploadFile`](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent) (TypeScript) / `client.boards.upload_file` (Python), sau đó kích hoạt xử lý embedding.
+Dịch vụ AI Agent không còn phục vụ các route embedding, nên các method embedding của `aiAgent` đã ngừng hoạt động: mỗi method ném `ImbraceError` ("…() is no longer available") mà không gửi yêu cầu nào. Hãy quản lý tệp truy xuất bằng các method [RAG Files](#rag-files) trên `client.ai`, hoặc dưới dạng tệp Knowledge Hub trên `client.boards` ([Hướng dẫn toàn diện §3](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent)).
 
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-// Kích hoạt xử lý embedding cho tệp đã tải lên
-await client.aiAgent.processEmbedding({ fileId: "file_abc" });
+| Đã ngừng (`aiAgent` / `ai_agent`) | Dùng thay thế |
+|---|---|
+| `processEmbedding` / `process_embedding` | `client.ai.uploadRagFile` / `upload_rag_file` |
+| `listEmbeddingFiles` / `list_embedding_files` | `client.ai.listRagFiles` / `list_rag_files` |
+| `getEmbeddingFile` / `get_embedding_file` | `client.ai.getRagFile` / `get_rag_file` |
+| `deleteEmbeddingFile` / `delete_embedding_file` | `client.ai.deleteRagFile` / `delete_rag_file` |
+| `previewEmbeddingFile`, `updateEmbeddingFileStatus`, `classifyFile` (và dạng snake_case) | Không có thay thế |
 
-// Liệt kê và kiểm tra tệp embedding
-const files   = await client.aiAgent.listEmbeddingFiles({ page: 1, limit: 20 });
-const file    = await client.aiAgent.getEmbeddingFile("file_abc");
-const preview = await client.aiAgent.previewEmbeddingFile({ file_id: "file_abc" });
-
-// Cập nhật trạng thái và xóa
-await client.aiAgent.updateEmbeddingFileStatus("file_abc", "active");
-await client.aiAgent.deleteEmbeddingFile("file_abc");
-
-// Phân loại tệp cho RAG
-const classification = await client.aiAgent.classifyFile({ file_id: "file_abc" });
-```
-</TabItem>
-<TabItem label="Python">
-```python
-# Kích hoạt xử lý embedding cho tệp đã tải lên
-client.ai_agent.process_embedding("file_abc")
-
-# Với các tùy chọn xử lý
-client.ai_agent.process_embedding("file_abc", options={"chunk_size": 512})
-
-# Liệt kê và kiểm tra tệp embedding
-files   = client.ai_agent.list_embedding_files(page=1, limit=20)
-file    = client.ai_agent.get_embedding_file("file_abc")
-preview = client.ai_agent.preview_embedding_file(file_id="file_abc")
-
-# Cập nhật trạng thái và xóa
-client.ai_agent.update_embedding_file_status("file_abc", "active")
-client.ai_agent.delete_embedding_file("file_abc")
-
-# Phân loại tệp cho RAG
-classification = client.ai_agent.classify_file(file_id="file_abc")
-```
-</TabItem>
-</Tabs>
+Danh sách này cũng có trong [tài liệu tham khảo AI Agent](/reference/ai-agent/#retired-embedding-methods).
 
 ---
 
 ## Data Board
 
-Phân tích tài liệu mẫu (PDF/hình ảnh) để đề xuất JSON schema phù hợp cho các agent Document AI.
+Phân tích tài liệu mẫu (PDF/hình ảnh) để đề xuất JSON schema phù hợp cho các agent Document AI. Hãy truyền các URL công khai mà dịch vụ AI Agent có thể tải về; dịch vụ sẽ đề xuất một schema dạng `{ field_name: { type, description } }`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const result = await client.aiAgent.suggestFieldTypes({
   fileUrls: [
-    "https://cdn.imbrace.co/docs/invoice-1.pdf",
-    "https://cdn.imbrace.co/docs/invoice-2.pdf",
+    "https://example.com/invoice-1.pdf",
+    "https://example.com/invoice-2.pdf",
   ],
 });
-// result.fields[i].suggestedType → "datetime" | "number" | "boolean" | ...
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 result = client.ai_agent.suggest_field_types(
     file_urls=[
-        "https://cdn.imbrace.co/docs/invoice-1.pdf",
-        "https://cdn.imbrace.co/docs/invoice-2.pdf",
+        "https://example.com/invoice-1.pdf",
+        "https://example.com/invoice-2.pdf",
     ],
 )
-# result["fields"][i]["suggestedType"] → "datetime" | "number" | "boolean" | ...
 ```
 </TabItem>
 </Tabs>
@@ -1024,7 +1080,7 @@ client.ai_agent.delete_parquet_file("exports/users.parquet")
 
 ## Distributed Tracing (Tempo)
 
-Truy vấn các trace Grafana Tempo do dịch vụ AI Agent phát ra để quan sát và gỡ lỗi.
+Truy vấn các trace Grafana Tempo do dịch vụ AI Agent phát ra để quan sát và gỡ lỗi. Các method này chỉ trả về dữ liệu trên những bản triển khai mà dịch vụ đã được cấu hình Tempo URL.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -1302,43 +1358,31 @@ with open("onboarding.pdf", "wb") as f:
 
 ## Chat v1 cũ
 
-Các endpoint REST chat gốc duy trì lịch sử hội thoại mà không có streaming. Mã mới nên sử dụng [Chat v2 streaming](#chat-v2--streaming-sse) ở trên; v1 tồn tại để tương thích ngược với các chat hiện có.
+Dịch vụ AI Agent đã gỡ bỏ các route lịch sử `/chat` v1. `listChats`, `getChat` và `deleteChat` vẫn được giữ để code hiện có tiếp tục chạy, và giờ gọi tới kho [Chat Client](#chats): chúng tương đương `listClientChats`, `getClientChat` và `deleteClientChat`. `organization_id` mặc định lấy tổ chức của client; `user_id`, cờ `includeMessages` và các đối số xóa bổ sung vẫn được chấp nhận nhưng bị bỏ qua (dùng `listClientMessages` để lấy tin nhắn của một chat). Mã mới nên dùng [Chat v2 streaming](#chat-v2--streaming-sse) và các method Chat Client.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-// Liệt kê chats cho một tổ chức
+// Liệt kê chats cho một tổ chức (tương đương listClientChats)
 const chats = await client.aiAgent.listChats({
   organization_id: "org_abc",
-  user_id: "user_123",
   limit: 20,
 });
 
-// Lấy một chat (truyền true để bao gồm tin nhắn)
-const chat = await client.aiAgent.getChat("chat_id", true);
+// Lấy một chat (tương đương getClientChat)
+const chat = await client.aiAgent.getChat("chat_id");
 
-// Xóa một chat
-await client.aiAgent.deleteChat("chat_id", {
-  organization_id: "org_abc",
-  user_id: "user_123",
-});
+// Xóa một chat (tương đương deleteClientChat)
+await client.aiAgent.deleteChat("chat_id");
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-chats = client.ai_agent.list_chats(
-    organization_id="org_abc",
-    user_id="user_123",
-    limit=20,
-)
+chats = client.ai_agent.list_chats(organization_id="org_abc", limit=20)
 
-chat = client.ai_agent.get_chat("chat_id", include_messages=True)
+chat = client.ai_agent.get_chat("chat_id")
 
-client.ai_agent.delete_chat(
-    "chat_id",
-    organization_id="org_abc",
-    user_id="user_123",
-)
+client.ai_agent.delete_chat("chat_id")
 ```
 </TabItem>
 </Tabs>

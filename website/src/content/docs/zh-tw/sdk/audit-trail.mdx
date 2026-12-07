@@ -11,7 +11,7 @@ SDK 公開兩個命名空間：
 - **`client.auditLogs` / `client.audit_logs`** — 線上日誌：讀取、篩選、統計、全部匯出、復原變更
 - **`client.auditArchives` / `client.audit_archives`** — 以檔案形式保存的較早月份：下載、還原、設定保留期限
 
-組織需要開通 Audit Trail 功能。請先初始化用戶端（請參閱[安裝](/zh-tw/sdk/installation/)或[快速入門](/zh-tw/sdk/quick-start/)）。
+組織需要開通 Audit Trail 功能。請先初始化用戶端（請參閱[安裝](/sdk/installation/)或[快速入門](/sdk/quick-start/)）。
 
 ---
 
@@ -78,7 +78,7 @@ for e in page["data"]:
 
 ## 全部匯出
 
-`iterate()` 逐頁走訪所有符合的紀錄，最新的在前。
+`iterate()` 依照 `pagination.nextCursor` 逐頁走訪所有符合的紀錄（除非傳入 `limit`，否則每頁 100 筆），最新的在前。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -228,11 +228,11 @@ change = client.audit_archives.set_policy(24)
 | 下載、還原、延長、送回 | 管理員 |
 | 修改保留期限 | 組織擁有者或管理員 |
 
-被拒絕時會回傳帶有 `code` 的錯誤，例如 `live_month`（409：該月仍在線上日誌中）、`not_archived`（404）、`purged`（410）、`not_restored`（409）。
+被拒絕時會擲出 `ApiError`，HTTP 狀態碼位於 `statusCode`（Python 為 `status_code`）；回應主體會附在錯誤訊息中，並帶有 `code`，例如 `live_month`（409：該月仍在線上日誌中）、`not_archived`（404）、`purged`（410）、`not_restored`（409）。缺少權限（401/403）時則改為擲出 `AuthError`。
 
 ---
 
 ## 參閱
 
-- [資源參考](/zh-tw/sdk/resources/) — 其他命名空間
-- [錯誤處理](/zh-tw/sdk/error-handling/) — 捕捉 API 錯誤
+- [資源參考](/sdk/resources/) — 其他命名空間
+- [錯誤處理](/sdk/error-handling/) — 捕捉 API 錯誤

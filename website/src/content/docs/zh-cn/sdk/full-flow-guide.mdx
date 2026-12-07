@@ -50,7 +50,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
        const client = new ImbraceClient({
          apiKey:         process.env.IMBRACE_API_KEY,
-         organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 即使使用 API Key，AI 代理调用也需要它
          env:            "cloud",
        })
        ```
@@ -62,7 +62,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
        client = ImbraceClient(
            api_key=os.environ["IMBRACE_API_KEY"],
-           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # AI 代理聊天会把它放在请求体中发送
            env="cloud",
        )
        ```
@@ -71,7 +71,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    </AuthOnly>
 
    <Aside type="tip">
-     不确定使用哪种凭证？请参见[认证 →](/zh-cn/sdk/authentication/#which-credential-should-i-use)
+     不确定使用哪种凭证？请参见[认证 →](/sdk/authentication/#which-credential-should-i-use)
    </Aside>
 
 2. **创建 AI 代理**
@@ -139,7 +139,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      `client.chatAi.createAiAgent`（Python 为 `client.chat_ai.create_ai_agent`）只创建代理本身。它可以通过 API 对话，但没有卡片，因此永远不会出现在 **AgentIQ** 中，也无法在控制台中打开或编辑。仅用于只在你自己的代码中使用的代理。
    </Aside>
 
-   `provider_id` 和 `model_id` 是可选项 — 省略时 SDK 自动填充 `{ provider_id: "default", model_id: "Default" }`。`"Default"` 路由到组织配置的系统默认模型，是跨组织通用的选择。需要覆盖时显式传入：`provider_id: "<uuid>"` 用于指定自定义 LLM 提供商，或 `model_id: "gpt-4o"` 等 — 但具体模型名称只在该组织的 `default` 提供商实际公开它时才有效。在硬编码前，使用 `client.ai.listModels()`（TypeScript）/ `client.ai.list_models()`（Python）列出组织的可用模型。
+   `provider_id` 和 `model_id` 是可选项 — 省略时 SDK 自动填充 `{ provider_id: "default", model_id: "Default" }`。`"Default"` 路由到组织配置的系统默认模型，是跨组织通用的选择。需要覆盖时显式传入：`provider_id: "<uuid>"` 用于指定自定义 LLM 提供商，或 `model_id: "gpt-4o"` 等 — 但具体模型名称只在该组织的 `default` 提供商实际公开它时才有效。在硬编码前，使用 `client.ai.listProviders()`（TypeScript）/ `client.ai.list_providers()`（Python）列出组织的提供商及其模型。
 
    <Aside type="caution" title="聊天 UI 请始终传入 streaming: true">
      新创建的代理在服务器端默认为 **`streaming: false`**。在该默认值下，`streamChat` 会以单个 `text/plain` 响应返回完整回复 — 没有 `text-delta` 事件 — 因此 `streamChatText` 辅助方法（以及任何其他 SSE 解析器）会产出 **0 个 chunk**，聊天 UI 什么也不显示。在创建时传入 `streaming: true`，服务器就会发出 Vercel-AI-SDK UI-Message-Stream（`Content-Type: text/event-stream`），这正是 `streamChatText` 设计用来解析的格式。你也可以稍后通过 `updateAiAgent(id, { streaming: true })` 修改。
@@ -177,43 +177,46 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    </Tabs>
 
    <Aside type="tip" title="使用非流式代理？">
-     如果代理设置了 `streaming: false`，服务器会以单个 `text/plain` 响应返回完整回复 — 没有可供 `streamChatText` 解析的 `text-delta` 事件，因此它什么也不产出。下面的模式通过根据 `Content-Type` 分支来同时处理两种格式：
+     如果代理设置了 `streaming: false`，服务器会以单个 `text/plain` 响应返回完整回复 — 没有可供 `streamChatText` 解析的 `text-delta` 事件，因此它什么也不产出。下面的模式先读取代理的 `streaming` 标志，从而同时处理两种代理，并且消息只发送一次：
 
      <Tabs syncKey="lang">
        <TabItem label="TypeScript">
          ```typescript
-         const res = await client.aiAgent.streamChat({
+         const body = {
            assistant_id: aiAgentId,
            messages: [{ role: "user", content: "How do I reset my password?" }],
-         })
-         if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`)
+         }
 
-         if ((res.headers.get("content-type") ?? "").includes("text/event-stream")) {
-           // 流式代理 — 通过 SDK 辅助方法重新解析
-           for await (const chunk of client.aiAgent.streamChatText({ /* 相同的请求体 */ })) {
+         const agent = await client.chatAi.getAiAgent(aiAgentId)
+         if (agent.streaming) {
+           for await (const chunk of client.aiAgent.streamChatText(body)) {
              process.stdout.write(chunk)
            }
          } else {
-           process.stdout.write(await res.text())   // 非流式代理
+           const res = await client.aiAgent.streamChat(body)  // 错误状态码会抛出 AuthError / ApiError
+           process.stdout.write(await res.text())             // 以 text/plain 返回的完整回复
          }
          ```
        </TabItem>
        <TabItem label="Python">
          ```python
-         res = client.ai_agent.stream_chat({
+         body = {
              "assistant_id": ai_agent_id,
              "messages": [{"role": "user", "content": "How do I reset my password?"}],
-         })
-         res.raise_for_status()
+         }
 
-         if "text/event-stream" in res.headers.get("content-type", ""):
-             for chunk in client.ai_agent.stream_chat_text({ "assistant_id": ai_agent_id, "messages": [...] }):
+         agent = client.chat_ai.get_ai_agent(ai_agent_id)
+         if agent.get("streaming"):
+             for chunk in client.ai_agent.stream_chat_text(body):
                  print(chunk, end="", flush=True)
          else:
-             print(res.text)
+             res = client.ai_agent.stream_chat(body)  # 一个 httpx.Response
+             print(res.text)                          # 以 text/plain 返回的完整回复
          ```
        </TabItem>
      </Tabs>
+
+     如果想直接根据响应本身分支（只发一次请求，无需查询代理），请参见 [AI 代理 → 同时处理流式与非流式代理](/sdk/ai-agent/#handling-both-streaming-and-non-streaming-agents)。
    </Aside>
 
 4. **维护对话历史（会话 ID）**
@@ -275,25 +278,25 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 1. **获取你的项目 ID**
 
-   从 Imbrace 控制台 → Workflows 复制你的 Project ID；如果你的组织已有流程，也可以通过代码解析：
+   从 Imbrace 控制台 → Workflows 复制你的 Project ID，或通过代码解析。`resolveProjectId()` 会向工作流引擎查询你所在组织的项目，因此在组织还没有任何流程时也能使用；在没有该路由的旧版引擎上，它会退而使用第一个流程所属的项目，如果一个都找不到则抛出异常。
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       // 方案 A — 从控制台复制后硬编码（推荐新组织使用）
-       const projectId = "your_project_id"
-
-       // 方案 B — 从已有流程解析（如果组织还没有任何流程则抛出异常）
+       // 方案 A — 从工作流引擎解析
        const projectId = await client.workflows.resolveProjectId()
+
+       // 方案 B — 从控制台复制 id 后硬编码
+       // const projectId = "your_project_id"
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
-       # 方案 A — 从控制台复制后硬编码（推荐新组织使用）
-       project_id = "your_project_id"
-
-       # 方案 B — 从已有流程解析（如果组织还没有任何流程则抛出异常）
+       # 方案 A — 从工作流引擎解析
        project_id = client.workflows.resolve_project_id()
+
+       # 方案 B — 从控制台复制 id 后硬编码
+       # project_id = "your_project_id"
        ```
      </TabItem>
    </Tabs>
@@ -323,7 +326,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 3. **添加 Webhook 触发器并发布流程**
 
-   新创建的流程处于 **DRAFT** 状态，没有触发器 — Webhook URL 还不存在，所以 `triggerFlow` 会返回 404。先添加 Webhook 组件作为触发器，然后发布：
+   新创建的流程处于 **DRAFT** 状态，没有触发器 — Webhook URL 还不存在，所以 `triggerFlow` 会返回 404。先添加 Webhook 组件作为触发器，然后发布。`input` 中的每个键都需要一条对应的 `propertySettings` 条目，否则引擎会拒绝该操作（在 TypeScript 中，`buildFlow` 会为你自动补全 — 参见[工作流 → Flow Builder](/sdk/workflows/#flow-builder--buildflow--addsteps)）：
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
@@ -341,7 +344,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
              pieceVersion: "0.1.24",
              triggerName: "catch_webhook",
              input: { authType: "none" },
-             propertySettings: {},
+             propertySettings: { authType: { type: "MANUAL" } },
            },
          },
        })
@@ -368,7 +371,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
                    "pieceVersion": "0.1.24",
                    "triggerName": "catch_webhook",
                    "input": {"authType": "none"},
-                   "propertySettings": {},
+                   "propertySettings": {"authType": {"type": "MANUAL"}},
                },
            },
        })
@@ -427,14 +430,12 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
    在 Imbrace 仪表盘中打开你的 AI 代理，转到 **工具 → 工作流**，然后附加该流程。AI 代理将能够在对话中适当时触发它。
 
-   或者，更新 AI 代理以按名称引用工作流：
+   或者，通过代码附加。`updateAiAgent` 只修改你传入的字段；其他字段 SDK 会从当前代理中原样重新发送：
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
        await client.chatAi.updateAiAgent(aiAgentId, {
-         name: "Support Bot",
-         workflow_name: "support_bot_v1",
          workflow_function_call: [{ flow_id: flow.id, description: "Update CRM on new lead" }],
        })
        ```
@@ -442,8 +443,6 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="Python">
        ```python
        client.chat_ai.update_ai_agent(ai_agent_id, {
-           "name": "Support Bot",
-           "workflow_name": "support_bot_v1",
            "workflow_function_call": [
                {"flow_id": flow["id"], "description": "Update CRM on new lead"}
            ],
@@ -490,20 +489,18 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
+       // organization_id 默认为你的组织，parent_folder_id 默认为 "root"（顶层）
        const folder = await client.boards.createFolder({
          name: "Product Documentation",
-         organization_id: process.env.IMBRACE_ORGANIZATION_ID,
-         parent_id: "root",
        })
        console.log("Folder ID:", folder._id)
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
+       # organization_id 默认为你的组织，parent_folder_id 默认为 "root"（顶层）
        folder = client.boards.create_folder({
            "name": "Product Documentation",
-           "organization_id": os.environ.get("IMBRACE_ORGANIZATION_ID"),
-           "parent_id": "root",
        })
        print("Folder ID:", folder["_id"])
        ```
@@ -521,10 +518,9 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        const formData = new FormData()
        formData.append("file", new Blob([fileBuffer], { type: "application/pdf" }), "faq.pdf")
        formData.append("folder_id", folder._id)
-       formData.append("organization_id", process.env.IMBRACE_ORGANIZATION_ID ?? "")
 
        const uploaded = await client.boards.uploadFile(formData)
-       console.log("File uploaded:", uploaded.file_id)
+       console.log("File uploaded:", uploaded.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -535,24 +531,21 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        files = {
            "file": (path.name, path.read_bytes(), "application/pdf"),
            "folder_id": (None, folder["_id"]),
-           "organization_id": (None, os.environ.get("IMBRACE_ORGANIZATION_ID")),
        }
        uploaded = client.boards.upload_file(files)
-       print("File uploaded:", uploaded.get("file_id") or uploaded.get("_id"))
+       print("File uploaded:", uploaded["id"])
        ```
      </TabItem>
    </Tabs>
 
 3. **将文件夹附加到 AI 代理**
 
-   在 `folder_ids` 中传入文件夹 `_id` — AI 代理会从该文件夹中的每个文件检索信息。使用 `board_ids` 附加一个 CRM 数据面板（其条目成为知识源 — 参见[资源 → 面板与条目](/zh-cn/sdk/databoard/#items)）。旧版 `knowledge_hubs` 字段已弃用。
+   在 `folder_ids` 中传入文件夹 `_id` — AI 代理会从该文件夹中的每个文件检索信息。使用 `board_ids` 附加一个 CRM 数据面板（其条目成为知识源 — 参见[数据面板 → 条目](/sdk/databoard/#items)）。旧版 `knowledge_hubs` 字段已弃用。
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
        await client.chatAi.updateAiAgent(aiAgentId, {
-         name: "Support Bot",
-         workflow_name: "support_bot_v1",
          folder_ids: [folder._id],
          // board_ids: [boardId],  // 可选：附加 CRM 数据面板
        })
@@ -561,8 +554,6 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="Python">
        ```python
        client.chat_ai.update_ai_agent(ai_agent_id, {
-           "name": "Support Bot",
-           "workflow_name": "support_bot_v1",
            "folder_ids": [folder["_id"]],
            # "board_ids": [board_id],  # 可选：附加 CRM 数据面板
        })
@@ -578,9 +569,9 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        // 搜索文件夹
        const folders = await client.boards.searchFolders({ q: "Product" })
 
-       // 获取文件夹及其内容
+       // 获取文件夹及其内容：{ folder, subfolders, files }
        const contents = await client.boards.getFolderContents(folder._id)
-       console.log("Files:", contents.files?.length)
+       console.log("Files:", (contents.files as unknown[] | undefined)?.length)
 
        // 重命名文件夹
        await client.boards.updateFolder(folder._id, { name: "Product Docs v2" })
@@ -632,7 +623,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
          name: "Sales Pipeline",
          description: "Track all active deals",
        })
-       console.log("Board ID:", board._id)
+       console.log("Board ID:", board.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -648,18 +639,18 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 2. **添加自定义字段**
 
-   字段类型包括 `ShortText`、`LongText`、`Number`、`Dropdown`、`Date`、`Checkbox` 等。`createField` 返回新创建的字段。要查看面板上的所有字段，请另外获取该面板。
+   字段类型包括 `ShortText`、`LongText`、`Number`、`Email`、`Date`、`SingleSelection`、`MultipleSelection`、`Checkbox` 等。`createField` 返回新创建的字段。要查看面板上的所有字段，请另外获取该面板。
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.createField(board._id, {
+       await client.boards.createField(board.id, {
          name: "Company",
          type: "ShortText",
        })
 
        // 面板会自动创建一个标识符字段 — 获取面板以查看所有字段
-       const boardWithFields = await client.boards.get(board._id) as any
+       const boardWithFields = await client.boards.get(board.id) as any
        const identifierField = boardWithFields.fields?.find((f: any) => f.is_identifier)
        ```
      </TabItem>
@@ -684,12 +675,12 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       const item = await client.boards.createItem(board._id, {
+       const item = await client.boards.createItem(board.id, {
          fields: [
            { board_field_id: identifierField._id, value: "Acme Corp" },
          ],
        })
-       console.log("Item ID:", item._id)
+       console.log("Item ID:", item.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -710,38 +701,39 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="TypeScript">
        ```typescript
        // 分页遍历条目
-       const { data: items } = await client.boards.listItems(board._id, { limit: 20, skip: 0 })
+       const { data: items } = await client.boards.listItems(board.id, { limit: 20, skip: 0 })
 
-       // 全文搜索
-       const { data: results } = await client.boards.search(board._id, {
+       // 全文搜索 — 返回 { success, message: { hits, estimatedTotalHits, ... } }
+       const { message } = await client.boards.search(board.id, {
          q: "Acme",
          limit: 10,
        })
+       const hits = message.hits
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
        # 分页遍历条目
-       items = client.boards.list_items(board["_id"], limit=20, skip=0)
+       items = client.boards.list_items(board["_id"], limit=20, skip=0).get("data", [])
 
-       # 全文搜索
-       results = client.boards.search(board["_id"], q="Acme", limit=10)
+       # 全文搜索 — 返回 {"success", "message": {"hits", "estimatedTotalHits", ...}}
+       hits = client.boards.search(board["_id"], q="Acme", limit=10)["message"]["hits"]
        ```
      </TabItem>
    </Tabs>
 
 5. **更新和删除条目**
 
-   更新使用 `{ data: [{ key, value }] }`（注意：是 `key`，不是 `board_field_id`）：
+   更新接受 `{ data: [{ key, value }] }`（注意：是 `key`，不是 `board_field_id`）或 `{ fields: { [fieldId]: value } }`：
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.updateItem(board._id, item._id, {
+       await client.boards.updateItem(board.id, item.id, {
          data: [{ key: identifierField._id, value: "Acme Corp — Closed Won" }],
        })
 
-       await client.boards.deleteItem(board._id, item._id)
+       await client.boards.deleteItem(board.id, item.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -760,7 +752,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       const csv = await client.boards.exportCsv(board._id)
+       const csv = await client.boards.exportCsv(board.id)
        // csv 是一个字符串 — 写入文件或作为下载发送
        ```
      </TabItem>
@@ -779,7 +771,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 ### 下一步
 
 - [资源 →](/sdk/resources/) — 覆盖全部四个工作流的按命名空间方法参考
-- [AI 代理 →](/sdk/ai-agent/) — 深入了解 `streamChat`、嵌入和 parquet
+- [AI 代理 →](/sdk/ai-agent/) — 深入了解 `streamChat`、追踪和 parquet
 - [工作流 →](/sdk/workflows/) — 流程操作、MCP 服务器和运行历史
 - [Document AI →](/sdk/document-ai/) — AI 驱动的文档解析和提取
 - [数据面板 →](/sdk/databoard/) — 面板字段、条目、搜索、分段和 CSV

@@ -34,9 +34,20 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |-------|------|-------|
 | `_id` | string | ID duy nhất của trường |
 | `name` | string | Tên hiển thị của trường |
-| `type` | string | Kiểu trường (text, number, date, select, v.v.) |
-| `options` | object[]? | Cấu hình theo kiểu |
+| `type` | string | Kiểu trường, ví dụ `ShortText`, `LongText`, `Number`, `Email`, `Phone`, `Date`, `SingleSelection`, `MultipleSelection`, `Checkbox`, `Currency` |
+| `data` | object[]? | Các lựa chọn cho trường dạng chọn: `{ value, color?, order? }` |
+| `options` | unknown[]? | Cấu hình theo kiểu |
 | `required` | boolean? | Trường có bắt buộc không |
+
+### BoardItem
+
+| Trường | Kiểu | Mô tả |
+|-------|------|-------|
+| `id` | string | ID duy nhất của item |
+| `board_id` | string | Board mà item này thuộc về |
+| `fields` | object | Giá trị các trường, theo key là ID trường |
+| `created_at` | string | ISO 8601 thời gian tạo |
+| `updated_at` | string | ISO 8601 thời gian cập nhật |
 
 ### CreateBoardInput
 
@@ -44,8 +55,8 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |-------|------|----------|-------|
 | `name` | string | ✓ | Tên board |
 | `description` | string | | Mô tả tùy chọn |
-| `type` | string | | Loại board |
-| `fields` | object[] | | Định nghĩa trường ban đầu |
+| `type` | string | | Loại board, ví dụ `"DocumentAI"`, `"Contacts"`, `"Opportunities"`. Bỏ trống để tạo board mặc định |
+| `fields` | object[] | | Định nghĩa trường ban đầu (`name`, `type`, `data` tùy chọn, `description`, …) |
 | `team_ids` | string[] | | ID nhóm có quyền truy cập |
 | `show_id` | boolean | | Hiển thị cột ID |
 
@@ -68,10 +79,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | Phương thức | TypeScript | Python | Mô tả |
 |--------|-----------|--------|-------|
-| Xuất CSV | `exportCsv` | `export_csv` | Xuất tất cả items dưới dạng CSV |
+| Xuất CSV | `exportCsv` | `export_csv` | Xuất tất cả items dưới dạng văn bản CSV |
+| Xuất CSV qua email | `exportCsvViaMail` | `export_csv_via_mail` | Yêu cầu server gửi file CSV xuất ra qua email |
 | Nhập CSV | `importCsv` | `import_csv` | Nhập items từ file CSV |
 | Nhập Excel | `importExcel` | `import_excel` | Nhập items từ file Excel |
 | Lấy tiến độ import | `getImportProgress` | `get_import_progress` | Kiểm tra trạng thái import đang chạy |
+| Tải lên file board | `uploadBoardFile` / `uploadBoardFileV2` | `upload_board_file` / `upload_board_file_v2` | Tải lên file cho trường đính kèm; trả về `{ url }` |
 
 ### Trường
 
@@ -94,7 +107,8 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | Xóa item | `deleteItem` | `delete_item` | Xóa item |
 | Xóa hàng loạt | `bulkDeleteItems` | `bulk_delete_items` | Xóa nhiều items theo ID |
 | Tìm kiếm | `search` | `search` | Tìm kiếm toàn văn trong board |
-| Liên kết item | `linkItems` | `link_items` | Liên kết item với item board khác |
+| Lấy item liên quan | `getRelatedItems` | `get_related_items` | Các item của board khác được liên kết với một item |
+| Liên kết item | `linkItems` | `link_items` | Liên kết một item với các item của board liên quan (`relatedItemIds`) |
 | Hủy liên kết item | `unlinkItems` | `unlink_items` | Xóa liên kết giữa các items |
 
 ### Segments
@@ -106,9 +120,45 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | Cập nhật segment | `updateSegment` | `update_segment` | Cập nhật filter của segment |
 | Xóa segment | `deleteSegment` | `delete_segment` | Xóa segment |
 
+### Thư mục và file Knowledge Hub
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
+| Liệt kê / tìm thư mục | `listFolders` / `searchFolders` | `list_folders` / `search_folders` | Tất cả thư mục của tổ chức, hoặc tìm kiếm theo `q` |
+| Lấy thư mục / nội dung | `getFolder` / `getFolderContents` | `get_folder` / `get_folder_contents` | Metadata của thư mục, hoặc thư mục kèm các thư mục con và file |
+| Tạo / cập nhật thư mục | `createFolder` / `updateFolder` | `create_folder` / `update_folder` | `organization_id`, `source_type` và `parent_folder_id` mặc định lần lượt là tổ chức của người gọi, `"upload"` và `"root"` |
+| Xóa thư mục | `deleteFolders({ ids })` | `delete_folders(ids)` | Xóa nhiều thư mục |
+| Đồng bộ thư mục | `setFolderSync` | `set_folder_sync` | Bật hoặc tắt đồng bộ một thư mục bên ngoài (Drive) |
+| Tìm / lấy file | `searchFiles({ folderId })` / `getFile` | `search_files(folder_id)` / `get_file` | Các file trong một thư mục, hoặc một file |
+| Tạo / tải lên / cập nhật file | `createFile` / `uploadFile` / `updateFile` | `create_file` / `upload_file` / `update_file` | `uploadFile` trả về bản ghi file; hãy dùng `id` của nó |
+| Tải xuống file | `downloadFile` | `download_file` | Response thô chứa nội dung file |
+| Xóa file | `deleteFiles({ ids })` | `delete_files(ids)` | Xóa nhiều file |
+| Thẻ AI | `generateAiTags` | `generate_ai_tags` | Gợi ý thẻ cho một file hoặc đoạn văn bản |
+| Xem trước liên kết | `getLinkPreview` | `get_link_preview` | Tiêu đề, mô tả và hình ảnh của một URL |
+
+### Quyền truy cập của nhóm
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
+| Lấy quyền truy cập của nhóm | `getTeamAccess` | `get_team_access` | Những gì một nhóm được làm trên từng board và thư mục bị giới hạn |
+| Cập nhật quyền truy cập của nhóm | `updateTeamAccess` | `update_team_access` | Đặt `none` / `read` / `write` cho từng board hoặc thư mục (chỉ owner và admin của tổ chức) |
+
+### Drive bên ngoài (Google Drive, OneDrive)
+
+| Phương thức | TypeScript | Python | Mô tả |
+|--------|-----------|--------|-------|
+| Danh sách provider | `listDriveProviders` | `list_drive_providers` | Những drive provider mà server đã cấu hình |
+| Bắt đầu đăng nhập | `initiateDriveAuth` | `initiate_drive_auth` | Trả về `auth_url` và `session_id` |
+| Trạng thái phiên | `getDriveSessionStatus` | `get_drive_session_status` | `connected: false` cho đến khi người dùng hoàn tất đăng nhập. Thay thế cho `getOneDriveSessionStatus` / `get_onedrive_session_status` đã ngừng khuyến nghị |
+| Duyệt drive | `listDriveFolders` / `listDriveFiles` | `list_drive_folders` / `list_drive_files` | Cần `sessionId` trong params |
+| Trạng thái đồng bộ | `getDriveSyncStatus` | `get_drive_sync_status` | Trạng thái đồng bộ nền của một drive |
+| Tải xuống file trên drive | `downloadDriveFile` | `download_drive_file` | Response thô chứa nội dung file |
+
 ---
 
 ## list / list
+
+TypeScript nhận `limit`, `skip`, `sort`, `hidden` và `types`; Python nhận `limit` (mặc định 20) và `skip`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -139,9 +189,13 @@ const board = await client.boards.create({
   name: "Enterprise Leads",
   description: "Leads from the enterprise segment",
   fields: [
-    { name: "Company", type: "text" },
-    { name: "Deal Size", type: "number" },
-    { name: "Stage", type: "select", options: { choices: ["Prospect", "Qualified", "Closed"] } },
+    { name: "Company", type: "ShortText" },
+    { name: "Deal Size", type: "Number" },
+    {
+      name: "Stage",
+      type: "SingleSelection",
+      data: [{ value: "Prospect" }, { value: "Qualified" }, { value: "Closed" }],
+    },
   ],
 });
 ```
@@ -152,9 +206,13 @@ board = client.boards.create(
     "Enterprise Leads",
     description="Leads from the enterprise segment",
     fields=[
-        {"name": "Company", "type": "text"},
-        {"name": "Deal Size", "type": "number"},
-        {"name": "Stage", "type": "select", "options": {"choices": ["Prospect", "Qualified", "Closed"]}},
+        {"name": "Company", "type": "ShortText"},
+        {"name": "Deal Size", "type": "Number"},
+        {
+            "name": "Stage",
+            "type": "SingleSelection",
+            "data": [{"value": "Prospect"}, {"value": "Qualified"}, {"value": "Closed"}],
+        },
     ],
 )
 ```
@@ -165,7 +223,7 @@ board = client.boards.create(
 
 ## createItem / create_item
 
-Truyền một mảng `fields` với mỗi phần tử có `board_field_id` (`_id` của `BoardField`) và `value` tương ứng.
+Truyền một mảng `fields` với mỗi phần tử có `board_field_id` (`_id` của `BoardField`) và `value` tương ứng. Một object có key là ID trường (`{ fields: { [fieldId]: value } }`) cũng được chấp nhận.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -215,7 +273,7 @@ print(f"{len(page['data'])} of {page['total']} items")
 
 ## search
 
-Tìm kiếm toàn văn trong các items của board.
+Tìm kiếm toàn văn trong các items của board. Trả về `{ success, message: { hits, estimatedTotalHits, ... } }`, trong đó `hits` là các board item. TypeScript còn nhận `filter` và `sort`; Python nhận `q`, `limit` (mặc định 100) và `offset`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -260,13 +318,15 @@ print(result)
 
 ## createField / create_field
 
+Server trả về toàn bộ board; SDK trả về trường mới tạo.
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const field = await client.boards.createField("board_id", {
   name: "Priority",
-  type: "select",
-  options: { choices: ["Low", "Medium", "High"] },
+  type: "SingleSelection",
+  data: [{ value: "Low" }, { value: "Medium" }, { value: "High" }],
 });
 ```
 </TabItem>
@@ -274,8 +334,8 @@ const field = await client.boards.createField("board_id", {
 ```python
 field = client.boards.create_field("board_id", {
     "name": "Priority",
-    "type": "select",
-    "options": {"choices": ["Low", "Medium", "High"]},
+    "type": "SingleSelection",
+    "data": [{"value": "Low"}, {"value": "Medium"}, {"value": "High"}],
 })
 ```
 </TabItem>

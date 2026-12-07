@@ -8,18 +8,18 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 Document AI 使用视觉模型（如 GPT-4o）从 PDF 和图片中提取结构化数据 — 发票、表单、收据、合同或任何带有可见文本的文档。
 
 SDK 暴露四个命名空间：
-- **`client.dociq`** — 把文档上传给 DocIQ：DocIQ 为每份文档匹配文档模型，完成提取，并在该模型的数据表上写入一条记录
+- **`client.dociq`** — 把文档上传给 DocIQ：DocIQ 为每份文档匹配文档模型，完成提取，并在该模型的数据面板上写入一条记录
 - **`client.chatAi` / `client.chat_ai`** — 直接文档处理和模型列表
-- **`client.documentModels` / `client.document_models`** — DocIQ 的文档模型：要提取哪些字段、结果写入哪个数据表、分类和提取设置
+- **`client.documentModels` / `client.document_models`** — DocIQ 的文档模型：要提取哪些字段、结果写入哪个数据面板、分类和提取设置
 - **`client.documentAi` / `client.document_ai`** — 基于代理的文档处理、排队任务、代理增删改查和端到端编排
 
-首先初始化客户端（参见[安装](/zh-cn/sdk/installation/)或[快速入门](/zh-cn/sdk/quick-start/)）。
+首先初始化客户端（参见[安装](/sdk/installation/)或[快速入门](/sdk/quick-start/)）。使用 API Key 时，还要向 TypeScript 客户端传入 `organizationId`：它会作为 `x-organization-id` 发送，而 chat-ai（`chatAi`、`documentAi`）即使使用 API Key 也需要这个请求头。Python SDK 只在使用访问令牌时发送该请求头；使用 API Key 时，组织信息只能通过 `process_document`、`process` 和 `suggest_schema` 放进请求体的 `organization_id` 参数到达服务器。
 
 ---
 
 ## `client.dociq` — 上传与提取（DocIQ）
 
-这是把文档交给 DocIQ 的常用方式。上传文件并提交：DocIQ 会选择合适的文档模型，提取字段，并在该模型的数据表上写入一条记录。请先用 [`client.documentModels`](#clientdocumentmodels--document-models-dociq) 设置好模型。
+这是把文档交给 DocIQ 的常用方式。上传文件并提交：DocIQ 会选择合适的文档模型，提取字段，并在该模型的数据面板上写入一条记录。请先用 [`client.documentModels`](#clientdocumentmodels--document-models-dociq) 设置好模型。
 
 ### 上传并提交
 
@@ -55,11 +55,11 @@ submission_id = res["submissions"][0]["id"]
 | `assistant_id` | string | 使用该 DocIQ 助手的模型读取，而不是默认模型 |
 | `source` | `{ channel?, conversation_id? }` | 文件并非上传而来时的来源（例如某个消息渠道），按原样保存 |
 
-写入数据表时以调用者的身份执行，因此请求必须带有用户：不带用户的调用会被拒绝并返回 400。组织需要开通文档模型功能。
+写入数据面板时以调用者的身份执行，因此请求必须带有用户：不带用户的调用会被拒绝并返回 400。组织需要开通文档模型功能。
 
 ### 跟踪 submission
 
-submission 有两种状态。`status` 表示读取进度：`pending`、`running`，然后是 `succeeded`、`failed` 或 `canceled`。`outcome` 表示写入数据表的结果：`saved`、`no_schema`（没有匹配的模型）、`model_created`、`failed`，尚未执行时为 `pending`。
+submission 有两种状态。`status` 表示读取进度：`pending`、`running`，然后是 `succeeded`、`failed` 或 `canceled`。`outcome` 表示写入数据面板的结果：`saved`、`no_schema`（没有匹配的模型）、`model_created`、`failed`，尚未执行时为 `pending`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -94,7 +94,7 @@ if sub["outcome"] == "saved":
 </TabItem>
 </Tabs>
 
-一个文件中包含多份文档时（例如一个 PDF 里有三张发票）会被拆分：`documents` 列出每份文档及其对应的模型和数据表，`boardItemId` 为第一条记录。失败的 submission 带有 `error` 和 `processLog`。`getSubmissionByFile()` 按结果表中显示的 File ID（例如 `INV-2026-001`）查找最新的 submission。
+一个文件中包含多份文档时（例如一个 PDF 里有三张发票）会被拆分：`documents` 列出每份文档及其对应的模型和数据面板，`boardItemId` 为第一条记录。失败的 submission 带有 `error` 和 `processLog`。`getSubmissionByFile()` 按结果表中显示的 File ID（例如 `INV-2026-001`）查找最新的 submission。
 
 ### 列出 submission
 
@@ -142,6 +142,8 @@ res = client.dociq.create_model_from_submission(submission_id, "Purchase order",
 ## `client.chatAi` — 处理文档
 
 ### 列出可用模型
+
+`listDocumentModels()` 返回组织已配置的 LLM 提供商及其模型。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -246,11 +248,11 @@ if result["success"] and result["data"].get("filledPdfUrl"):
 
 ## `client.documentModels` — 文档模型（DocIQ）
 
-文档模型列出要从某一类文档中提取的字段。每个模型对应一个数据表，用它读取的每份文档都会成为该数据表上的一条记录。[`client.dociq`](#clientdociq--upload-and-extract-dociq) 会为每份文档自动选择模型；使用 `documentAi.process()` 时，则需要将数据表作为 `boardId` 传入。
+文档模型列出要从某一类文档中提取的字段。每个模型对应一个数据面板，用它读取的每份文档都会成为该数据面板上的一条记录。[`client.dociq`](#clientdociq--upload-and-extract-dociq) 会为每份文档自动选择模型；使用 `documentAi.process()` 时，则需要将数据面板作为 `boardId` 传入。
 
 每个模型属于一个产品，即它的 `type`：`"DocumentAI"`（DocIQ，默认）或 `"Comms"`（CommsIQ）。`type` 在创建模型时设定，之后不会改变。
 
-### 创建模型及其数据表
+### 创建模型及其数据面板
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -264,7 +266,7 @@ const model = await client.documentModels.create({
   ],
 });
 
-// 创建模型不会创建数据表：需要单独开通。
+// 创建模型不会创建数据面板：需要单独开通。
 const [{ board_id }] = await client.documentModels.provisionBoards({
   schemas: [{ schema_id: model.id, data_board_name: "Invoices" }],
 });
@@ -288,7 +290,7 @@ model = client.document_models.create({
     ],
 })
 
-# 创建模型不会创建数据表：需要单独开通。
+# 创建模型不会创建数据面板：需要单独开通。
 board_id = client.document_models.provision_boards(
     {"schemas": [{"schema_id": model["id"], "data_board_name": "Invoices"}]}
 )[0]["board_id"]
@@ -322,9 +324,9 @@ doc_iq = client.document_models.list(type="DocumentAI", search="invoice")
 </TabItem>
 </Tabs>
 
-### 更新模型及其数据表
+### 更新模型及其数据面板
 
-每次更新都会保存一个新版本（`listVersions`、`getVersion`、`revert`）。同一次调用还可以重命名模型的数据表、将其移到其他分类，并选择哪些团队可以使用它。在数据表开通之前，这些数据表设置不会生效。
+每次更新都会保存一个新版本（`listVersions`、`getVersion`、`revert`）。同一次调用还可以重命名模型的数据面板、将其移到其他分类，并选择哪些团队可以使用它。在数据面板开通之前，这些数据面板设置不会生效。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -353,7 +355,7 @@ client.document_models.update(model["id"], {
 
 ### 分类
 
-分类有 `type`：`"schema"`（DocIQ 模型）、`"databoard"`（数据表）或 `"comms"`（CommsIQ 模型）。在 `schema` 列表上，`count` 决定每个分类的 `boards_count` 统计的是 `"models"` 还是 `"boards"`。
+分类有 `type`：`"schema"`（DocIQ 模型）、`"databoard"`（数据面板）或 `"comms"`（CommsIQ 模型）。在 `schema` 列表上，`count` 决定每个分类的 `boards_count` 统计的是 `"models"` 还是 `"boards"`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -422,7 +424,7 @@ client.document_models.update_settings({
 
 - 传入 `sync: true`，始终立即提取并返回 `data`。
 - 传入 `sync: false`，始终排队。
-- 用 `getJob()` 跟踪排队的任务。提取出的字段不在任务里：当 `status` 为 `done` 时，它们位于任务所指的数据表行的 `RawResult` 字段中。
+- 用 `getJob()` 跟踪排队的任务。提取出的字段不在任务里：当 `status` 为 `done` 时，它们位于任务所指的数据面板行的 `RawResult` 字段中。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -472,7 +474,7 @@ else:
 </TabItem>
 </Tabs>
 
-任务的 `status` 为 `pending`、`in_progress`、`done` 或 `error`。任务记录默认一天后过期，之后 `getJob()` 会返回 404 错误；数据表行仍会保留。
+任务的 `status` 为 `pending`、`in_progress`、`done` 或 `error`。任务记录默认一天后过期，之后 `getJob()` 会返回 404 错误；数据面板行仍会保留。
 
 除了轮询，也可以传入 `webhookUrl`。提取完成时，无论成功还是失败、立即处理还是排队，服务器都会向它 POST 结果，并原样带回你发送的 `meta`：
 
@@ -534,7 +536,7 @@ result = client.document_ai.process(
 
 ## `client.documentAi` — 代理增删改查
 
-Document AI 代理存储指令和模型配置，供重复使用。要提取的字段不放在代理上，而是定义为[文档模型](#clientdocumentmodels--document-models-dociq)，通过 `boardId` 传入。
+Document AI 代理存储指令和模型配置，供重复使用。要提取的字段不放在代理上，而是定义为[文档模型](#clientdocumentmodels--document-models-dociq)，通过 `boardId` 传入。`document_ai` 类型的代理已从 Web 应用中下线；新项目通常使用 [`client.dociq`](#clientdociq--upload-and-extract-dociq) 配合文档模型。
 
 ### 列出代理
 
@@ -603,9 +605,11 @@ agent = client.document_ai.create_agent(
 </TabItem>
 </Tabs>
 
-传入 `schema` 会抛出错误：后端不会在代理上保存 schema。请改用[文档模型](#clientdocumentmodels--document-models-dociq)定义字段。
+SDK 会设置 `agent_type: "document_ai"`；`provider_id` 默认为 `"system"`，`workflow_name` 默认为 `"document_extraction"`。传入 `schema` 会抛出错误（Python：`ValueError`）：后端不会在代理上保存 schema。请改用[文档模型](#clientdocumentmodels--document-models-dociq)定义字段。
 
 ### 更新代理
+
+服务器在更新时会替换整个代理，因此 SDK 会先读取当前代理，再把你的字段合并上去。传入 `{ mergeMode: "replace" }`（Python 为 `merge_mode="replace"`）可按原样发送你的请求体。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -645,7 +649,7 @@ client.document_ai.delete_agent("agent_id")
 
 ## `client.documentAi` — 使用代理处理文档
 
-使用配置好的代理处理文档（从代理查找模型 + 指令）。
+使用配置好的代理处理文档（从代理查找模型 + 指令；指令会作为 `additionalInstructions` 发送）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -699,7 +703,7 @@ result = client.document_ai.process(
 
 ## `client.documentAi` — 建议 schema
 
-通过分析示例文档自动提出 JSON schema。
+通过分析示例文档自动提出 JSON schema。此功能为临时方案：它调用 `process()`，用一段提示词要求视觉模型给出 schema，因此建议的 schema 会出现在结果的 `data` 中。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -726,7 +730,7 @@ schema = client.document_ai.suggest_schema(
 
 ## `client.documentAi` — 完整创建（编排器）
 
-端到端 Document AI 代理创建（iMBRACE webapp 所做的）：创建一个带有提取 schema 的面板，然后创建一个链接到该面板的 UseCase + AI 代理。
+端到端 Document AI 代理创建（Web 应用过去创建 Document AI 代理时使用的流程）：创建一个 `General` 数据面板并把每个 schema 字段添加进去，然后创建一个链接到该数据面板的 UseCase + AI 代理（`document_ai.board_id`）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -797,29 +801,34 @@ print(result["ai_agent_id"])   # 所创建的 AI 代理的 UUID
 <Tabs syncKey="lang">
 <TabItem label="AsyncImbraceClient">
 ```python
+import asyncio
+import os
 from imbrace import AsyncImbraceClient
 
-async with AsyncImbraceClient() as client:
-    # 直接处理 (chat_ai)
-    models = await client.chat_ai.list_document_models()
-    result = await client.chat_ai.process_document(
-        model_name="gpt-4o",
-        url="https://example.com/invoice.pdf",
-        organization_id="org_xxx",
-    )
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        # 直接处理 (chat_ai)
+        models = await client.chat_ai.list_document_models()
+        result = await client.chat_ai.process_document(
+            model_name="gpt-4o",
+            url="https://example.com/invoice.pdf",
+            organization_id="org_xxx",
+        )
 
-    # 基于代理的处理 (document_ai)
-    agents = await client.document_ai.list_agents(document_ai_only=True)
-    result2 = await client.document_ai.process(
-        agent_id=agents[0]["_id"],
-        url="https://example.com/receipt.pdf",
-        organization_id="org_xxx",
-    )
-    if result2.get("job_id"):
-        job = await client.document_ai.get_job(result2["job_id"])
+        # 基于代理的处理 (document_ai)
+        agents = await client.document_ai.list_agents(document_ai_only=True)
+        result2 = await client.document_ai.process(
+            agent_id=agents[0]["_id"],
+            url="https://example.com/receipt.pdf",
+            organization_id="org_xxx",
+        )
+        if result2.get("job_id"):
+            job = await client.document_ai.get_job(result2["job_id"])
 
-    # 文档模型 (document_models)
-    models = await client.document_models.list(type="DocumentAI")
+        # 文档模型 (document_models)
+        doc_models = await client.document_models.list(type="DocumentAI")
+
+asyncio.run(main())
 ```
 </TabItem>
 </Tabs>
@@ -828,6 +837,6 @@ async with AsyncImbraceClient() as client:
 
 ## 参见
 
-- [文档模型](/zh-cn/learn/build-it-well/document-models/) — 选择 DocIQ 要提取的内容
-- [完整流程指南 §3 — 知识中心](/zh-cn/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent) — 上传用于 RAG 的文件
-- [AI 代理 — 嵌入与知识库](/zh-cn/sdk/ai-agent/#embeddings--knowledge-base) — 管理用于检索的嵌入文件
+- [文档模型](/learn/build-it-well/document-models/) — 选择 DocIQ 要提取的内容
+- [完整流程指南 §3 — 知识中心](/sdk/full-flow-guide/#3-manage-knowledge-hubs-and-attach-to-an-ai-agent) — 上传用于 RAG 的文件
+- [AI 代理 — RAG 文件](/sdk/ai-agent/#rag-files) — 使用 `client.ai` 管理用于检索的文件

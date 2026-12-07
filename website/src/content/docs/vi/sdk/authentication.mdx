@@ -19,7 +19,7 @@ Sản phẩm điển hình: widget chat, dashboard, hoặc ứng dụng di độ
 
 #### Wrap Imbrace → sử dụng API Key
 
-Bạn có backend riêng, người dùng riêng, cơ sở dữ liệu riêng. Imbrace là một khả năng mà dịch vụ của bạn gọi đến — "dùng AI của Imbrace để trả lời câu này" — cùng với mọi thứ khác bạn làm. Người dùng cuối của bạn không bao giờ thấy Imbrace; dịch vụ của bạn gọi Imbrace bằng một key `api_...` cấp tổ chức duy nhất (do quản trị viên tổ chức Imbrace cấp). Imbrace thấy một danh tính (người dùng dịch vụ của API key) và bạn tự xử lý việc ghi nhận theo từng người dùng ở phía bạn.
+Bạn có backend riêng, người dùng riêng, cơ sở dữ liệu riêng. Imbrace là một khả năng mà dịch vụ của bạn gọi đến — "dùng AI của Imbrace để trả lời câu này" — cùng với mọi thứ khác bạn làm. Người dùng cuối của bạn không bao giờ thấy Imbrace; dịch vụ của bạn gọi Imbrace bằng một key `api_...` cấp tổ chức duy nhất (tạo trong Imbrace dashboard tại **GovernCore → Generate External Token**; xem [Lấy API Key](/guides/api-key/)). Imbrace thấy một danh tính (người dùng dịch vụ của API key) và bạn tự xử lý việc ghi nhận theo từng người dùng ở phía bạn.
 
 Sản phẩm điển hình: một CRM hiện có, hệ thống ticket, hoặc công cụ nội bộ nhúng Imbrace như một tính năng. Một thông tin xác thực nằm trong tệp env của bạn và phục vụ mọi yêu cầu.
 
@@ -30,19 +30,22 @@ Sản phẩm điển hình: một CRM hiện có, hệ thống ticket, hoặc c�
 | **CSDL chính thức của ai?** | Của Imbrace | Của bạn |
 | **Danh tính Imbrace thấy** | Người dùng cuối thực tế | Một tài khoản dịch vụ |
 | **Ghi nhận theo người dùng ở phía Imbrace** | Tích hợp sẵn | Tùy bạn |
-| **Thời hạn thông tin xác thực** | Theo phiên; làm mới khi cần | Dài hạn; không tự hết hạn |
+| **Thời hạn thông tin xác thực** | Theo phiên; làm mới khi cần | Dài hạn; chỉ hết hạn nếu đã đặt thời hạn khi cấp |
 | **Header được gửi** | `x-access-token: acc_...` | `x-api-key: api_...` |
 
 > Cả hai loại thông tin xác thực đều được hỗ trợ đầy đủ như nhau. Hầu hết các resource đều chấp nhận cả hai. Một số tính năng phụ thuộc vào ngữ cảnh người dùng (document artifacts, lịch sử chat theo người dùng) chỉ có ý nghĩa với access token.
 
 ### Tham chiếu Header
 
-| Thông tin xác thực | Header được gửi |
+| Tùy chọn | Header được gửi |
 | --- | --- |
 | `apiKey` / `api_key` | `x-api-key: api_xxx...` |
-| `accessToken` / `access_token` | `x-access-token: acc_xxx...` |
+| `accessToken` / `access_token` | `x-access-token: acc_xxx...` (một JWT, `eyJ...`, đi kèm id tổ chức thì được gửi dưới dạng `Authorization: Bearer`) |
+| `organizationId` / `organization_id` | `x-organization-id: <org id>` — TypeScript gửi header này với mọi yêu cầu khi đã đặt; Python chỉ gửi khi dùng access token, không gửi khi dùng API key |
 
-Ngữ cảnh tổ chức được **mã hóa bên trong chính thông tin xác thực** — mọi API key và mọi access token đều gắn với chính xác một tổ chức. Gateway phân giải tổ chức trên mọi yêu cầu từ thông tin xác thực bạn đã gửi. Bạn có thể tùy chọn ghi đè bằng cách truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) vào constructor.
+Mọi API key và mọi access token `acc_` đều thuộc về chính xác một tổ chức, và gateway phân giải tổ chức từ đó, nên `organizationId` là **tùy chọn** với hầu hết các lệnh gọi. AI agents (`chatAi`, `aiAgent`) và document AI vẫn cần id tổ chức, kể cả khi dùng API key: hãy truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) vào constructor khi bạn dùng chúng. Với API key, Python SDK không gửi header này; nó chỉ chép id vào phần thân các yêu cầu AI agent có nhận trường đó.
+
+Chỉ truyền một thông tin xác thực. Nếu bạn đặt cả hai, TypeScript gửi cả hai header còn Python chỉ gửi `x-api-key`. `setAccessToken()` (và các hàm hỗ trợ đăng nhập bên dưới) chuyển client từ API key sang token.
 
 Để biết hướng dẫn thiết lập thông tin xác thực từng bước (env vars, dotenv, secrets), hãy xem [Hướng dẫn thiết lập](/getting-started/setup/#configure-credentials).
 
@@ -57,7 +60,7 @@ Ngữ cảnh tổ chức được **mã hóa bên trong chính thông tin xác t
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn; cần cho AI agents và document AI
       env:            "cloud",
     });
     ```
@@ -69,7 +72,7 @@ Ngữ cảnh tổ chức được **mã hóa bên trong chính thông tin xác t
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn; cần cho AI agents và document AI
         env="cloud",
     )
     ```
@@ -124,6 +127,7 @@ Nếu người dùng chỉ thuộc đúng một tổ chức, bạn có thể b�
     ```typescript
     import { ImbraceClient } from "@imbrace/sdk"
 
+    // Chưa có thông tin xác thực nên constructor ghi cảnh báo "No credentials provided" — điều này là bình thường ở đây.
     const client = new ImbraceClient({
       env: "cloud",
     })
@@ -132,13 +136,14 @@ Nếu người dùng chỉ thuộc đúng một tổ chức, bạn có thể b�
     await client.requestOtp("user@example.com")
 
     // Bước 2: Người dùng nhập OTP họ nhận được. SDK lưu token login_acc_...
-    //         ngắn hạn VÀ lấy danh sách tổ chức của người dùng trong cùng một lệnh gọi.
-    const { organizations } = await client.loginWithOtp("user@example.com", "ABC123")
+    //         ngắn hạn, và cùng phản hồi đó chứa danh sách tổ chức của người dùng.
+    const res = await client.loginWithOtp("user@example.com", "123456")
+    const organizations = res.organizations as { organization_id: string; display_name: string }[]
     const chosen = organizations[0]  // ← thay bằng lựa chọn từ UI của bạn
 
     // Bước 3: Đổi token login_acc_ lấy token acc_ gắn với tổ chức.
     //         SDK tự động cập nhật token nội bộ và x-organization-id.
-    await client.selectOrganization(chosen.id)
+    await client.selectOrganization(chosen.organization_id)
 
     // Bây giờ sử dụng bất kỳ resource nào
     const { data: boards } = await client.boards.list()
@@ -148,7 +153,8 @@ Nếu người dùng chỉ thuộc đúng một tổ chức, bạn có thể b�
     ```python
     from imbrace import ImbraceClient
 
-    client = ImbraceClient()
+    # Chưa có thông tin xác thực nên constructor phát cảnh báo "no credentials" — điều này là bình thường ở đây.
+    client = ImbraceClient(env="cloud")
 
     # Bước 1: Gửi OTP đến email của người dùng
     client.request_otp("user@example.com")
@@ -171,14 +177,15 @@ Nếu người dùng chỉ thuộc đúng một tổ chức, bạn có thể b�
     ```python
     from imbrace import AsyncImbraceClient
 
-    async with AsyncImbraceClient() as client:
-        await client.request_otp("user@example.com")
-        res = await client.login_with_otp("user@example.com", "123456")
-        chosen = res["organizations"][0]  # ← thay bằng lựa chọn từ UI của bạn
+    async def main():
+        async with AsyncImbraceClient(env="cloud") as client:
+            await client.request_otp("user@example.com")
+            res = await client.login_with_otp("user@example.com", "123456")
+            chosen = res["organizations"][0]  # ← thay bằng lựa chọn từ UI của bạn
 
-        await client.select_organization(chosen["organization_id"])
+            await client.select_organization(chosen["organization_id"])
 
-        me = await client.platform.get_me()
+            me = await client.platform.get_me()
     ```
   </TabItem>
 </Tabs>
@@ -198,12 +205,13 @@ Nếu người dùng chỉ thuộc đúng một tổ chức, bạn có thể b�
 
     const client = new ImbraceClient({ env: "cloud" })
 
-    // Bước 1: Đăng nhập. Trả về { token: "login_acc_...", organizations: [...] }.
-    const { organizations } = await client.login("user@example.com", "password")
+    // Bước 1: Đăng nhập. Lưu token login_acc_; phản hồi chứa danh sách tổ chức của người dùng.
+    const res = await client.login("user@example.com", "password")
+    const organizations = res.organizations as { organization_id: string; display_name: string }[]
     const chosen = organizations[0]  // ← thay bằng lựa chọn từ UI của bạn
 
     // Bước 2: Đổi login_acc_ lấy token acc_ gắn với tổ chức.
-    await client.selectOrganization(chosen.id)
+    await client.selectOrganization(chosen.organization_id)
 
     // Bây giờ sử dụng bất kỳ resource nào
     const { data: boards } = await client.boards.list()
@@ -213,9 +221,9 @@ Nếu người dùng chỉ thuộc đúng một tổ chức, bạn có thể b�
     ```python
     from imbrace import ImbraceClient
 
-    client = ImbraceClient()
+    client = ImbraceClient(env="cloud")
 
-    # Bước 1: Đăng nhập. Trả về { token: "login_acc_...", organizations: [...] }.
+    # Bước 1: Đăng nhập. Lưu token login_acc_; phản hồi chứa danh sách tổ chức của người dùng.
     res = client.login("user@example.com", "password123")
     chosen = res["organizations"][0]  # ← thay bằng lựa chọn từ UI của bạn
 
@@ -235,7 +243,7 @@ Nếu người dùng chỉ thuộc đúng một tổ chức, bạn có thể b�
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
-    // Thay thế token (ví dụ: sau khi làm mới)
+    // Thay thế token (ví dụ: sau khi làm mới). Đồng thời ngừng gửi API key, nếu đã đặt.
     client.setAccessToken("acc_new_token...")
 
     // Xóa token (ví dụ: khi đăng xuất)
@@ -244,7 +252,7 @@ Nếu người dùng chỉ thuộc đúng một tổ chức, bạn có thể b�
   </TabItem>
   <TabItem label="Python">
     ```python
-    # Thay thế token (ví dụ: sau khi làm mới)
+    # Thay thế token (ví dụ: sau khi làm mới). Đồng thời ngừng gửi API key, nếu đã đặt.
     client.set_access_token("acc_new_token...")
 
     # Xóa token (ví dụ: khi đăng xuất)
@@ -267,9 +275,10 @@ from imbrace import ImbraceClient, AsyncImbraceClient
 with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
     me = client.platform.get_me()
 
-# Bất đồng bộ
-async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
-    me = await client.platform.get_me()
+# Bất đồng bộ (bên trong một hàm async)
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        me = await client.platform.get_me()
 ```
 
 ---

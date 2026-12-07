@@ -12,10 +12,11 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
+    import "dotenv/config" // nạp .env vào process.env (npm install dotenv)
     import { ImbraceClient } from "@imbrace/sdk"
 
     const client = new ImbraceClient({
-      accessToken: process.env.IMBRACE_ACCESS_TOKEN,
+      accessToken: process.env.IMBRACE_ACCESS_TOKEN, // một token acc_...
       env: "cloud",
     })
     ```
@@ -29,7 +30,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     load_dotenv()
 
     client = ImbraceClient(
-        access_token=os.environ["IMBRACE_ACCESS_TOKEN"],
+        access_token=os.environ["IMBRACE_ACCESS_TOKEN"],  # một token acc_...
         env="cloud",
     )
     ```
@@ -41,11 +42,12 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
+    import "dotenv/config" // nạp .env vào process.env (npm install dotenv)
     import { ImbraceClient } from "@imbrace/sdk"
 
     const client = new ImbraceClient({
-      apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      apiKey:         process.env.IMBRACE_API_KEY,         // api_... lấy từ GovernCore → Generate External Token
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn; cần cho AI agent và document AI
       env:            "cloud",
     })
     ```
@@ -59,14 +61,16 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     load_dotenv()
 
     client = ImbraceClient(
-        api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        api_key=os.environ["IMBRACE_API_KEY"],  # api_... lấy từ GovernCore → Generate External Token
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn; cần cho AI agent và document AI
         env="cloud",
     )
     ```
   </TabItem>
 </Tabs>
 </AuthOnly>
+
+Bản thân SDK không đọc biến môi trường nào; các ví dụ nạp `.env` bằng dotenv (`python-dotenv` được cài kèm `imbrace`). Nếu thiếu thông tin xác thực, client chỉ ghi một cảnh báo, và sau đó mọi lời gọi đều thất bại với `AuthError`.
 
 <Aside type="tip">
   Không chắc nên dùng thông tin xác thực nào? Xem [Xác thực →](/sdk/authentication/)

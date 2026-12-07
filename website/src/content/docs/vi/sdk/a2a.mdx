@@ -41,7 +41,7 @@ print(card["name"], [s["name"] for s in card.get("skills", [])])
 
 ## Chạy một agent
 
-`ask()` trả về phần text của câu trả lời. `sendMessage()` / `send_message()` trả về A2A Task thô khi bạn cần `status`, `artifacts` hay `contextId` của nó.
+`ask()` trả về phần text của câu trả lời. `sendMessage()` / `send_message()` trả về A2A Task thô (hoặc một Message, nếu agent trả lời bằng Message) khi bạn cần `status`, `artifacts` hay `contextId` của nó. Cả hai cũng nhận `metadata`, được chuyển cho agent dưới dạng `params.metadata`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -51,7 +51,7 @@ const answer = await client.a2a.ask(agentId, "Summarise this week's open deals")
 const task = await client.a2a.sendMessage(agentId, "And the closed ones?", {
   contextId: previousTask.contextId,   // tiếp tục cùng một A2A context
 })
-console.log(task.status.state)         // "completed"
+if (task.kind === "task") console.log(task.status.state)   // "completed"; agent có thể trả lời bằng một Message thay vì Task
 ```
 </TabItem>
 <TabItem label="Python">
@@ -61,7 +61,8 @@ answer = client.a2a.ask(agent_id, "Summarise this week's open deals")
 task = client.a2a.send_message(
     agent_id, "And the closed ones?", context_id=previous_task["contextId"]
 )
-print(task["status"]["state"])
+if task.get("kind") == "task":
+    print(task["status"]["state"])
 ```
 </TabItem>
 </Tabs>
@@ -70,7 +71,7 @@ print(task["status"]["state"])
 
 ## Cho agent khác gọi agent của bạn
 
-Đưa cho peer hai thứ: `url` của agent lấy từ `listAgents()`, và một API key thuộc phạm vi tổ chức của bạn.
+Đưa cho peer hai thứ: `url` của agent lấy từ `listAgents()`, và một API key cho tổ chức của bạn.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -85,7 +86,7 @@ token = client.api_keys.create({"expirationDays": 7})["token"]
 </TabItem>
 </Tabs>
 
-Peer gửi key đó ở header `x-access-token` hoặc `x-api-key`; card của agent công bố điều này trong `securitySchemes`. Key mang quyền của tổ chức bạn và chỉ hiện ra một lần — hãy đặt thời hạn ngắn nhất còn dùng được.
+Peer gửi key đó ở header `x-access-token` hoặc `x-api-key`; card của agent công bố điều này trong `securitySchemes`. Key này là của bạn: nó hành động với quyền truy cập của bạn trong tổ chức này. Key chỉ hiện ra một lần (`expirationDays` mặc định là 365), nên hãy đặt thời hạn ngắn nhất còn dùng được.
 
 ## Gọi một agent ngoài iMBrace
 
@@ -111,7 +112,11 @@ const verdict = await reviewer.ask("Review the diff on branch feat/checkout")
 import os
 from imbrace import A2AClient
 
-reviewer = A2AClient("https://reviewer.example.com", api_key=os.environ["REVIEWER_KEY"])
+reviewer = A2AClient(
+    "https://reviewer.example.com",
+    api_key=os.environ["REVIEWER_KEY"],
+    timeout=120.0,                      # giây, mặc định
+)
 print([s["name"] for s in reviewer.list_skills()])
 verdict = reviewer.ask("Review the diff on branch feat/checkout")
 ```
@@ -133,7 +138,11 @@ if (!probe.healthy) throw new Error("iMBrace cannot reach that agent")
 </TabItem>
 <TabItem label="Python">
 ```python
+import os
+
 probe = client.a2a.discover("https://reviewer.example.com", os.environ["REVIEWER_KEY"])
+if not probe.get("healthy"):
+    raise RuntimeError("iMBrace cannot reach that agent")
 ```
 </TabItem>
 </Tabs>
@@ -166,7 +175,7 @@ text = extract_a2a_text(task)
 
 ## Lỗi
 
-Lỗi JSON-RPC từ agent, card fetch trả về non-2xx, và card sai định dạng đều ném `ImbraceError`. Xem [Xử lý Lỗi](/sdk/error-handling/).
+Lỗi JSON-RPC từ agent, card fetch hoặc `message/send` trả về non-2xx, và card sai định dạng đều ném `ImbraceError`. Trên `client.a2a`, câu trả lời non-2xx từ nền tảng ném `ApiError` hoặc `AuthError`, cả hai đều là lớp con của `ImbraceError`. Timeout hoặc lỗi mạng trong `A2AClient` không được bọc lại: TypeScript ném lỗi của `fetch` (một `TimeoutError` sau `timeoutMs`), Python ném exception của `httpx`. Xem [Xử lý Lỗi](/sdk/error-handling/).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

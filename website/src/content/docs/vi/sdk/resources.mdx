@@ -5,10 +5,71 @@ description: Tài liệu tham khảo theo từng namespace cho Imbrace SDKs — 
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-Trang này bao gồm các namespace CRM và nhắn tin do SDK cung cấp. Khởi tạo client trước (xem [Cài đặt](/sdk/installation/) hoặc [Quick Start](/sdk/quick-start/)). Tất cả các đoạn mã bên dưới đều giả định `client` là instance đã được khởi tạo.
+Trang này liệt kê mọi namespace trên client, sau đó trình bày chi tiết các namespace CRM và nhắn tin. Khởi tạo client trước (xem [Cài đặt](/sdk/installation/) hoặc [Quick Start](/sdk/quick-start/)). Tất cả các đoạn mã bên dưới đều giả định `client` là instance đã được khởi tạo.
+
+## Tất cả namespace
+
+TypeScript dùng tên camelCase, Python dùng snake_case. `<gw>` là gateway của môi trường bạn dùng.
+
+| TypeScript | Python | Service (đường dẫn gốc) | Phạm vi |
+|---|---|---|---|
+| `auth` | `auth` | platform (`<gw>/platform`) | Đăng nhập (OTP, mật khẩu, SSO), exchange token |
+| `account` | `account` | platform | Tài khoản đang đăng nhập |
+| `platform` | `platform` | platform (cùng channel-service) | Người dùng (`getMe`, `listUsers`), tổ chức, nhóm |
+| `organizations` | `organizations` | platform | Tổ chức |
+| `teams` | `teams` | platform | Nhóm và thành viên |
+| `apiKeys` | `api_keys` | platform | API key của tổ chức |
+| `roles` | `roles` | platform | Vai trò và quyền |
+| `auditLogs` | `audit_logs` | platform | Nhật ký kiểm toán — xem [Nhật Ký Kiểm Toán](/sdk/audit-trail/) |
+| `auditArchives` | `audit_archives` | platform | Các tháng nhật ký kiểm toán đã lưu trữ và thời gian lưu giữ — xem [Nhật Ký Kiểm Toán](/sdk/audit-trail/) |
+| `settings` | `settings` | channel-service, platform | Mẫu tin nhắn và mẫu WhatsApp, lời mời người dùng |
+| `categories` | `categories` | platform (`<gw>/v1/platform/categories`) | Danh mục |
+| `channel` | `channel` | channel-service (`<gw>/channel-service`) | Kênh và thông tin xác thực của kênh |
+| `contacts` | `contacts` | channel-service | Liên hệ |
+| `conversations` | `conversations` | channel-service | Hội thoại |
+| `messages` | `messages` | channel-service | Tin nhắn trong hội thoại |
+| `campaign` | `campaign` | channel-service | Chiến dịch và điểm tiếp xúc |
+| `outbound` | `outbound` | channel-service | Gửi tin nhắn WhatsApp và email |
+| `boards` | `boards` | data-board (`<gw>/data-board`) | Board, item, field, segment, Knowledge Hub, drive — xem [Data Boards](/sdk/databoard/) |
+| `dataiq` | `dataiq` | data-board v2 (`<gw>/data-board/v2`) | DataIQ v2, dữ liệu tách biệt với `boards`; có thể dùng song song cả hai |
+| `documentModels` | `document_models` | data-board | Document Model — xem [Document AI](/sdk/document-ai/) |
+| `crmAutomation` | `crm_automation` | data-board (`/v1`) | Tự động hóa cho CRM board |
+| `schedule` | `schedule` | data-board (`/v1`) | Bộ lập lịch |
+| `ips` | `ips` | data-board, channel-service | Đồng bộ dữ liệu bên ngoài. Bản thân service IPS đã ngừng hoạt động; các phương thức profile của nó sẽ ném lỗi |
+| — | `folders`, `data_files` | data-board | Chỉ có trong Python: thư mục và tệp Knowledge Hub dưới dạng namespace riêng (cùng các endpoint với các phương thức thư mục và tệp của `boards`) |
+| `fileService` | `file_service` | file-service (`<gw>/files/v1`) | Tải tệp theo ngữ cảnh (đính kèm board, tệp form, tệp tài chính) |
+| `marketplace` | `marketplace` | marketplace (`<gw>/marketplaces/v2`) | Tệp marketplace, mẫu email, danh mục ứng dụng và lượt cài đặt |
+| `agent` | `agent` | marketplace | Mẫu AI agent và use case (`createUseCase`) |
+| `templates` | `templates` | marketplace v3 (`<gw>/v3/marketplaces/use-cases`) | Mẫu use case |
+| `ai` | `ai` | AI service (`<gw>/v3/ai`) | Completions, embeddings, providers, guardrails, tệp RAG — xem [AI Agent](/sdk/ai-agent/) |
+| `chatAi` | `chat_ai` | chat-ai (`<gw>/v3/ai`) | CRUD AI agent, orchestrator, tool server — xem [AI Agent](/sdk/ai-agent/) |
+| `documentAi` | `document_ai` | chat-ai (`<gw>/v3/ai`) | Trích xuất tài liệu trực tiếp — xem [Document AI](/sdk/document-ai/) |
+| `aiAgent` | `ai_agent` | ai-agent (`<gw>/ai-agent`) | Streaming chat AI agent, trace, parquet — xem [AI Agent](/sdk/ai-agent/) |
+| `a2a` | `a2a` | ai-agent | Task giữa các agent — xem [Agent-to-Agent (A2A)](/sdk/a2a/) |
+| `dociq` | `dociq` | ai-agent | Upload tài liệu lên DocIQ — xem [Document AI](/sdk/document-ai/) |
+| `messageSuggestion` | `message_suggestion` | ai-agent (`<gw>/ai-agent/suggestions`) | Đề xuất tin nhắn tiếp theo |
+| `predict` | `predict` | predict (`<gw>/predict`) | Dự đoán |
+| `workflows` | `workflows` | workflow engine (`<gw>/activepieces`), channel-service | Flow, lần chạy, kết nối, MCP server, tự động hóa kênh — xem [Workflows](/sdk/workflows/) |
+| `health` | `health` | gateway | Kiểm tra tình trạng |
+| `license` | `license` | gateway | Trạng thái và kích hoạt license |
+| `sessions` | `sessions` | gateway | Phiên |
+| `api` | — | data-board, channel-service, platform, marketplace v3, workflow engine | Chỉ có trong TypeScript: bề mặt được sinh tự động, xem bên dưới |
+
+ID tổ chức: hầu hết các namespace hoạt động chỉ với API key. Các lời gọi AI agent (`chatAi`, `aiAgent`) và document AI cần thêm tổ chức. TypeScript gửi `organizationId` dưới dạng `x-organization-id` trong mọi yêu cầu, dù có dùng API key hay không. Python chỉ gửi header đó khi đi kèm access token; với API key, `organization_id` chỉ được dùng ở những phương thức đưa nó vào body của yêu cầu (ví dụ `ai_agent.stream_chat`).
+
+### Bề mặt được sinh tự động — `client.api` (TypeScript)
+
+`client.api` có một phương thức cho mỗi operation mà các service công bố trong spec agent-tools của chúng: tổng cộng 272 — `client.api.dataBoard` (79), `.channel` (91), `.platform` (28), `.marketplace` (33) và `.workflow` (41). Mỗi phương thức nhận một đối tượng `params` duy nhất (các trường path, query và `body`) và trả về `unknown` trừ khi bạn truyền type argument, vì các spec không khai báo schema response. Ưu tiên các namespace viết tay ở trên khi chúng đáp ứng được lời gọi; dùng `client.api` cho phần còn lại.
+
+```typescript
+const board = await client.api.dataBoard.getBoardById<{ data: { _id: string; name: string } }>({ id: "board_id" });
+const runs  = await client.api.workflow.listFlowRuns({ flowId: "flow_id" });
+```
+
+---
 
 Để biết các resource liên quan đến AI và workflow, xem:
-- [AI Agent](/sdk/ai-agent/) — AI agents (`chatAi`), AI agent streaming, embeddings, parquet
+- [AI Agent](/sdk/ai-agent/) — AI agents (`chatAi`), AI agent streaming, providers, tệp RAG, parquet
 - [Agent-to-Agent (A2A)](/sdk/a2a/) — giao một task cho agent khác, trong hoặc ngoài nền tảng
 - [Document AI](/sdk/document-ai/) — upload tài liệu lên DocIQ (`dociq`), Document Model, trích xuất trực tiếp
 - [Nhật Ký Kiểm Toán](/sdk/audit-trail/) — đọc, lọc và xuất nhật ký kiểm toán, hoàn tác thay đổi, các tháng đã lưu trữ và thời gian lưu giữ
@@ -25,12 +86,12 @@ Trang này bao gồm các namespace CRM và nhắn tin do SDK cung cấp. Khởi
 <TabItem label="TypeScript">
 ```typescript
 const { data: contacts } = await client.contacts.list({ limit: 50 });
-const contact = await client.contacts.get("contact_id");
+const contact = await client.contacts.get("contact_id");  // service bọc kết quả trong { data }
 
 await client.contacts.update("contact_id", {
-  name: "Alice B.",
+  display_name: "Alice B.",
   email: "alice@example.com",
-  phone: "+84901234567",
+  phone_number: "+84901234567",
 });
 
 const comments = await client.contacts.getComments("contact_id");
@@ -43,12 +104,12 @@ const activity = await client.contacts.getActivities("conversation_id");
 result   = client.contacts.list(limit=50)
 contacts = result.get("data", [])
 
-contact = client.contacts.get("contact_id")
+contact = client.contacts.get("contact_id")  # service bọc kết quả trong {"data": ...}
 
 client.contacts.update("contact_id", {
-    "name":  "Alice B.",
-    "email": "alice@example.com",
-    "phone": "+84901234567",
+    "display_name": "Alice B.",
+    "email":        "alice@example.com",
+    "phone_number": "+84901234567",
 })
 
 comments  = client.contacts.get_comments("contact_id")
@@ -57,6 +118,8 @@ activity  = client.contacts.get_activities("conversation_id")
 ```
 </TabItem>
 </Tabs>
+
+`contacts.search`, `contacts.exportCsv` và `contacts.uploadAvatar` gọi tới các route mà channel-service không phục vụ; xem lưu ý trong [tài liệu tham khảo Contact](/reference/contact/) (trong TypeScript, hãy tìm kiếm bằng `client.api.channel.searchContacts`).
 
 ---
 
@@ -100,8 +163,6 @@ result = client.conversations.search(
 )
 convs = result.get("data", [])
 
-all_convs = client.conversations.list(limit=50).get("data", [])
-
 client.conversations.update_status({
     "conversation_id": "conv_xxx",
     "status": "resolved",
@@ -110,6 +171,8 @@ client.conversations.update_status({
 </TabItem>
 </Tabs>
 
+`conversations.list()` không thể truyền `channel_types` mà service yêu cầu, nên nó trả về các trang rỗng, và `conversations.create()` gửi tới một route mà channel-service không phục vụ. Xem [tài liệu tham khảo Conversation](/reference/conversation/) để biết chi tiết và cách thay thế bằng `client.api.channel.listConversations`.
+
 ---
 
 ## Nhắn tin — `client.channel`, `client.messages`
@@ -117,7 +180,10 @@ client.conversations.update_status({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const channels = await client.channel.list();
+import type { Channel } from "@imbrace/sdk";
+
+// Server trả về { data, total }; kiểu trả về trong TypeScript lại ghi là Channel[]
+const res = (await client.channel.list()) as unknown as { data: Channel[]; total: number };
 
 await client.messages.send({
   type: "text",
@@ -129,6 +195,8 @@ const msgs = await client.messages.list({ limit: 20 });
 </TabItem>
 <TabItem label="Python">
 ```python
+# Trong Python 1.7.1, channel.list() ném pydantic ValidationError với các loại kênh
+# như "web" hoặc "whatsapp" (xem tài liệu tham khảo Channel)
 channels = client.channel.list()
 
 client.messages.send(
@@ -141,6 +209,8 @@ msgs = client.messages.list(limit=20)
 </TabItem>
 </Tabs>
 
+`messages.send` gửi vào hội thoại của liên hệ có token mà client đang mang (trường hợp chat widget). Hiện cả hai SDK đều chưa cho truyền `conversation_id`, nên client dùng API key hoặc token của người dùng dashboard sẽ nhận `400 conversation_id required` từ channel-service. Về cấu trúc dữ liệu trả về của `channel.list()` và lưu ý về model kênh trong Python, xem [tài liệu tham khảo Channel](/reference/channel/).
+
 ---
 
 ## Chiến dịch & điểm tiếp xúc — `client.campaign`
@@ -150,73 +220,76 @@ msgs = client.messages.list(limit=20)
 ```typescript
 const { data: campaigns } = await client.campaign.list();
 const campaign  = await client.campaign.get("campaign_id");
-const newCamp   = await client.campaign.create({ name: "Q2 Outreach", channel_type: "email" });
+const newCamp   = await client.campaign.create({ name: "Q2 Outreach" });
 await client.campaign.delete("campaign_id");
 
-// Điểm tiếp xúc
+// Điểm tiếp xúc: điểm vào định tuyến liên hệ mở một kênh bằng một cụm từ (hoặc URL)
 const { data: touchpoints } = await client.campaign.listTouchpoints();
 const tp = await client.campaign.getTouchpoint("touchpoint_id");
 
 await client.campaign.createTouchpoint({
-  campaign_id: "campaign_id",
-  type:        "email",
-  delay_days:  3,
+  name:           "Summer promo",
+  campaign_id:    "campaign_id",
+  channel_id:     "channel_id",
+  initial_phrase: "SUMMER25",
 });
-await client.campaign.updateTouchpoint("touchpoint_id", { delay_days: 5 });
+await client.campaign.updateTouchpoint("touchpoint_id", { initial_phrase: "SUMMER26" });
 await client.campaign.deleteTouchpoint("touchpoint_id");
 
-// Kiểm tra tính hợp lệ của cấu hình điểm tiếp xúc trước khi lưu
-const result = await client.campaign.validateTouchpoint({ type: "email", template_id: "tpl_xxx" });
+// Kiểm tra một cụm từ đã được dùng trên kênh hay chưa: trả về { duplicate }
+const result = await client.campaign.validateTouchpoint({ channel_id: "channel_id", initial_phrase: "SUMMER25" });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 campaigns = client.campaign.list().get("data", [])
 campaign  = client.campaign.get("campaign_id")
-new_camp  = client.campaign.create({"name": "Q2 Outreach", "channel_type": "email"})
+new_camp  = client.campaign.create({"name": "Q2 Outreach"})
 client.campaign.delete("campaign_id")
 
-# Điểm tiếp xúc
+# Điểm tiếp xúc: điểm vào định tuyến liên hệ mở một kênh bằng một cụm từ (hoặc URL)
 touchpoints = client.campaign.list_touchpoints().get("data", [])
 tp = client.campaign.get_touchpoint("touchpoint_id")
 
 client.campaign.create_touchpoint({
-    "campaign_id": "campaign_id",
-    "type":        "email",
-    "delay_days":  3,
+    "name":           "Summer promo",
+    "campaign_id":    "campaign_id",
+    "channel_id":     "channel_id",
+    "initial_phrase": "SUMMER25",
 })
-client.campaign.update_touchpoint("touchpoint_id", {"delay_days": 5})
+client.campaign.update_touchpoint("touchpoint_id", {"initial_phrase": "SUMMER26"})
 client.campaign.delete_touchpoint("touchpoint_id")
 
-# Kiểm tra tính hợp lệ của cấu hình điểm tiếp xúc trước khi lưu
-result = client.campaign.validate_touchpoint({"type": "email", "template_id": "tpl_xxx"})
+# Kiểm tra một cụm từ đã được dùng trên kênh hay chưa: trả về {"duplicate": ...}
+result = client.campaign.validate_touchpoint({"channel_id": "channel_id", "initial_phrase": "SUMMER25"})
 ```
 </TabItem>
 </Tabs>
+
+Các kiểu SDK cho điểm tiếp xúc (`type`, `message`, `touchpoint_id`, `{ valid, errors }`) không khớp với service; các trường ở trên theo channel-service. Xem [tài liệu tham khảo Campaign](/reference/campaign/).
 
 ---
 
 ## Đề xuất tin nhắn — `client.messageSuggestion` / `client.message_suggestion`
 
-Có sẵn cho cả TypeScript và Python.
+Đề xuất tin nhắn tiếp theo cho một luồng chat AI agent (`POST <gw>/ai-agent/suggestions`). `thread_id` (UUID của cuộc chat) là bắt buộc; `assistant_id`, `provider_id`, `model_id` và `custom_instructions` là tùy chọn.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const suggestions = await client.messageSuggestion.getSuggestions({
-  message: "Can you help me with my order?",
-  conversation_id: "conv_xxx",
-  limit: 3,
+const { suggestions } = await client.messageSuggestion.getSuggestions({
+  thread_id: "chat_thread_uuid",
+  assistant_id: "ai_agent_id",
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-suggestions = client.message_suggestion.get_suggestions({
-    "message": "Can you help me with my order?",
-    "conversation_id": "conv_xxx",
-    "limit": 3,
+res = client.message_suggestion.get_suggestions({
+    "thread_id": "chat_thread_uuid",
+    "assistant_id": "ai_agent_id",
 })
+suggestions = res["suggestions"]
 ```
 </TabItem>
 </Tabs>
@@ -225,7 +298,7 @@ suggestions = client.message_suggestion.get_suggestions({
 
 ## Dự đoán — `client.predict`
 
-Có sẵn cho cả TypeScript và Python.
+Gửi nguyên body tới `POST <gw>/predict/`; SDK không định kiểu yêu cầu hay phản hồi, nên các trường bên dưới chỉ là ví dụ và phụ thuộc vào model bạn gọi.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

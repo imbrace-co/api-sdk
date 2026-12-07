@@ -1,6 +1,6 @@
 ---
 title: Lấy API Key
-description: Cách lấy API key Imbrace — qua giao diện Cổng thông tin hoặc lập trình bằng SDK.
+description: Cách lấy API key iMBrace — trong dashboard (GovernCore → Generate External Token) hoặc lập trình bằng SDK.
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
@@ -9,15 +9,17 @@ import step1 from "../../../../assets/get_api_key_from_ui_step_1.png";
 import step2 from "../../../../assets/get_api_key_from_ui_step_2.png";
 import step3 from "../../../../assets/get_api_key_from_ui_step_3.png";
 
-API key (`api_...`) cho phép backend của bạn gọi Imbrace mà không cần phiên người dùng. Để biết khi nào sử dụng API key so với access token, hãy xem [Xác thực](/sdk/authentication/).
+API key (`api_...`) cho phép backend của bạn gọi Imbrace mà không cần phiên người dùng. Key thuộc về một tổ chức và được gửi trong header `x-api-key`. Để biết khi nào sử dụng API key so với access token, hãy xem [Xác thực](/sdk/authentication/).
+
+Key chỉ hoạt động trên môi trường đã cấp ra nó: tạo key trong [cloud.imbrace.co](https://cloud.imbrace.co) cho `env: "cloud"` (mặc định) và trong [sandbox.imbrace.co](https://sandbox.imbrace.co) cho `env: "sandbox"`.
 
 ---
 
 ## Lấy API Key từ Giao diện
 
-**Bước 1** — Đăng nhập vào Cổng thông tin Imbrace, sau đó điều hướng đến **GovernCore → Generate External Token**.
+**Bước 1** — Đăng nhập vào Imbrace dashboard, sau đó điều hướng đến **GovernCore → Generate External Token**.
 
-<Image src={step1} alt="Cổng thông tin Imbrace — thanh bên hiển thị menu GovernCore với tùy chọn Generate External Token" />
+<Image src={step1} alt="Imbrace dashboard — thanh bên hiển thị menu GovernCore với tùy chọn Generate External Token" />
 
 **Bước 2** — Nhấp **Generate Token** để cấp API key mới.
 
@@ -37,25 +39,26 @@ Sử dụng tùy chọn này khi bạn cần tạo key từ mã, ví dụ trong 
   <TabItem label="TypeScript">
     ```typescript
     // Yêu cầu client được khởi tạo với access token
-    const res = await client.auth.getThirdPartyToken(30) // hết hạn sau 30 ngày
+    const res = await client.auth.getThirdPartyToken(30) // hết hạn sau 30 ngày (mặc định 10)
     const apiKey = res.apiKey.apiKey  // "api_..."
     ```
   </TabItem>
   <TabItem label="Python">
     ```python
     # Yêu cầu client được khởi tạo với access token
-    res = client.auth.get_third_party_token(expiration_days=30)
+    res = client.auth.get_third_party_token(expiration_days=30)  # mặc định 10
     api_key = res["apiKey"]["apiKey"]  # "api_..."
     ```
   </TabItem>
 </Tabs>
 
-Cấu trúc phản hồi (các trường đầy đủ bên dưới — các trường nội bộ được bỏ qua để ngắn gọn):
+Cấu trúc phản hồi (các trường nội bộ được bỏ qua để ngắn gọn). Server đặt tên key là `token`; SDK cũng sao chép nó vào `apiKey`. `expired_at` và `expires_in` là `null` với key không bao giờ hết hạn:
 
 ```json
 {
   "apiKey": {
     "_id": "...",
+    "token": "api_...",
     "apiKey": "api_...",
     "organization_id": "...",
     "user_id": "...",
@@ -68,6 +71,8 @@ Cấu trúc phản hồi (các trường đầy đủ bên dưới — các trư
   "expires_in": 2592000
 }
 ```
+
+Để đặt tên cho key hoặc tạo key không bao giờ hết hạn, hãy dùng `client.apiKeys.create({ name, expirationDays, neverExpire })` (Python: `client.api_keys.create({...})`). Phương thức này trả về đối tượng key, với chính key nằm trong `token` (chỉ hiển thị một lần; thời hạn mặc định là 365 ngày). `apiKeys.list()` và `apiKeys.delete(id)` quản lý các key của người gọi.
 
 ---
 
@@ -82,7 +87,7 @@ Truyền key vào constructor client:
 
     const client = new ImbraceClient({
       apiKey: process.env.IMBRACE_API_KEY!,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn; cần cho AI agent và document AI
       env: "cloud",
     });
     ```
@@ -95,7 +100,7 @@ Truyền key vào constructor client:
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn; cần cho AI agent và document AI
         env="cloud",
     )
     ```

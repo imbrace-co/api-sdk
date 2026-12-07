@@ -1,6 +1,6 @@
 ---
 title: 取得 API 金鑰
-description: 如何取得 Imbrace API 金鑰 — 透過 Portal UI 或使用 SDK 以程式設計方式取得。
+description: 如何取得 iMBrace API 金鑰 — 在儀表板（GovernCore → Generate External Token）中產生，或使用 SDK 以程式方式取得。
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
@@ -9,15 +9,17 @@ import step1 from "../../../../assets/get_api_key_from_ui_step_1.png";
 import step2 from "../../../../assets/get_api_key_from_ui_step_2.png";
 import step3 from "../../../../assets/get_api_key_from_ui_step_3.png";
 
-API 金鑰（`api_...`）讓您的後端可以在沒有使用者工作階段的情況下呼叫 Imbrace。有關何時使用 API 金鑰與存取權杖，請參閱[認證](/sdk/authentication/)。
+API 金鑰（`api_...`）讓您的後端可以在沒有使用者工作階段的情況下呼叫 Imbrace。它屬於單一組織，並以 `x-api-key` 標頭送出。有關何時使用 API 金鑰與存取權杖，請參閱[認證](/sdk/authentication/)。
+
+金鑰只能在核發它的環境中使用：`env: "cloud"`（預設）請在 [cloud.imbrace.co](https://cloud.imbrace.co) 產生，`env: "sandbox"` 請在 [sandbox.imbrace.co](https://sandbox.imbrace.co) 產生。
 
 ---
 
 ## 從 UI 取得 API 金鑰
 
-**步驟 1** — 登入 Imbrace 入口網站，然後導覽至 **GovernCore → Generate External Token**。
+**步驟 1** — 登入 Imbrace 儀表板，然後導覽至 **GovernCore → Generate External Token**。
 
-<Image src={step1} alt="Imbrace Portal — 側邊欄顯示 GovernCore 選單與 Generate External Token 選項" />
+<Image src={step1} alt="Imbrace 儀表板 — 側邊欄顯示 GovernCore 選單與 Generate External Token 選項" />
 
 **步驟 2** — 按一下 **Generate Token** 以簽發新的 API 金鑰。
 
@@ -37,25 +39,26 @@ API 金鑰（`api_...`）讓您的後端可以在沒有使用者工作階段的�
   <TabItem label="TypeScript">
     ```typescript
     // 需要使用存取權杖初始化的用戶端
-    const res = await client.auth.getThirdPartyToken(30) // 30 天後過期
+    const res = await client.auth.getThirdPartyToken(30) // 30 天後過期（預設 10 天）
     const apiKey = res.apiKey.apiKey  // "api_..."
     ```
   </TabItem>
   <TabItem label="Python">
     ```python
     # 需要使用存取權杖初始化的用戶端
-    res = client.auth.get_third_party_token(expiration_days=30)
+    res = client.auth.get_third_party_token(expiration_days=30)  # 預設 10 天
     api_key = res["apiKey"]["apiKey"]  # "api_..."
     ```
   </TabItem>
 </Tabs>
 
-回應形狀（下方為完整欄位 — 為簡潔起見省略內部欄位）：
+回應形狀（為簡潔起見省略內部欄位）。伺服器將金鑰命名為 `token`；SDK 也會把它複製到 `apiKey`。對於永不過期的金鑰，`expired_at` 和 `expires_in` 為 `null`：
 
 ```json
 {
   "apiKey": {
     "_id": "...",
+    "token": "api_...",
     "apiKey": "api_...",
     "organization_id": "...",
     "user_id": "...",
@@ -68,6 +71,8 @@ API 金鑰（`api_...`）讓您的後端可以在沒有使用者工作階段的�
   "expires_in": 2592000
 }
 ```
+
+若要為金鑰命名或建立永不過期的金鑰，請使用 `client.apiKeys.create({ name, expirationDays, neverExpire })`（Python：`client.api_keys.create({...})`）。它會回傳金鑰物件，金鑰本身位於 `token`（只會顯示一次；有效期預設為 365 天）。`apiKeys.list()` 和 `apiKeys.delete(id)` 可管理呼叫者自己的金鑰。
 
 ---
 
@@ -82,7 +87,7 @@ API 金鑰（`api_...`）讓您的後端可以在沒有使用者工作階段的�
 
     const client = new ImbraceClient({
       apiKey: process.env.IMBRACE_API_KEY!,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略；AI 代理和 Document AI 需要
       env: "cloud",
     });
     ```
@@ -95,7 +100,7 @@ API 金鑰（`api_...`）讓您的後端可以在沒有使用者工作階段的�
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可省略；AI 代理和 Document AI 需要
         env="cloud",
     )
     ```

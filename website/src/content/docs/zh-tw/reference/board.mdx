@@ -34,9 +34,20 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |-------|------|------|
 | `_id` | string | 唯一的欄位 ID |
 | `name` | string | 欄位顯示名稱 |
-| `type` | string | 欄位類型（text, number, date, select 等） |
-| `options` | object[]? | 類型特定設定 |
+| `type` | string | 欄位類型，例如 `ShortText`、`LongText`、`Number`、`Email`、`Phone`、`Date`、`SingleSelection`、`MultipleSelection`、`Checkbox`、`Currency` |
+| `data` | object[]? | 選擇欄位的選項：`{ value, color?, order? }` |
+| `options` | unknown[]? | 類型特定設定 |
 | `required` | boolean? | 欄位是否為必填 |
+
+### BoardItem
+
+| 欄位 | 類型 | 說明 |
+|-------|------|------|
+| `id` | string | 唯一的項目 ID |
+| `board_id` | string | 此項目所屬的 board |
+| `fields` | object | 以欄位 ID 為鍵的欄位值 |
+| `created_at` | string | ISO 8601 建立時間戳 |
+| `updated_at` | string | ISO 8601 最後更新時間戳 |
 
 ### CreateBoardInput
 
@@ -44,8 +55,8 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 |-------|------|----------|------|
 | `name` | string | ✓ | Board 名稱 |
 | `description` | string | | 選用說明 |
-| `type` | string | | Board 類型 |
-| `fields` | object[] | | 初始欄位定義 |
+| `type` | string | | Board 種類，例如 `"DocumentAI"`、`"Contacts"`、`"Opportunities"`。若要建立預設 board 則省略 |
+| `fields` | object[] | | 初始欄位定義（`name`、`type`、選用的 `data`、`description`…） |
 | `team_ids` | string[] | | 有存取權限的團隊 ID |
 | `show_id` | boolean | | 顯示 ID 欄 |
 
@@ -68,10 +79,12 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 方法 | TypeScript | Python | 說明 |
 |--------|-----------|--------|------|
-| 匯出 CSV | `exportCsv` | `export_csv` | 將所有項目匯出為 CSV |
+| 匯出 CSV | `exportCsv` | `export_csv` | 將所有項目匯出為 CSV 文字 |
+| 以電子郵件匯出 CSV | `exportCsvViaMail` | `export_csv_via_mail` | 請伺服器以電子郵件寄送 CSV 匯出檔 |
 | 匯入 CSV | `importCsv` | `import_csv` | 從 CSV 檔案匯入項目 |
 | 匯入 Excel | `importExcel` | `import_excel` | 從 Excel 檔案匯入項目 |
 | 取得匯入進度 | `getImportProgress` | `get_import_progress` | 輪詢進行中匯入的狀態 |
+| 上傳 board 檔案 | `uploadBoardFile` / `uploadBoardFileV2` | `upload_board_file` / `upload_board_file_v2` | 為附件欄位上傳檔案；傳回 `{ url }` |
 
 ### 欄位
 
@@ -94,7 +107,8 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | 刪除項目 | `deleteItem` | `delete_item` | 移除項目 |
 | 批次刪除 | `bulkDeleteItems` | `bulk_delete_items` | 依 ID 刪除多個項目 |
 | 搜尋 | `search` | `search` | 在 board 內進行全文搜尋 |
-| 連結項目 | `linkItems` | `link_items` | 將項目連結到相關 board 項目 |
+| 取得相關項目 | `getRelatedItems` | `get_related_items` | 與某個項目連結的其他 board 項目 |
+| 連結項目 | `linkItems` | `link_items` | 將項目連結到相關 board 的項目（`relatedItemIds`） |
 | 取消連結項目 | `unlinkItems` | `unlink_items` | 移除項目間的連結 |
 
 ### 區隔
@@ -106,9 +120,45 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | 更新區隔 | `updateSegment` | `update_segment` | 更新區隔的篩選條件 |
 | 刪除區隔 | `deleteSegment` | `delete_segment` | 移除區隔 |
 
+### Knowledge Hub 資料夾與檔案
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
+| 列出 / 搜尋資料夾 | `listFolders` / `searchFolders` | `list_folders` / `search_folders` | 組織的所有資料夾，或依 `q` 搜尋 |
+| 取得資料夾 / 內容 | `getFolder` / `getFolderContents` | `get_folder` / `get_folder_contents` | 資料夾中繼資料，或包含子資料夾與檔案的資料夾 |
+| 建立 / 更新資料夾 | `createFolder` / `updateFolder` | `create_folder` / `update_folder` | `organization_id`、`source_type` 與 `parent_folder_id` 預設分別為呼叫者的組織、`"upload"` 與 `"root"` |
+| 刪除資料夾 | `deleteFolders({ ids })` | `delete_folders(ids)` | 刪除多個資料夾 |
+| 資料夾同步 | `setFolderSync` | `set_folder_sync` | 開啟或關閉外部（Drive）資料夾的同步 |
+| 搜尋 / 取得檔案 | `searchFiles({ folderId })` / `getFile` | `search_files(folder_id)` / `get_file` | 資料夾中的檔案，或單一檔案 |
+| 建立 / 上傳 / 更新檔案 | `createFile` / `uploadFile` / `updateFile` | `create_file` / `upload_file` / `update_file` | `uploadFile` 會傳回檔案紀錄；請使用其 `id` |
+| 下載檔案 | `downloadFile` | `download_file` | 包含檔案內容的原始回應 |
+| 刪除檔案 | `deleteFiles({ ids })` | `delete_files(ids)` | 刪除多個檔案 |
+| AI 標籤 | `generateAiTags` | `generate_ai_tags` | 為檔案或文字建議標籤 |
+| 連結預覽 | `getLinkPreview` | `get_link_preview` | URL 的標題、說明與圖片 |
+
+### 團隊存取權限
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
+| 取得團隊存取權限 | `getTeamAccess` | `get_team_access` | 某個團隊在每個受限 board 與資料夾上能做什麼 |
+| 更新團隊存取權限 | `updateTeamAccess` | `update_team_access` | 為每個 board 或資料夾設定 `none` / `read` / `write`（僅限組織擁有者與管理員） |
+
+### 外部雲端硬碟（Google Drive、OneDrive）
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
+| 列出提供者 | `listDriveProviders` | `list_drive_providers` | 伺服器已設定哪些雲端硬碟提供者 |
+| 開始登入 | `initiateDriveAuth` | `initiate_drive_auth` | 傳回 `auth_url` 與 `session_id` |
+| 工作階段狀態 | `getDriveSessionStatus` | `get_drive_session_status` | 在使用者完成登入前為 `connected: false`。取代已淘汰的 `getOneDriveSessionStatus` / `get_onedrive_session_status` |
+| 瀏覽雲端硬碟 | `listDriveFolders` / `listDriveFiles` | `list_drive_folders` / `list_drive_files` | 參數中需要 `sessionId` |
+| 同步狀態 | `getDriveSyncStatus` | `get_drive_sync_status` | 雲端硬碟的背景同步狀態 |
+| 下載雲端硬碟檔案 | `downloadDriveFile` | `download_drive_file` | 包含檔案內容的原始回應 |
+
 ---
 
 ## list / list
+
+TypeScript 接受 `limit`、`skip`、`sort`、`hidden` 與 `types`；Python 接受 `limit`（預設 20）與 `skip`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -139,9 +189,13 @@ const board = await client.boards.create({
   name: "Enterprise Leads",
   description: "Leads from the enterprise segment",
   fields: [
-    { name: "Company", type: "text" },
-    { name: "Deal Size", type: "number" },
-    { name: "Stage", type: "select", options: { choices: ["Prospect", "Qualified", "Closed"] } },
+    { name: "Company", type: "ShortText" },
+    { name: "Deal Size", type: "Number" },
+    {
+      name: "Stage",
+      type: "SingleSelection",
+      data: [{ value: "Prospect" }, { value: "Qualified" }, { value: "Closed" }],
+    },
   ],
 });
 ```
@@ -152,9 +206,13 @@ board = client.boards.create(
     "Enterprise Leads",
     description="Leads from the enterprise segment",
     fields=[
-        {"name": "Company", "type": "text"},
-        {"name": "Deal Size", "type": "number"},
-        {"name": "Stage", "type": "select", "options": {"choices": ["Prospect", "Qualified", "Closed"]}},
+        {"name": "Company", "type": "ShortText"},
+        {"name": "Deal Size", "type": "Number"},
+        {
+            "name": "Stage",
+            "type": "SingleSelection",
+            "data": [{"value": "Prospect"}, {"value": "Qualified"}, {"value": "Closed"}],
+        },
     ],
 )
 ```
@@ -165,7 +223,7 @@ board = client.boards.create(
 
 ## createItem / create_item
 
-傳遞一個 `fields` 陣列，其中每個條目都有 `board_field_id`（`BoardField` 的 `_id`）和對應的 `value`。
+傳遞一個 `fields` 陣列，其中每個條目都有 `board_field_id`（`BoardField` 的 `_id`）和對應的 `value`。也接受以欄位 ID 為鍵的物件（`{ fields: { [fieldId]: value } }`）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -215,7 +273,7 @@ print(f"{len(page['data'])} of {page['total']} items")
 
 ## search
 
-在 board 的項目中進行全文搜尋。
+在 board 的項目中進行全文搜尋。傳回 `{ success, message: { hits, estimatedTotalHits, ... } }`，其中 `hits` 為 board 項目。TypeScript 也接受 `filter` 與 `sort`；Python 接受 `q`、`limit`（預設 100）與 `offset`。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -260,13 +318,15 @@ print(result)
 
 ## createField / create_field
 
+伺服器會回傳整個 board；SDK 則傳回新建立的欄位。
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const field = await client.boards.createField("board_id", {
   name: "Priority",
-  type: "select",
-  options: { choices: ["Low", "Medium", "High"] },
+  type: "SingleSelection",
+  data: [{ value: "Low" }, { value: "Medium" }, { value: "High" }],
 });
 ```
 </TabItem>
@@ -274,8 +334,8 @@ const field = await client.boards.createField("board_id", {
 ```python
 field = client.boards.create_field("board_id", {
     "name": "Priority",
-    "type": "select",
-    "options": {"choices": ["Low", "Medium", "High"]},
+    "type": "SingleSelection",
+    "data": [{"value": "Low"}, {"value": "Medium"}, {"value": "High"}],
 })
 ```
 </TabItem>

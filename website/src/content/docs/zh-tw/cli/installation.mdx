@@ -13,30 +13,11 @@ import { Aside } from "@astrojs/starlight/components";
 npm install -g @imbrace/cli
 ```
 
-### 從原始碼安裝
-
-複製倉儲並執行安裝腳本：
-
-```bash
-git clone https://github.com/imbrace-co/imbrace-cli.git
-cd imbrace-cli
-./install.sh
-```
-
-`install.sh` 會依序執行 `bun install`（若無法使用 Bun 則改用 `npm install`）、`npm run build`、`npm link`，然後將 `imbrace` 符號連結至 `/opt/homebrew/bin`（Apple Silicon）或 `/usr/local/bin`（Intel）。
-
-### 手動建置
-
-```bash
-cd cli
-npm install
-npm run build
-npm link
-```
+此套件即 [npm 上的 @imbrace/cli](https://www.npmjs.com/package/@imbrace/cli)；其原始碼儲存庫為私有，因此請從 npm 安裝。可用 `imbrace --version` 確認安裝結果。
 
 ## 認證
 
-資源指令（ai-agent、data-board、document-ai、guardrail、orchestrator、workflow）在解析出的 profile 尚未認證時，會自動提示登入。認證與 profile 管理指令（`login`、`logout`、`whoami`、`docs`、`profile`）不會自動提示。
+資源指令（ai-agent、data-board、dataiq、document-ai、guardrail、orchestrator、workflow）在解析出的 profile 尚未認證時，會自動提示登入。其他指令（`login`、`logout`、`whoami`、`docs`、`update`、`mcp`、`profile`）不會自動提示。
 
 憑證與環境設定儲存在 **profile** 中。解析順序：`--profile` 標誌 > `IMBRACE_PROFILE` 環境變數 > `active_profile` 設定 > `"default"`。
 
@@ -48,19 +29,20 @@ npm link
 imbrace login
 ```
 
-系統會請你選擇登入方式（API 金鑰或電子郵件 + 密碼），並可選擇設定 profile 名稱與 SDK 環境。
+系統會請你選擇登入方式（API 金鑰或電子郵件 + 密碼）、profile 名稱與 SDK 環境：`stable`（預設，即 iMBrace Cloud）、`sandbox`、`develop`、`prodv2`（與 `stable` 相同的閘道），或選擇 **other** 輸入地端部署或客戶自有部署的閘道 URL（等同於 `--base-url`）。沒有終端機時（CI、程式碼代理的 shell）無法使用互動式提示：請傳入 `--api-key`，或 `--email` 與 `--password`。
 
 ### 使用 API 金鑰登入
 
-建議用於 CI/CD 和程式碼代理工具：
+建議用於 CI/CD 和程式碼代理工具。CLI 會在儲存金鑰前以一次呼叫檢查它：
 
 ```bash
 imbrace login --api-key api_xxx...
 imbrace login --api-key api_xxx... --profile work
 imbrace login --api-key api_xxx... --profile dev --env sandbox --org-id org_xxx
+imbrace login --api-key api_xxx... --base-url https://app-gateway.customer.example.com
 ```
 
-其他標誌：`--base-url`、`--timeout`、`--check-health`、`--services`。
+`--env` 接受 `stable`（預設，即 iMBrace Cloud）、`sandbox`、`develop` 與 `prodv2`；沒有 `cloud` 這個值。API 金鑰只能在核發它的環境中使用，因此請選擇相符的 `--env` 或 `--base-url`。其他標誌：`--timeout`、`--check-health`、`--services`。
 
 ### 使用電子郵件 + 密碼登入
 
@@ -90,7 +72,7 @@ imbrace logout --profile work
 ```
 
 <Aside type="tip">
-  如果指令回傳 401，請重新執行 `imbrace login --api-key api_xxx...`。
+  如果指令回傳 401，請搭配核發該金鑰之環境的 `--env` 或 `--base-url`，重新執行 `imbrace login --api-key api_xxx...`。
 </Aside>
 
 ## 更新 CLI

@@ -5,28 +5,30 @@ description: Imbrace CLI 的架構和驗證流程。
 
 import { Aside } from "@astrojs/starlight/components";
 
-Imbrace CLI（`@imbrace/cli`）是一個用於與 Imbrace 平台互動的終端工具。指令透過 `@imbrace/sdk` 套件直接呼叫 Imbrace 平台。原始碼：[imbrace-co/imbrace-cli](https://github.com/imbrace-co/imbrace-cli)。
+Imbrace CLI（`@imbrace/cli`）是一個用於與 Imbrace 平台互動的終端工具。指令透過 `@imbrace/sdk` 套件直接呼叫 Imbrace 平台。套件：[npm 上的 @imbrace/cli](https://www.npmjs.com/package/@imbrace/cli)（原始碼儲存庫為私有）。
 
-> **目前版本：** `v0.8.2`
+> **目前版本：** `0.10.1`
 
 ```
-imbrace (CLI) → https://app-gatewayv2.imbrace.co (Imbrace Platform)
+imbrace (CLI) → https://app-gatewayv2.imbrace.co (iMBrace Cloud, the default `stable` environment)
 ```
 
-除了資源指令外，CLI 也可以作為 **MCP 伺服器**（`imbrace mcp`）執行，將整個 Imbrace API 作為工具提供給 AI agent — 請參閱[指令 → MCP Server](/zh-tw/cli/commands/#mcp-server)。
+`--env sandbox` 或 `--env develop` 會選擇其他 iMBrace 環境，`--base-url` 則讓 CLI 指向任何其他閘道（地端部署或客戶自有）。CLI 沒有 `cloud` 這個值：`stable` 就是 iMBrace Cloud（`prodv2` 是同一個閘道）。
+
+除了資源指令外，CLI 也可以作為 **MCP 伺服器**（`imbrace mcp`）執行，將 Imbrace API 作為工具提供給 AI agent — 請參閱[指令 → MCP Server](/cli/commands/#mcp-server)。
 
 ## 認證流程
 
 CLI 支援兩種認證方式：
 
-**1. API 金鑰**（憑證以 `sk-` 或 `api_` 開頭）：
+**1. API 金鑰**（憑證以 `api_` 或 `sk-` 開頭）：
 - 直接傳遞給 SDK：`new ImbraceClient({ apiKey: credential })`
-- 以原始形式儲存在本機設定中
+- 先以一次呼叫（`client.boards.list()`）檢查，再以原始形式儲存在本機設定中
 
-**2. 電子郵件 + 密碼**（回傳 JWT 權杖）：
-- SDK：`client.login(email, password)` 回傳使用者所屬的組織；CLI 隨後呼叫 `client.selectOrganization(orgId)` 取得綁定組織的權杖
+**2. 電子郵件 + 密碼**（儲存存取權杖）：
+- SDK：`client.login(email, password)` 回傳使用者所屬的組織；CLI 隨後呼叫 `client.selectOrganization(orgId)` 取得綁定組織的存取權杖
 - 多組織帳戶：傳入 `--org-id`（單組織自動選擇，多組織在 TTY 中提示）
-- 綁定組織的 JWT 作為憑證儲存
+- 綁定組織的存取權杖作為憑證儲存，並在之後的呼叫中以 `accessToken` 送出
 
 ### 憑證儲存
 
@@ -42,10 +44,10 @@ CLI 支援兩種認證方式：
 
 | 欄位 | 類型 | 說明 |
 |-------|------|-------------|
-| `credential` | string | API 金鑰或 JWT 權杖 |
+| `credential` | string | API 金鑰或存取權杖 |
 | `method` | `"api-key"` \| `"password"` | 認證方式 |
 | `email` | string? | 電子郵件（密碼認證用） |
-| `env` | `"stable"` \| `"sandbox"` \| `"develop"` \| `"prodv2"`? | SDK 環境預設集（preset） |
+| `env` | `"stable"` \| `"sandbox"` \| `"develop"` \| `"prodv2"`? | SDK 環境預設集（preset）（未設定 = `stable`，即 iMBrace Cloud） |
 | `base_url` | string? | 覆寫閘道 base URL |
 | `organization_id` | string? | 組織 ID |
 | `timeout` | number? | 請求逾時（毫秒） |
@@ -56,31 +58,36 @@ CLI 支援兩種認證方式：
 
 ### 自動登入
 
-資源指令（ai-agent、data-board、document-ai、guardrail、orchestrator、workflow）繼承 `BaseCommand`，其在初始化時會呼叫 `ensureLoggedIn()`。如果解析出的 profile 找不到憑證，它會以互動方式提示使用者選擇登入方式（API 金鑰或電子郵件 + 密碼）。認證與 profile 管理指令（`login`、`logout`、`whoami`、`docs`、`profile/*`）直接繼承 `Command`，不會自動提示。
+資源指令（ai-agent、data-board、dataiq、document-ai、guardrail、orchestrator、workflow）繼承 `BaseCommand`，其在初始化時會呼叫 `ensureLoggedIn()`。如果解析出的 profile 找不到憑證，它會以互動方式提示使用者選擇登入方式（API 金鑰或電子郵件 + 密碼）。其他指令（`login`、`logout`、`whoami`、`docs`、`update`、`mcp`、`profile/*`）直接繼承 `Command`，不會自動提示；`imbrace mcp` 則會直接以錯誤結束，因為 stdout 是它的 JSON-RPC 通道。
 
-所有指令都接受全域 `--profile` 標誌以指定特定 profile，其優先於 `IMBRACE_PROFILE` 環境變數與 `active_profile` 設定。
+資源指令以及 `login`、`logout`、`whoami` 和 `mcp` 接受 `--profile` 標誌以指定特定 profile，其優先於 `IMBRACE_PROFILE` 環境變數與 `active_profile` 設定。`docs`、`update` 和 `profile` 指令不接受此標誌。
 
 <Aside type="tip">
-  大多數指令都接受 `--json` 以輸出機器可讀的結果（例外：`login`、`logout`）。所有指令都接受 `-h` / `--help` 檢視使用說明。
+  大多數指令都接受 `--json` 以輸出機器可讀的結果（例外：`login`、`logout`、`mcp`、`data-board export-csv`）。每個指令都接受 `--help`；資源指令和 `mcp` 也接受 `-h`。
 </Aside>
 
 ## 專案結構
 
+已發佈的套件（`@imbrace/cli`，以 oclif 建置）共有 95 個指令：
+
 ```
-imbrace-cli/
-└── cli/                     ← oclif CLI
-    └── src/
-        ├── base-command.ts       ← 自動登入
-        ├── config.ts             ← 憑證儲存 (conf)
-        └── commands/
-            ├── login.ts / logout.ts / whoami.ts / docs.ts
-            ├── profile/      (6 個指令：create、delete、list、rename、show、use)
-            ├── data-board/    (8 個指令)
-            ├── ai-agent/      (9 個指令)
-            ├── document-ai/   (7 個指令)
-            ├── orchestrator/  (4 個指令)
-            ├── guardrail/     (5 個指令)
-            └── workflow/      (32 個指令)
+@imbrace/cli/
+├── bin/run.js                ← `imbrace` entry point
+├── llms.txt                  ← printed by `imbrace docs`
+└── dist/
+    ├── base-command.js       ← Auto-login
+    ├── config.js             ← Credential store (conf)
+    ├── lib/                  ← SDK helpers (ai-agent, dataiq, document-ai, workflow, MCP AI agent tools)
+    └── commands/
+        ├── login / logout / whoami / docs / update / mcp
+        ├── profile/       (6 commands: create, delete, list, rename, show, use)
+        ├── data-board/    (8 commands)
+        ├── dataiq/        (18 commands: health, boards, fields, items, sql, runs, sources)
+        ├── ai-agent/      (9 commands)
+        ├── document-ai/   (7 commands)
+        ├── orchestrator/  (4 commands)
+        ├── guardrail/     (5 commands)
+        └── workflow/      (32 commands, including conn, folder, mcp, node, piece)
 ```
 
 ## 工作流程節點架構

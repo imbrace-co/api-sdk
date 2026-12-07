@@ -7,7 +7,7 @@ import { Tabs, TabItem, Aside } from "@astrojs/starlight/components";
 
 两个 SDK 的框架级接入模式。选择适合你技术栈的部分 — TypeScript 涵盖 React、Next.js 和纯 Node.js；Python 涵盖 FastAPI、asyncio、Django 和 Celery。两个 SDK 的 OTP 登录流程均有说明。
 
-关于凭证策略（api key vs access token、环境变量），请参见[认证](/zh-cn/sdk/authentication/)和[设置指南](/zh-cn/getting-started/setup/#configure-credentials)。
+关于凭证策略（api key vs access token、环境变量），请参见[认证](/sdk/authentication/)和[设置指南](/getting-started/setup/#configure-credentials)。
 
 ---
 
@@ -15,13 +15,14 @@ import { Tabs, TabItem, Aside } from "@astrojs/starlight/components";
 
 ### 单例客户端
 
-在组件树外部创建一次客户端，并在所有组件中重复使用。`localStorage` 令牌来自 [OTP 登录流程](/zh-cn/sdk/authentication/#otp-login-flow)。
+在组件树外部创建一次客户端，并在所有组件中重复使用。切勿把 API Key 放进浏览器代码：浏览器端客户端使用的是用户的 `acc_...` 访问令牌。如果你的应用会在页面加载之间保存该令牌（这里保存在 `localStorage` 中），就把它传进来；否则请用下文的 [OTP 登录表单](#otp-login-flow)在同一个实例上让用户登录。
 
 ```typescript
 // lib/imbrace.ts
 import { ImbraceClient } from "@imbrace/sdk";
 
 export const client = new ImbraceClient({
+  env: "cloud",
   accessToken:
     typeof window !== "undefined"
       ? (localStorage.getItem("imbrace_token") ?? undefined)
@@ -44,8 +45,12 @@ export function useContacts(search?: string) {
 
   useEffect(() => {
     setLoading(true);
-    client.contacts
-      .list({ search })
+    // contacts.search() 调用的路由 channel-service 并不提供，因此通过
+    // 生成的客户端进行搜索（POST /contacts/_search）
+    const request: Promise<{ data: Contact[] }> = search
+      ? client.api.channel.searchContacts<{ data: Contact[] }>({ body: { query: search } })
+      : client.contacts.list({ limit: 50 });
+    request
       .then((res) => setContacts(res.data))
       .catch(setError)
       .finally(() => setLoading(false));
@@ -61,12 +66,12 @@ import { useContacts } from "@/hooks/useContacts";
 
 export function ContactList() {
   const { contacts, loading, error } = useContacts();
-  if (loading) return <p>加载中...</p>;
-  if (error) return <p>错误：{error.message}</p>;
+  if (loading) return <p>Loading...</p>;
+  if (error) return <p>Error: {error.message}</p>;
   return (
     <ul>
       {contacts.map((c) => (
-        <li key={c._id}>{c.name}</li>
+        <li key={c.id}>{c.display_name}</li>
       ))}
     </ul>
   );
@@ -82,7 +87,7 @@ export function ContactList() {
 ```typescript
 // app/api/contacts/route.ts
 import { NextResponse } from "next/server";
-import { ImbraceClient } from "@imbrace/sdk";
+import { ImbraceClient, type Contact } from "@imbrace/sdk";
 
 const client = new ImbraceClient({
   apiKey: process.env.IMBRACE_API_KEY,
@@ -90,13 +95,16 @@ const client = new ImbraceClient({
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const search = searchParams.get("search") ?? undefined;
-  const { data } = await client.contacts.list({ search });
+  const search = searchParams.get("search");
+  // 搜索通过生成的客户端进行：contacts.search() 调用的路由服务端并不提供
+  const { data } = search
+    ? await client.api.channel.searchContacts<{ data: Contact[] }>({ body: { query: search } })
+    : await client.contacts.list({ limit: 50 });
   return NextResponse.json(data);
 }
 ```
 
-`process.env.IMBRACE_API_KEY` 应按照你部署平台的要求设置（Vercel 环境变量、开发环境 `.env.local` 等）。参见[设置指南 → 配置凭证](/zh-cn/getting-started/setup/#configure-credentials)。
+`process.env.IMBRACE_API_KEY` 应按照你部署平台的要求设置（Vercel 环境变量、开发环境 `.env.local` 等）。参见[设置指南 → 配置凭证](/getting-started/setup/#configure-credentials)。
 
 ### 服务端组件（App Router）
 
@@ -112,8 +120,8 @@ export default async function ContactsPage() {
   const { data: contacts } = await client.contacts.list({ limit: 20 });
   return (
     <main>
-      <h1>联系人列表</h1>
-      <ul>{contacts.map((c) => <li key={c._id}>{c.name}</li>)}</ul>
+      <h1>Contacts</h1>
+      <ul>{contacts.map((c) => <li key={c.id}>{c.display_name}</li>)}</ul>
     </main>
   );
 }
@@ -137,14 +145,16 @@ const client = new ImbraceClient({
 async function exportContacts() {
   const { data: contacts } = await client.contacts.list({ limit: 1000 });
   writeFileSync("contacts.json", JSON.stringify(contacts, null, 2));
-  console.log(`导出了 ${contacts.length} 个联系人`);
+  console.log(`Exported ${contacts.length} contacts`);
 }
 
 exportContacts().catch(console.error);
 ```
 
+SDK 本身不读取任何环境变量；`process.env.IMBRACE_API_KEY` 必须在 shell 中设置（或用 `dotenv` 之类的包加载）：
+
 ```bash
-npx ts-node scripts/export-contacts.ts
+IMBRACE_API_KEY=api_xxx npx ts-node scripts/export-contacts.ts
 ```
 
 ---
@@ -156,19 +166,21 @@ npx ts-node scripts/export-contacts.ts
 最简单的模式 — 每个请求一个异步客户端，生命周期由依赖管理：
 
 ```python
+import os
+from typing import AsyncIterator
 from fastapi import FastAPI, Depends
 from imbrace import AsyncImbraceClient
 from imbrace.types.ai import CompletionInput, CompletionMessage
 
 app = FastAPI()
 
-async def get_imbrace() -> AsyncImbraceClient:
-    async with AsyncImbraceClient() as client:
+async def get_imbrace() -> AsyncIterator[AsyncImbraceClient]:
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
         yield client
 
 @app.get("/contacts")
 async def list_contacts(client: AsyncImbraceClient = Depends(get_imbrace)):
-    result = await client.contacts.list({"limit": 20})
+    result = await client.contacts.list(limit=20)
     return result["data"]
 
 @app.get("/contacts/{contact_id}")
@@ -188,6 +200,7 @@ async def chat(message: str, client: AsyncImbraceClient = Depends(get_imbrace)):
 为了更高吞吐量，在应用程序生命周期内共享一个客户端：
 
 ```python
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from imbrace import AsyncImbraceClient
@@ -197,7 +210,7 @@ imbrace: AsyncImbraceClient = None  # type: ignore
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global imbrace
-    imbrace = AsyncImbraceClient()
+    imbrace = AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"])
     await imbrace.init()  # 启动时健康检查
     yield
     await imbrace.close()
@@ -217,19 +230,20 @@ async def get_me():
 
 ```python
 import asyncio
+import os
 from imbrace import AsyncImbraceClient
 
 async def fetch_dashboard_data():
-    async with AsyncImbraceClient() as client:
-        me, contacts, channels = await asyncio.gather(
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        me, contacts, boards = await asyncio.gather(
             client.platform.get_me(),
-            client.contacts.list({"limit": 5}),
-            client.channel.list(type="group"),
+            client.contacts.list(limit=5),
+            client.boards.list(limit=5),
         )
         return {
             "user": me,
             "contacts": contacts["data"],
-            "channels": channels.data,
+            "boards": boards["data"],
         }
 
 data = asyncio.run(fetch_dashboard_data())
@@ -239,11 +253,12 @@ data = asyncio.run(fetch_dashboard_data())
 
 ```python
 import asyncio
+import os
 from imbrace import AsyncImbraceClient
 from imbrace.types.ai import CompletionInput, CompletionMessage
 
 async def stream_response():
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
         async for chunk in client.ai.stream(CompletionInput(
             model="gpt-4o",
             messages=[CompletionMessage(role="user", content="Explain async/await in Python.")],
@@ -260,18 +275,22 @@ asyncio.run(stream_response())
 
 ### 同步视图
 
+`get_client()` 定义在下文的设置部分。
+
 ```python
 # views.py
 from django.http import JsonResponse
-from imbrace import ImbraceClient, ApiError
+from imbrace import ApiError
+from utils.imbrace import get_client
+
+PAGE_SIZE = 20
 
 def contact_list(request):
-    with ImbraceClient() as client:
+    page = int(request.GET.get("page", 1))
+    with get_client() as client:
         try:
-            result = client.contacts.list({
-                "search": request.GET.get("search"),
-                "page": int(request.GET.get("page", 1)),
-            })
+            # 这里不做搜索：contacts.search() 调用的路由 channel-service 并不提供
+            result = client.contacts.list(limit=PAGE_SIZE, skip=(page - 1) * PAGE_SIZE)
             return JsonResponse(result)
         except ApiError as e:
             return JsonResponse({"error": str(e)}, status=e.status_code)
@@ -303,6 +322,7 @@ def get_client() -> ImbraceClient:
 
 ```python
 # tasks.py
+import os
 from celery import Celery
 from imbrace import ImbraceClient, NetworkError
 
@@ -311,8 +331,8 @@ app = Celery("tasks")
 @app.task(bind=True, max_retries=3)
 def sync_contacts(self):
     try:
-        with ImbraceClient() as client:
-            result = client.contacts.list({"limit": 100})
+        with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+            result = client.contacts.list(limit=100)
             for contact in result["data"]:
                 save_to_db(contact)
     except NetworkError as exc:
@@ -327,18 +347,17 @@ def sync_contacts(self):
 
 ## OTP 登录流程
 
-OTP 流程在两个 SDK 中概念相同：请求邮箱的 OTP，然后将其兑换为访问令牌。关于完整的凭证生命周期，请参见[认证 → OTP 登录流程](/zh-cn/sdk/authentication/#otp-login-flow)。
+OTP 流程在两个 SDK 中相同：为某个邮箱请求 OTP，用它登录（得到一个短期的 `login_acc_...` 令牌和用户的组织列表），然后调用 `selectOrganization`，将其兑换为绑定组织的 `acc_...` 令牌，之后的其他调用都使用该令牌。关于完整的凭证生命周期，请参见[认证 → OTP 登录流程](/sdk/authentication/#otp-login-flow)。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```tsx
 // components/LoginForm.tsx
 import { useState } from "react";
-import { ImbraceClient, AuthError } from "@imbrace/sdk";
+import { AuthError } from "@imbrace/sdk";
+import { client } from "@/lib/imbrace"; // React 部分中的单例
 
-const client = new ImbraceClient();
-
-export function LoginForm() {
+export function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<"email" | "otp">("email");
@@ -350,22 +369,25 @@ export function LoginForm() {
 
   async function verifyOtp() {
     try {
-      await client.loginWithOtp(email, otp);
-      window.location.href = "/dashboard";
+      const { organizations } = await client.loginWithOtp(email, otp);
+      const [org] = organizations as Array<{ organization_id: string }>; // 或让用户自行选择
+      await client.selectOrganization(org.organization_id);
+      // 令牌保存在这个客户端实例中：请在客户端内跳转（整页刷新会丢失令牌）
+      onLoggedIn();
     } catch (e) {
-      if (e instanceof AuthError) alert("无效的 OTP");
+      if (e instanceof AuthError) alert("Invalid OTP");
     }
   }
 
   return step === "email" ? (
     <div>
       <input value={email} onChange={(e) => setEmail(e.target.value)} />
-      <button onClick={requestOtp}>发送 OTP</button>
+      <button onClick={requestOtp}>Send OTP</button>
     </div>
   ) : (
     <div>
       <input value={otp} onChange={(e) => setOtp(e.target.value)} />
-      <button onClick={verifyOtp}>验证</button>
+      <button onClick={verifyOtp}>Verify</button>
     </div>
   );
 }
@@ -373,6 +395,7 @@ export function LoginForm() {
 </TabItem>
 <TabItem label="Python">
 ```python
+from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from imbrace import AsyncImbraceClient, AuthError
@@ -385,22 +408,26 @@ class OtpRequest(BaseModel):
 class OtpVerify(BaseModel):
     email: str
     otp: str
+    organization_id: Optional[str] = None  # 要登录的组织；默认使用第一个
 
+# 登录端点不需要凭证：用户此时还没有凭证。SDK 在构造时会发出
+# "no credentials provided" 警告；这里属于预期情况。
 @app.post("/auth/request-otp")
 async def request_otp(body: OtpRequest):
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(env="cloud") as client:
         await client.request_otp(body.email)
-    return {"message": "OTP 已发送"}
+    return {"message": "OTP sent"}
 
 @app.post("/auth/verify-otp")
 async def verify_otp(body: OtpVerify):
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(env="cloud") as client:
         try:
-            result = await client.login_with_otp(body.email, body.otp)
-            token = result.get("accessToken") or result.get("token")
-            return {"access_token": token}
+            res = await client.login_with_otp(body.email, body.otp)  # login_acc_ 令牌 + 组织列表
+            org_id = body.organization_id or res["organizations"][0]["organization_id"]
+            await client.select_organization(org_id)                  # 兑换为绑定组织的 acc_ 令牌
+            return {"access_token": client.token_manager.get_token(), "organization_id": org_id}
         except AuthError:
-            raise HTTPException(status_code=401, detail="无效的 OTP")
+            raise HTTPException(status_code=401, detail="Invalid OTP")
 ```
 </TabItem>
 </Tabs>

@@ -5,28 +5,30 @@ description: Kiến trúc và luồng xác thực của Imbrace CLI.
 
 import { Aside } from "@astrojs/starlight/components";
 
-Imbrace CLI (`@imbrace/cli`) là một công cụ dòng lệnh để tương tác với nền tảng Imbrace. Các lệnh gọi trực tiếp đến nền tảng Imbrace thông qua gói `@imbrace/sdk`. Nguồn: [imbrace-co/imbrace-cli](https://github.com/imbrace-co/imbrace-cli).
+Imbrace CLI (`@imbrace/cli`) là một công cụ dòng lệnh để tương tác với nền tảng Imbrace. Các lệnh gọi trực tiếp đến nền tảng Imbrace thông qua gói `@imbrace/sdk`. Gói: [@imbrace/cli trên npm](https://www.npmjs.com/package/@imbrace/cli) (kho mã nguồn là private).
 
-> **Phiên bản hiện tại:** `v0.8.2`
+> **Phiên bản hiện tại:** `0.10.1`
 
 ```
-imbrace (CLI) → https://app-gatewayv2.imbrace.co (Nền tảng Imbrace)
+imbrace (CLI) → https://app-gatewayv2.imbrace.co (iMBrace Cloud, the default `stable` environment)
 ```
 
-Ngoài các lệnh resource, CLI còn chạy được như một **MCP server** (`imbrace mcp`), mở toàn bộ API Imbrace thành tool cho AI agent — xem [Commands → MCP Server](/cli/commands/#mcp-server).
+`--env sandbox` hoặc `--env develop` chọn một môi trường iMBrace khác, còn `--base-url` trỏ CLI đến bất kỳ gateway nào khác (on-premise hoặc của khách hàng). CLI không có giá trị `cloud`: `stable` chính là iMBrace Cloud (`prodv2` là cùng một gateway).
+
+Ngoài các lệnh resource, CLI còn chạy được như một **MCP server** (`imbrace mcp`), mở API Imbrace thành tool cho AI agent — xem [Commands → MCP Server](/cli/commands/#mcp-server).
 
 ## Luồng xác thực
 
 CLI hỗ trợ hai phương thức xác thực:
 
-**1. API Key** (thông tin xác thực bắt đầu bằng `sk-` hoặc `api_`):
+**1. API Key** (thông tin xác thực bắt đầu bằng `api_` hoặc `sk-`):
 - Được truyền trực tiếp đến SDK: `new ImbraceClient({ apiKey: credential })`
-- Được lưu nguyên trạng trong cấu hình cục bộ
+- Được kiểm tra bằng một lời gọi (`client.boards.list()`), sau đó lưu nguyên trạng trong cấu hình cục bộ
 
-**2. Email + Mật khẩu** (trả về JWT token):
-- SDK: `client.login(email, password)` trả về danh sách tổ chức của user; CLI sau đó gọi `client.selectOrganization(orgId)` để lấy token gắn theo tổ chức
+**2. Email + Mật khẩu** (lưu một access token):
+- SDK: `client.login(email, password)` trả về danh sách tổ chức của user; CLI sau đó gọi `client.selectOrganization(orgId)` để lấy access token gắn theo tổ chức
 - Tài khoản nhiều tổ chức: truyền `--org-id` (một tổ chức thì tự chọn, nhiều tổ chức sẽ hỏi trong TTY)
-- JWT gắn theo tổ chức được lưu làm thông tin xác thực
+- Access token gắn theo tổ chức được lưu làm thông tin xác thực và được gửi dưới dạng `accessToken` ở các lời gọi sau
 
 ### Lưu trữ thông tin xác thực
 
@@ -42,10 +44,10 @@ Mỗi profile lưu:
 
 | Trường | Kiểu | Mô tả |
 |-------|------|-------------|
-| `credential` | string | API key hoặc JWT token |
+| `credential` | string | API key hoặc access token |
 | `method` | `"api-key"` \| `"password"` | Phương thức xác thực |
 | `email` | string? | Email (khi xác thực bằng mật khẩu) |
-| `env` | `"stable"` \| `"sandbox"` \| `"develop"` \| `"prodv2"`? | Preset môi trường SDK |
+| `env` | `"stable"` \| `"sandbox"` \| `"develop"` \| `"prodv2"`? | Preset môi trường SDK (không đặt = `stable`, iMBrace Cloud) |
 | `base_url` | string? | Ghi đè base URL của gateway |
 | `organization_id` | string? | ID tổ chức |
 | `timeout` | number? | Thời gian chờ request (ms) |
@@ -56,31 +58,36 @@ Thứ tự ưu tiên khi chọn profile: cờ `--profile` > biến môi trườn
 
 ### Tự động đăng nhập
 
-Các lệnh tài nguyên (ai-agent, data-board, document-ai, guardrail, orchestrator, workflow) kế thừa `BaseCommand`, lớp này gọi `ensureLoggedIn()` khi khởi tạo. Nếu không tìm thấy thông tin xác thực cho profile đã xác định, nó sẽ hỏi người dùng (ở chế độ tương tác) để chọn phương thức đăng nhập (API Key hoặc Email + Mật khẩu). Các lệnh xác thực và quản lý profile (`login`, `logout`, `whoami`, `docs`, `profile/*`) kế thừa trực tiếp `Command` và không tự động yêu cầu đăng nhập.
+Các lệnh tài nguyên (ai-agent, data-board, dataiq, document-ai, guardrail, orchestrator, workflow) kế thừa `BaseCommand`, lớp này gọi `ensureLoggedIn()` khi khởi tạo. Nếu không tìm thấy thông tin xác thực cho profile đã xác định, nó sẽ hỏi người dùng (ở chế độ tương tác) để chọn phương thức đăng nhập (API Key hoặc Email + Mật khẩu). Các lệnh còn lại (`login`, `logout`, `whoami`, `docs`, `update`, `mcp`, `profile/*`) kế thừa trực tiếp `Command` và không tự động yêu cầu đăng nhập; riêng `imbrace mcp` thoát kèm lỗi thay vì hỏi, vì stdout là kênh JSON-RPC của nó.
 
-Mọi lệnh đều chấp nhận cờ toàn cục `--profile` để chọn một profile cụ thể, ghi đè biến môi trường `IMBRACE_PROFILE` và thiết lập `active_profile`.
+Các lệnh tài nguyên, cùng với `login`, `logout`, `whoami` và `mcp`, chấp nhận cờ `--profile` để chọn một profile cụ thể, ghi đè biến môi trường `IMBRACE_PROFILE` và thiết lập `active_profile`. `docs`, `update` và các lệnh `profile` không nhận cờ này.
 
 <Aside type="tip">
-  Hầu hết các lệnh đều chấp nhận `--json` để xuất dữ liệu ở dạng máy đọc được (ngoại lệ: `login`, `logout`). Mọi lệnh đều chấp nhận `-h` / `--help` để xem hướng dẫn sử dụng.
+  Hầu hết các lệnh đều chấp nhận `--json` để xuất dữ liệu ở dạng máy đọc được (ngoại lệ: `login`, `logout`, `mcp`, `data-board export-csv`). Mọi lệnh đều chấp nhận `--help`; các lệnh tài nguyên và `mcp` còn chấp nhận `-h`.
 </Aside>
 
 ## Cấu trúc dự án
 
+Gói đã phát hành (`@imbrace/cli`, xây dựng bằng oclif) có 95 lệnh:
+
 ```
-imbrace-cli/
-└── cli/                     ← oclif CLI
-    └── src/
-        ├── base-command.ts       ← Tự động đăng nhập
-        ├── config.ts             ← Lưu trữ thông tin xác thực (conf)
-        └── commands/
-            ├── login.ts / logout.ts / whoami.ts / docs.ts
-            ├── profile/      (6 lệnh: create, delete, list, rename, show, use)
-            ├── data-board/    (8 lệnh)
-            ├── ai-agent/      (9 lệnh)
-            ├── document-ai/   (7 lệnh)
-            ├── orchestrator/  (4 lệnh)
-            ├── guardrail/     (5 lệnh)
-            └── workflow/      (32 lệnh)
+@imbrace/cli/
+├── bin/run.js                ← `imbrace` entry point
+├── llms.txt                  ← printed by `imbrace docs`
+└── dist/
+    ├── base-command.js       ← Auto-login
+    ├── config.js             ← Credential store (conf)
+    ├── lib/                  ← SDK helpers (ai-agent, dataiq, document-ai, workflow, MCP AI agent tools)
+    └── commands/
+        ├── login / logout / whoami / docs / update / mcp
+        ├── profile/       (6 commands: create, delete, list, rename, show, use)
+        ├── data-board/    (8 commands)
+        ├── dataiq/        (18 commands: health, boards, fields, items, sql, runs, sources)
+        ├── ai-agent/      (9 commands)
+        ├── document-ai/   (7 commands)
+        ├── orchestrator/  (4 commands)
+        ├── guardrail/     (5 commands)
+        └── workflow/      (32 commands, including conn, folder, mcp, node, piece)
 ```
 
 ## Kiến trúc Workflow Node

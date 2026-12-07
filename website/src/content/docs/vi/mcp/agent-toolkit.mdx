@@ -7,10 +7,13 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
 **iMBrace Agent Toolkit** là plugin chính thức của iMBrace cho các AI coding agent. Cài một lần, agent của bạn sẽ biết cách xây dựng trên iMBrace: SDK TypeScript/Python, [MCP server](/mcp/overview/) được host sẵn, CLI, AI agent, workflow, knowledge hub và board CRM.
 
-Plugin có tên **iMBrace Developer**, gồm hai dạng:
+Plugin có tên **iMBrace Developer** (phiên bản hiện tại `0.3.5`), được đóng thành ba gói:
 
 - **Claude Code** — sáu skill **cùng với** MCP server iMBrace được host sẵn, nên agent còn có thể đọc (và, nếu bạn cho phép, thay đổi) dữ liệu iMBrace của bạn.
-- **ChatGPT và Codex** — cùng sáu skill đó, dưới dạng plugin chỉ có skill. Nó chỉ chứa hướng dẫn; không gọi dịch vụ nào và không giữ credential nào. Nếu muốn có tool, hãy tự kết nối MCP server ([Các MCP client khác](#other-mcp-clients)).
+- **Codex** — cùng sáu skill đó, dưới dạng plugin chỉ có skill. Nó chỉ chứa hướng dẫn; không gọi dịch vụ nào và không giữ credential nào. Nếu muốn có tool, hãy tự kết nối MCP server ([Các MCP client khác](#other-mcp-clients)).
+- **ChatGPT** — một gói tên **iMBrace** kết nối ChatGPT với MCP server production qua đăng nhập OAuth, và kèm theo cùng các skill đó.
+
+Các gói Codex và ChatGPT chưa có trong thư mục plugin của OpenAI ([xem bên dưới](#chatgpt-and-codex)).
 
 Mã nguồn và báo lỗi: [github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit) (MIT).
 
@@ -23,9 +26,11 @@ Mã nguồn và báo lỗi: [github.com/imbrace-co/imbrace-agent-toolkit](https:
 | `imbrace-mcp` | Kết nối MCP server được host sẵn trong mọi client; đăng nhập OAuth, API key làm phương án dự phòng |
 | `imbrace-cli` | Cài đặt, đăng nhập và viết script với CLI `imbrace`; chạy `imbrace mcp` trên máy |
 | `imbrace-build-agents-workflows` | AI agent + chat streaming, workflow, knowledge hub, board CRM từ đầu đến cuối |
-| `imbrace-vibe-code` | Xây dựng, deploy và host một ứng dụng hoàn chỉnh trên iMBrace (theo [`/skill.md`](https://engineer.imbrace.co/skill.md)) |
+| `imbrace-vibe-code` | Xây dựng, deploy và host một ứng dụng hoàn chỉnh trên iMBrace bằng CLI [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) |
 
 Skill tự được nạp khi yêu cầu của bạn khớp. Mở một phiên mới và hỏi, ví dụ: *"Help me get started with iMBrace"*.
+
+Skill `imbrace-vibe-code` chỉ giữ lại các quy tắc đúng với mọi phiên bản CLI (đăng nhập qua trình duyệt, không bao giờ tự chọn iMBrace hay tự phê duyệt trên dashboard thay bạn, URL tương đối, các hợp đồng Hono và function, dữ liệu nằm trên board, giới hạn runtime, kiểm tra các URL đã deploy). Lệnh và các bước đến từ CLI đã cài: `--help` của nó, hướng dẫn bên trong gói npm và các file dự án do `create` tạo ra. Agent hỏi trước khi cài `imbrace-vibe-code`, và không tải hướng dẫn từ web về để làm theo. App được phục vụ tại `<dashboard host>/<org>/<app>/`.
 
 ## Cài đặt trong Claude Code
 
@@ -74,14 +79,17 @@ Sau đó `/mcp` → từng server → **Authenticate**. Với gateway chưa có 
 
 ## ChatGPT và Codex
 
-Cùng các skill này sẽ được phát hành trong thư mục plugin của OpenAI với tên **iMBrace Developer**; link sẽ được thêm vào README của toolkit khi phát hành. Gói này chỉ có skill: để Codex dùng được cả tool iMBrace, hãy thêm MCP server vào Codex như hướng dẫn ở [Các MCP client khác](#other-mcp-clients).
+Có hai gói được đóng cho thư mục plugin của OpenAI; chưa gói nào được niêm yết, và link sẽ được thêm vào README của toolkit khi phát hành:
+
+- **iMBrace Developer** (Codex) — chỉ có skill. Để Codex dùng được cả tool iMBrace, hãy thêm MCP server vào Codex như hướng dẫn ở [Các MCP client khác](#other-mcp-clients).
+- **iMBrace** (ChatGPT) — MCP server production (`https://app-gatewayv2.imbrace.co/mcp`) với đăng nhập OAuth và bộ chọn tổ chức, cùng các skill đó.
 
 ## Kết nối MCP server
 
 Có hai cách đăng nhập, mỗi kết nối dùng một cách: **OAuth** (đăng nhập trên trình duyệt, không phải sao chép gì) và **API key** (`api_...`).
 
 <Aside type="note" title="OAuth có ở đâu">
-Production đã có đăng nhập OAuth. Gateway sandbox và on-premise có thể chưa có; khi đó hãy dùng **API key** ([bên dưới](#api-key-instead)). Skill hoạt động với cả hai cách.
+Production và sandbox đã có đăng nhập OAuth. Gateway on-premise có thể chưa có; khi đó hãy dùng **API key** ([bên dưới](#api-key-instead)). Skill hoạt động với cả hai cách.
 
 Để kiểm tra một gateway: `GET <gateway>/.well-known/oauth-protected-resource/mcp` trả về JSON khi OAuth đã bật và 404 khi chưa bật.
 </Aside>
@@ -116,7 +124,7 @@ Trên gateway đã bật OAuth:
 
 ### Dùng API key thay thế
 
-Dùng API key khi gateway chưa bật OAuth, cho CI và máy không có giao diện, và cho client không hỗ trợ OAuth. Tạo key của tổ chức (`api_...`) trong iMBrace Portal tại **GovernCore → Generate External Token** (xem [Lấy API Key](/guides/api-key/)), rồi tự đặt nó vào biến môi trường — đừng bao giờ dán key vào khung chat hay commit nó.
+Dùng API key khi gateway chưa bật OAuth, cho CI và máy không có giao diện, và cho client không hỗ trợ OAuth. Tạo key của tổ chức (`api_...`) trong dashboard iMBrace tại **GovernCore → Generate External Token** (xem [Lấy API Key](/guides/api-key/)), trong cùng môi trường với gateway bạn kết nối tới, rồi tự đặt nó vào biến môi trường — đừng bao giờ dán key vào khung chat hay commit nó.
 
 Trong Claude Code, thêm server bằng key, và tắt server `imbrace` của plugin (hoặc tắt plugin) nếu không muốn có hai mục:
 

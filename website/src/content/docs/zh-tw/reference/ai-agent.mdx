@@ -1,13 +1,17 @@
 ---
 title: AI 代理
-description: client.aiAgent / client.ai_agent 的結構與方法參考 — 聊天、嵌入、parquet 與分散式追蹤。
+description: client.aiAgent / client.ai_agent 的結構與方法參考 — 聊天串流、聊天記錄、parquet 與分散式追蹤。
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.aiAgent` (TypeScript) / `client.ai_agent` (Python) 提供聊天串流、嵌入管理、parquet 生成與 AI 代理的分散式追蹤。
+`client.aiAgent`（TypeScript）/ `client.ai_agent`（Python）為 AI 代理提供聊天串流、聊天記錄、parquet 生成與分散式追蹤。知識庫檔案已不再由此處理：請使用 `client.ai` 上的 RAG 檔案方法（請參閱[已停用的嵌入方法](#retired-embedding-methods)）。
 
 如需逐步指南，請參閱 [SDK 指南中的 AI Agent](/sdk/ai-agent/)。
+
+:::note
+除非 body 已設定 `organization_id`，否則 `streamChat` / `stream_chat` 與 `streamSubAgentChat` / `stream_sub_agent_chat` 會把用戶端的組織作為 `organization_id` 送出，因此使用這些方法時，請以 `organizationId`（Python 為 `organization_id`）建立用戶端。
+:::
 
 ---
 
@@ -15,19 +19,20 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 ### StreamChatBody
 
-初始化串流聊天會話的參數。
+初始化串流聊天工作階段的參數。
 
 | 欄位 | 類型 | 必填 | 說明 |
 |-------|------|----------|------|
 | `assistant_id` | string | ✓ | 要聊天的 AI 代理 ID |
 | `messages` | array | ✓ | 對話歷史記錄（role + content 成對） |
-| `id` | string | | 要繼續的現有聊天會話 ID |
+| `id` | string | | 要繼續的聊天工作階段 ID。預設為新的 UUID |
 | `model_id` | string | | 覆寫代理的預設 LLM 模型 |
 | `provider_id` | string | | 覆寫代理的預設 LLM 提供者 |
-| `user_id` | string | | 外部使用者識別碼 |
+| `user_id` | string | | 聊天使用者 ID。省略時，SDK 會先查詢呼叫者的聊天使用者（`POST /chat-client/auth/user`） |
+| `organization_id` | string | | 預設為用戶端的組織 |
 
 :::note
-回應格式取決於**代理**的 `streaming` 欄位（在建立時透過 `createAiAgent` 設定），而非此 body 中的任何內容。以 `streaming: true` 建立的代理會回傳 `Content-Type: text/event-stream`（SSE — 可由 `streamChatText` / `stream_chat_text` 解析）。`streaming: false` 的代理（新建立代理的預設值）會回傳 `Content-Type: text/plain`，完整回覆為單一字串。
+回應格式取決於**代理**的 `streaming` 欄位（在以 `client.chatAi.createAiAgent` / `client.chat_ai.create_ai_agent` 建立代理時設定），而非此 body 中的任何內容。以 `streaming: true` 建立的代理會回傳 `Content-Type: text/event-stream`（SSE — 可由 `streamChatText` / `stream_chat_text` 解析）。`streaming: false` 的代理（新建立代理的預設值）會回傳 `Content-Type: text/plain`，完整回覆為單一字串。
 :::
 
 ### StreamSubAgentChatBody
@@ -35,44 +40,75 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | 欄位 | 類型 | 必填 | 說明 |
 |-------|------|----------|------|
 | `assistant_id` | string | ✓ | AI 代理 ID |
-| `session_id` | string | ✓ | 父會話 ID |
-| `chat_id` | string | ✓ | 會話中的聊天 ID |
+| `session_id` | string | ✓ | 父工作階段 ID |
+| `chat_id` | string | ✓ | 工作階段中的聊天 ID |
 | `messages` | array | ✓ | 對話訊息 |
+| `organization_id` | string | | 預設為用戶端的組織 |
 
 ---
 
 ## 方法
 
+### 聊天
+
 | 方法 | TypeScript | Python | 說明 |
 |--------|-----------|--------|------|
-| 串流聊天 | `streamChat` | `stream_chat` | 與 AI 代理開始串流聊天會話 — 傳回原始 `Response` |
+| 串流聊天 | `streamChat` | `stream_chat` | 與 AI 代理開始一輪聊天 — 傳回原始回應（`Response` / `httpx.Response`） |
 | 串流聊天（解析後文字） | `streamChatText` | `stream_chat_text` | 包裝 `streamChat`，並逐一產出從 SSE 事件串流解析出的純文字片段（需要代理設定 `streaming: true`） |
-| 串流子代理聊天 | `streamSubAgentChat` | `stream_sub_agent_chat` | 在子代理會話範圍內進行串流聊天 |
+| 串流子代理聊天 | `streamSubAgentChat` | `stream_sub_agent_chat` | 在子代理工作階段範圍內進行串流聊天 |
 | 取得子代理歷史 | `getSubAgentHistory` | `get_sub_agent_history` | 擷取子代理聊天的訊息歷史 |
-| 列出聊天 | `listChats` | `list_chats` | 列出組織的聊天會話 |
-| 取得聊天 | `getChat` | `get_chat` | 取得單一聊天會話 |
-| 刪除聊天 | `deleteChat` | `delete_chat` | 刪除聊天會話 |
-| 提示建議 | `getAgentPromptSuggestion` | `get_agent_prompt_suggestion` | 取得代理的建議提示 |
-| 分類檔案 | `classifyFile` | `classify_file` | 將檔案分類至類別 |
+| 提示建議 | `getAgentPromptSuggestion` | `get_agent_prompt_suggestion` | 取得代理（`assistantId`）的建議提示 |
+
+### 聊天記錄
+
+這些方法讀取 chat-client 儲存區（`/chat-client/chats`）。
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
+| 列出聊天 | `listChats` | `list_chats` | 列出聊天；`organization_id` 預設為用戶端的組織，`user_id` 會被忽略 |
+| 取得聊天 | `getChat` | `get_chat` | 取得單一聊天（第二個引數 `includeMessages` 會被忽略） |
+| 刪除聊天 | `deleteChat` | `delete_chat` | 刪除聊天 |
+| 列出 / 刪除所有用戶端聊天 | `listClientChats` / `deleteAllClientChats` | `list_client_chats` / `delete_all_client_chats` | 分頁清單（`limit`、`starting_after`、`ending_before`）；刪除組織的所有聊天 |
+| 建立 / 取得 / 更新 / 刪除用戶端聊天 | `createClientChat` / `getClientChat` / `updateClientChat` / `deleteClientChat` | `create_client_chat` / `get_client_chat` / `update_client_chat` / `delete_client_chat` | 管理單一聊天紀錄 |
+| 聊天狀態串流 | `streamClientChatStatus` | `stream_client_chat_status` | 包含聊天狀態的原始 SSE 回應 |
+| 產生標題 | `generateClientChatTitle` | `generate_client_chat_title` | 請伺服器為聊天命名標題 |
+| 訊息 | `persistClientMessage` / `listClientMessages` / `deleteTrailingMessages` | `persist_client_message` / `list_client_messages` / `delete_trailing_messages` | 儲存、列出或截除聊天訊息 |
+| 投票 | `getVotes` / `updateVote` | `get_votes` / `update_vote` | 訊息回饋 |
+| 文件 | `createDocument` / `getDocument` / `getDocumentLatest` / `getDocumentLatestByKind` / `getDocumentPublic` / `getDocumentSuggestions` / `deleteDocument` | `create_document` / `get_document` / `get_document_latest` / `get_document_latest_by_kind` / `get_document_public` / `get_document_suggestions` / `delete_document` | 在聊天中建立的文件 |
+| Chat-client 認證 | `verifyChatClientCredentials` / `registerChatClient` / `getChatClientUser` | `verify_chat_client_credentials` / `register_chat_client` / `get_chat_client_user` | Chat-client 使用者帳號 |
+
+### 資料、parquet 與追蹤
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
 | 建議欄位類型 | `suggestFieldTypes` | `suggest_field_types` | 從範例文件建議 JSON 結構 |
-| 處理嵌入 | `processEmbedding` | `process_embedding` | 將檔案嵌入知識庫 |
-| 列出嵌入檔案 | `listEmbeddingFiles` | `list_embedding_files` | 列出所有已嵌入的檔案 |
-| 取得嵌入檔案 | `getEmbeddingFile` | `get_embedding_file` | 取得單一已嵌入的檔案 |
-| 預覽嵌入檔案 | `previewEmbeddingFile` | `preview_embedding_file` | 預覽已嵌入的內容 |
-| 更新嵌入狀態 | `updateEmbeddingFileStatus` | `update_embedding_file_status` | 更新檔案嵌入狀態 |
-| 刪除嵌入檔案 | `deleteEmbeddingFile` | `delete_embedding_file` | 從知識庫移除檔案 |
 | 產生 parquet | `generateParquet` | `generate_parquet` | 將資料陣列轉換為 parquet 檔案 |
 | 列出 parquet 檔案 | `listParquetFiles` | `list_parquet_files` | 列出已生成的 parquet 檔案 |
 | 刪除 parquet 檔案 | `deleteParquetFile` | `delete_parquet_file` | 依名稱刪除 parquet 檔案 |
 | 取得追蹤清單 | `getTraces` | `get_traces` | 查詢分散式追蹤 |
 | 取得追蹤 | `getTrace` | `get_trace` | 依 ID 取得單一追蹤 |
 | 取得追蹤服務 | `getTraceServices` | `get_trace_services` | 列出發出追蹤的服務 |
+| 追蹤標籤 | `getTraceTags` / `getTraceTagValues` | `get_trace_tags` / `get_trace_tag_values` | 列出標籤名稱，或某個標籤的值 |
+| TraceQL 搜尋 | `searchTraceQL` | `search_traceql`（別名 `search_trace_ql`） | 執行 TraceQL 查詢 |
+
+### 系統與管理指南
+
+| 方法 | TypeScript | Python | 說明 |
+|--------|-----------|--------|------|
+| 設定 / 健康狀態 / 版本 | `getConfig` / `getHealth` / `getVersion` | `get_config` / `get_health` / `get_version` | 服務資訊；`getHealth(true)` 會傳回詳細檢查結果 |
+| 管理指南 | `listAdminGuides` / `getAdminGuide` | `list_admin_guides` / `get_admin_guide` | 列出指南，或下載其中一份（原始 PDF 回應） |
+
+### 已停用
+
+`processEmbedding`、`listEmbeddingFiles`、`getEmbeddingFile`、`previewEmbeddingFile`、`updateEmbeddingFileStatus`、`deleteEmbeddingFile` 與 `classifyFile`（Python：`process_embedding`、`list_embedding_files`、`get_embedding_file`、`preview_embedding_file`、`update_embedding_file_status`、`delete_embedding_file`、`classify_file`）仍然存在，但由於 ai-agent 的嵌入路由已被移除，它們會在不發出請求的情況下擲出 `ImbraceError`。請參閱[已停用的嵌入方法](#retired-embedding-methods)。
 
 ---
 
 ## streamChat / stream_chat
 
-傳回原始 HTTP `Response`。其 body 為 `text/event-stream`（當代理設定 `streaming: true` 時）或 `text/plain`（當 `streaming: false` 時）。SSE 的情況建議改用下方的 `streamChatText` 輔助方法 — 它會替你完成解析。
+傳回原始 HTTP 回應。其 body 為 `text/event-stream`（當代理設定 `streaming: true` 時）或 `text/plain`（當 `streaming: false` 時）。SSE 的情況建議改用下方的 `streamChatText` 輔助方法 — 它會替你完成解析。
+
+在 TypeScript 中，將 `{ signal }` 作為第二個引數傳入即可取消一輪對話：中止時會關閉串流，並要求伺服器停止代理的執行。在 Python 中，`stream_chat` 傳回的 `httpx.Response` 其 body 已被完整讀取，因此要等回覆結束後才能取得各行內容（以及 `stream_chat_text` 的片段）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -146,7 +182,7 @@ for chunk in client.ai_agent.stream_chat_text({
 
 ## streamSubAgentChat / stream_sub_agent_chat
 
-在父會話內，進行限定於子代理範圍的串流聊天。
+在父工作階段內，進行限定於子代理範圍的串流聊天。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -178,21 +214,15 @@ response = client.ai_agent.stream_sub_agent_chat({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const { data: chats } = await client.aiAgent.listChats({
-  organization_id: "org_id",
-  user_id: "user_123",
-  limit: 20,
-});
+// organization_id 預設為用戶端的組織
+const { chats, hasMore } = await client.aiAgent.listChats({ limit: 20 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-result = client.ai_agent.list_chats(
-    organization_id="org_id",
-    user_id="user_123",
-    limit=20,
-)
-chats = result.get("data", [])
+# organization_id 預設為用戶端的組織
+result = client.ai_agent.list_chats(limit=20)
+chats = result.get("chats", [])
 ```
 </TabItem>
 </Tabs>
@@ -222,49 +252,17 @@ history = client.ai_agent.get_sub_agent_history(
 
 ---
 
-## processEmbedding / process_embedding
+## 已停用的嵌入方法
 
-將檔案嵌入代理的知識庫。
+ai-agent 服務已不再提供嵌入路由，因此 `client.aiAgent` / `client.ai_agent` 上的嵌入與檔案分類方法會在不發送請求的情況下擲出 `ImbraceError`（「…is no longer available…」）。請改用 `client.ai` 管理知識庫（RAG）檔案：
 
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.processEmbedding({
-  fileId: "file_id",
-  options: { chunk_size: 512 },
-});
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.process_embedding(
-    file_id="file_id",
-    options={"chunk_size": 512},
-)
-```
-</TabItem>
-</Tabs>
-
----
-
-## classifyFile / classify_file
-
-根據檔案內容將其分類至預定義類別。
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.classifyFile({ fileId: "file_id" });
-console.log(result.category);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.classify_file(file_id="file_id")
-print(result.get("category"))
-```
-</TabItem>
-</Tabs>
+| 已停用 | 改用（TypeScript / Python） |
+|---------|-----------------------------------|
+| `processEmbedding` / `process_embedding` | `client.ai.uploadRagFile(formData)` / `client.ai.upload_rag_file(files=...)` |
+| `listEmbeddingFiles` / `list_embedding_files` | `client.ai.listRagFiles()` / `client.ai.list_rag_files()` |
+| `getEmbeddingFile` / `get_embedding_file` | `client.ai.getRagFile(fileId)` / `client.ai.get_rag_file(file_id)` |
+| `deleteEmbeddingFile` / `delete_embedding_file` | `client.ai.deleteRagFile(fileId)` / `client.ai.delete_rag_file(file_id)` |
+| `previewEmbeddingFile`、`updateEmbeddingFileStatus`、`classifyFile`（以及對應的 Python 方法） | 無替代方法 |
 
 ---
 
@@ -287,48 +285,6 @@ schema = client.ai_agent.suggest_field_types(
     file_urls=["https://example.com/invoice.pdf"],
 )
 print(schema)
-```
-</TabItem>
-</Tabs>
-
----
-
-## previewEmbeddingFile / preview_embedding_file
-
-在處理前預覽已嵌入檔案的內容。
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const preview = await client.aiAgent.previewEmbeddingFile({ fileId: "file_id" });
-console.log(preview);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-preview = client.ai_agent.preview_embedding_file(file_id="file_id")
-print(preview)
-```
-</TabItem>
-</Tabs>
-
----
-
-## updateEmbeddingFileStatus / update_embedding_file_status
-
-更新嵌入檔案的處理狀態。
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.updateEmbeddingFileStatus("file_id", "completed");
-console.log(result);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.update_embedding_file_status("file_id", "completed")
-print(result)
 ```
 </TabItem>
 </Tabs>

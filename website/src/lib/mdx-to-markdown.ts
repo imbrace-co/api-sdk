@@ -43,11 +43,19 @@ const text = (value: string): PhrasingContent => ({ type: 'text', value })
 const strong = (value: string): PhrasingContent => ({ type: 'strong', children: [text(value)] })
 const paragraph = (children: PhrasingContent[]): RootContent => ({ type: 'paragraph', children })
 
-/** `/sdk/overview/#x` -> `/sdk/overview.md#x`; `sdk/overview/` (relative, as on the home page) -> `/sdk/overview.md`. */
-export function toMarkdownHref(href: string): string {
+// Same rule as rehypeLocalizeLinks in astro.config.mjs: a translated page's
+// root-relative link into a docs section stays in the page's locale.
+const DOC_SECTIONS = ['learn', 'getting-started', 'install', 'mcp', 'cli', 'sdk', 'reference', 'guides']
+
+/**
+ * `/sdk/overview/#x` -> `/sdk/overview.md#x`; `sdk/overview/` (relative, as on the home page) -> `/sdk/overview.md`.
+ * With a `locale`, `/sdk/overview/` -> `/<locale>/sdk/overview.md`.
+ */
+export function toMarkdownHref(href: string, locale?: string): string {
   if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('//')) return href
   const [pathPart, hash] = href.split('#', 2)
   let path = pathPart.startsWith('/') ? pathPart : `/${pathPart}`
+  if (locale && DOC_SECTIONS.includes(path.split(/[/?]/)[1])) path = `/${locale}${path}`
   // Files (images, downloads, .md, .txt) keep their address.
   if (/\.[a-z0-9]+$/i.test(path)) return href.startsWith('/') ? href : path + (hash ? `#${hash}` : '')
   path = path.replace(/\/+$/, '')
@@ -58,7 +66,7 @@ export function toMarkdownHref(href: string): string {
 }
 
 /** Replace a JSX element with the Markdown nodes that carry the same content. */
-function convertElement(node: JsxNode): RootContent[] {
+function convertElement(node: JsxNode, locale?: string): RootContent[] {
   const a = attrs(node)
   const kids = node.children
   switch (node.name) {
@@ -69,7 +77,7 @@ function convertElement(node: JsxNode): RootContent[] {
     case 'LinkCard':
       return [
         paragraph([
-          { type: 'link', url: toMarkdownHref(a.href ?? ''), children: [text(a.title ?? a.href ?? '')] } as Link,
+          { type: 'link', url: toMarkdownHref(a.href ?? '', locale), children: [text(a.title ?? a.href ?? '')] } as Link,
           ...(a.description ? [text(` — ${a.description}`)] : []),
         ]),
       ]
@@ -98,18 +106,18 @@ function convertElement(node: JsxNode): RootContent[] {
   }
 }
 
-function transform(children: RootContent[]): RootContent[] {
+function transform(children: RootContent[], locale?: string): RootContent[] {
   const out: RootContent[] = []
   for (const child of children) {
     const t = child.type as string
     if (t === 'mdxjsEsm' || t === 'mdxFlowExpression' || t === 'mdxTextExpression') continue
     if (t === 'mdxJsxFlowElement' || t === 'mdxJsxTextElement') {
-      out.push(...transform(convertElement(child as unknown as JsxNode)))
+      out.push(...transform(convertElement(child as unknown as JsxNode, locale), locale))
       continue
     }
-    if (child.type === 'link') child.url = toMarkdownHref(child.url)
+    if (child.type === 'link') child.url = toMarkdownHref(child.url, locale)
     if ('children' in child && Array.isArray(child.children)) {
-      ;(child as { children: RootContent[] }).children = transform(child.children as RootContent[])
+      ;(child as { children: RootContent[] }).children = transform(child.children as RootContent[], locale)
     }
     out.push(child)
   }
@@ -119,9 +127,9 @@ function transform(children: RootContent[]): RootContent[] {
 const parser = unified().use(remarkParse).use(remarkMdx).use(remarkGfm)
 const printer = unified().use(remarkGfm).use(remarkStringify, { bullet: '-', fences: true, rule: '-' })
 
-export function mdxToMarkdown(body: string, title: string, description?: string): string {
+export function mdxToMarkdown(body: string, title: string, description?: string, locale?: string): string {
   const tree = parser.parse(body) as Root
-  tree.children = transform(tree.children)
+  tree.children = transform(tree.children, locale)
   const header = `# ${title}\n\n${description ? `> ${description}\n\n` : ''}`
   return header + printer.stringify(tree as any)
 }

@@ -9,6 +9,7 @@ import type { APIRoute, GetStaticPaths } from 'astro'
 import { getCollection, type CollectionEntry } from 'astro:content'
 import { mdxToMarkdown } from '../lib/mdx-to-markdown'
 
+const LOCALES = ['vi', 'zh-cn', 'zh-tw']
 const isLearn = (slug: string) => /^(?:[a-z]{2}(?:-[a-z]{2})?\/)?learn(?:\/|$)/.test(slug)
 
 export const getStaticPaths: GetStaticPaths = async () => {
@@ -22,6 +23,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
 
 export const GET: APIRoute = ({ props }) => {
   const { entry } = props as { entry: CollectionEntry<'docs'> }
-  const markdown = mdxToMarkdown(entry.body, entry.data.title, entry.data.description)
+  const locale = LOCALES.find((l) => entry.slug === l || entry.slug.startsWith(`${l}/`))
+  const markdown = mdxToMarkdown(entry.body, entry.data.title, entry.data.description, locale)
   return new Response(markdown, { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } })
 }

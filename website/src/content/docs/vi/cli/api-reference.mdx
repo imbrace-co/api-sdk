@@ -16,27 +16,45 @@ CLI giao tiếp với nền tảng Imbrace trực tiếp thông qua `@imbrace/sd
 | `data-board list` | `client.boards.list()` |
 | `data-board create` | `client.boards.create(body)` |
 | `data-board create-field <boardId>` | `client.boards.createField(boardId, body)` |
-| `data-board create-item <boardId>` | `client.boards.createItem(boardId, body)` |
-| `data-board list-items` | `client.boards.listItems(boardId, params)` hoặc `client.boards.search(boardId, { q })` |
-| `data-board update-item <boardId> <itemId>` | `client.boards.updateItem(boardId, itemId, body)` |
+| `data-board create-item <boardId>` | `client.boards.createItem(boardId, body)` (chế độ tương tác đọc các trường bằng `client.boards.get(boardId)`) |
+| `data-board list-items` | `client.boards.listItems(boardId, params)` hoặc `client.boards.search(boardId, { q, limit })` |
+| `data-board update-item <boardId> <itemId>` | `client.boards.updateItem(boardId, itemId, body)` (chế độ tương tác đọc các trường bằng `client.boards.get(boardId)`) |
 | `data-board delete-item <boardId> <itemId>` | `client.boards.deleteItem(boardId, itemId)` |
 | `data-board export-csv` | `client.boards.exportCsv(boardId)` |
 
 ---
 
-## AI Agent — `client.agent`, `client.chatAi`, `client.ai`, `client.boards`
-
-Hầu hết các lệnh AI Agent dùng resource `client.agent` (quản lý use-case). Lệnh cập nhật dùng thêm `client.chatAi`.
+## DataIQ v2 — `client.dataiq`
 
 | Lệnh CLI | Phương thức SDK |
 |---|---|
-| `ai-agent list` | `client.agent.list()` |
-| `ai-agent get <id>` | `client.agent.get(id)` |
+| `dataiq health` | `client.dataiq.health()` + `client.dataiq.routing()` |
+| `dataiq boards list` / `get` / `create` / `delete` | `client.dataiq.boards.list()` / `.get()` / `.create()` / `.delete()` |
+| `dataiq fields add <boardId>` | `client.dataiq.fields.add(...)` |
+| `dataiq items list <boardId>` | `client.dataiq.items.list(...)` (+ `client.dataiq.boards.get()` để xác định tên trường) |
+| `dataiq items query <boardId>` | `client.dataiq.items.query(...)` (+ `client.dataiq.boards.get()`) |
+| `dataiq items create` / `update` | `client.dataiq.items.create(...)` / `.update(...)` (+ `client.dataiq.boards.get()`) |
+| `dataiq items delete` | `client.dataiq.items.delete(...)`, hoặc `client.dataiq.items.deleteMany(...)` cho nhiều ID |
+| `dataiq sql schema` | `client.dataiq.sql.schema(...)`, hoặc `client.dataiq.sql.boardSchema(...)` khi có `--board-id` |
+| `dataiq sql run` | `client.dataiq.sql.run(...)`, hoặc `client.dataiq.sql.runOnBoard(...)` khi có `--board-id` |
+| `dataiq runs list` / `values` / `confirm` / `reject` | `client.dataiq.runs.list()` / `.values()` / `.confirm()` / `.reject()` |
+| `dataiq sources list` | `client.dataiq.sources.list(...)` |
+
+---
+
+## AI Agent — `client.agent`, `client.chatAi`, `client.ai`, `client.boards`
+
+Các lệnh AI Agent dùng resource `client.agent` (use case: thẻ của agent và assistant của nó). Lệnh cập nhật còn đọc và ghi assistant thông qua `client.chatAi`.
+
+| Lệnh CLI | Phương thức SDK |
+|---|---|
+| `ai-agent list` | `client.agent.listUseCases()` |
+| `ai-agent get <id>` | `client.agent.getUseCase(id)` |
 | `ai-agent create` | `client.agent.createUseCase(body)` |
-| `ai-agent update <id>` | `client.agent.updateUseCase(id, body)` + `client.chatAi.updateAiAgent(assistantId, body)` |
-| `ai-agent delete <id>` | `client.agent.delete(id)` |
-| `ai-agent list-providers` | `client.ai.listProviders()` |
-| `ai-agent list-models --provider-id <id>` | `client.ai.listProviders()` (được lọc trong bộ nhớ) |
+| `ai-agent update <id>` | `client.agent.getUseCase(id)` + `client.chatAi.getAiAgent(assistantId)` + `client.chatAi.updateAiAgent(assistantId, body)` + `client.agent.updateUseCase(id, body)` |
+| `ai-agent delete <id>` | `client.agent.deleteUseCase(id)` |
+| `ai-agent list-providers` | `client.ai.listProviders({ includeSystem: false })` + `client.ai.getLlmModels()` (dòng `system`) |
+| `ai-agent list-models --provider-id <id>` | `client.ai.getLlmModels()` cho `system`, ngược lại là `client.ai.listProviders()` (được lọc trong bộ nhớ) |
 | `ai-agent list-folders` | `client.boards.searchFolders(query)` |
 | `ai-agent list-files --folder-id <id>` | `client.boards.searchFiles({ folderId })` |
 
@@ -62,10 +80,10 @@ Orchestrator là một AI Agent đặc biệt với `agent_type: "team_lead"`. D
 
 | Lệnh CLI | Phương thức SDK |
 |---|---|
-| `orchestrator list` | `client.agent.list()` |
-| `orchestrator get <id>` | `client.agent.get(id)` |
-| `orchestrator create` | `client.agent.createUseCase(body)` + `client.chatAi.updateAiAgent(assistantId, body)` |
-| `orchestrator delete <id>` | `client.agent.delete(id)` |
+| `orchestrator list` | `client.agent.listUseCases()` (lọc theo `agent_type: "team_lead"`) |
+| `orchestrator get <id>` | `client.agent.getUseCase(id)` + `client.chatAi.getAiAgent(assistantId)` |
+| `orchestrator create` | `client.agent.createUseCase(body)` + `client.chatAi.getAiAgent(assistantId)` + `client.chatAi.updateAiAgent(assistantId, body)` |
+| `orchestrator delete <id>` | `client.agent.deleteUseCase(id)` |
 
 ---
 
@@ -76,7 +94,7 @@ Orchestrator là một AI Agent đặc biệt với `agent_type: "team_lead"`. D
 | `guardrail list` | `client.ai.listGuardrails()` |
 | `guardrail get <id>` | `client.ai.getGuardrail(id)` |
 | `guardrail create` | `client.ai.createGuardrail(body)` (+ `client.account.getAccount()` để xác định ID tổ chức) |
-| `guardrail update <id>` | `client.ai.updateGuardrail(id, body)` |
+| `guardrail update <id>` | `client.ai.getGuardrail(id)` + `client.ai.updateGuardrail(id, body)` (được gộp, vì `PUT` ở backend thay thế toàn bộ guardrail) |
 | `guardrail delete <id>` | `client.ai.deleteGuardrail(id)` |
 
 ---
@@ -87,7 +105,7 @@ Orchestrator là một AI Agent đặc biệt với `agent_type: "team_lead"`. D
 |---|---|
 | `workflow list` | `client.workflows.listFlows(params)` |
 | `workflow get <id>` | `client.workflows.getFlow(id)` |
-| `workflow create` | `client.workflows.createFlow(body)` |
+| `workflow create` | `client.workflows.createFlow(body)` (+ `client.workflows.resolveProjectId()` khi không có `--project-id`) |
 | `workflow delete <id>` | `client.workflows.deleteFlow(id)` |
 | `workflow move <id>` | `client.workflows.applyFlowOperation(id, CHANGE_FOLDER)` |
 | `workflow publish <id>` | `client.workflows.applyFlowOperation(id, LOCK_AND_PUBLISH)` |
@@ -97,19 +115,19 @@ Orchestrator là một AI Agent đặc biệt với `agent_type: "team_lead"`. D
 | `workflow runs` | `client.workflows.listRuns()` |
 | `workflow run-detail <runId>` | `client.workflows.getRun(runId)` |
 | `workflow node list <id>` | `client.workflows.getFlow(id)` (đã phân tích) |
-| `workflow node add <id>` | `client.workflows.applyFlowOperation(id, ADD_ACTION / UPDATE_TRIGGER)` |
-| `workflow node update <id> <node>` | `client.workflows.applyFlowOperation(id, UPDATE_ACTION)` |
+| `workflow node add <id>` | `client.api.workflow.getPiece({ name })` (phiên bản piece) + `client.workflows.getFlow(id)` + `client.workflows.applyFlowOperation(id, ADD_ACTION / UPDATE_TRIGGER)` |
+| `workflow node update <id> <node>` | `client.workflows.getFlow(id)` + `client.workflows.applyFlowOperation(id, UPDATE_ACTION / UPDATE_TRIGGER)` |
 | `workflow node delete <id> <node>` | `client.workflows.applyFlowOperation(id, DELETE_ACTION)` |
 | `workflow node add-raw <id>` | `client.workflows.applyFlowOperation(id, body)` |
 | `workflow piece list` | `client.workflows.listPieces()` |
-| `workflow piece detail <pieceName>` | HTTP trực tiếp: `GET /activepieces/v1/pieces/{pieceName}` qua `gatewayFetch()` |
+| `workflow piece detail <pieceName>` | `client.api.workflow.getPiece({ name })` |
 | `workflow conn list` | `client.workflows.listConnections()` |
 | `workflow conn get <connId>` | `client.workflows.getConnection(connId)` |
-| `workflow conn create` | `client.workflows.upsertConnection(body)` |
+| `workflow conn create` | `client.workflows.resolveProjectId()` + `client.workflows.upsertConnection(body)` |
 | `workflow conn delete <id>` | `client.workflows.deleteConnection(id)` |
 | `workflow folder list` | `client.workflows.listFolders()` |
 | `workflow folder get <id>` | `client.workflows.getFolder(id)` |
-| `workflow folder create` | `client.workflows.createFolder(body)` |
+| `workflow folder create` | `client.workflows.createFolder(body)` (+ `client.workflows.resolveProjectId()` khi không có `--project-id`) |
 | `workflow folder update <id>` | `client.workflows.updateFolder(id, body)` |
 | `workflow folder delete <id>` | `client.workflows.deleteFolder(id)` |
 | `workflow mcp list` | `client.workflows.listMcpServers()` |
@@ -117,3 +135,13 @@ Orchestrator là một AI Agent đặc biệt với `agent_type: "team_lead"`. D
 | `workflow mcp create` | `client.workflows.createMcpServer(body)` |
 | `workflow mcp delete <id>` | `client.workflows.deleteMcpServer(id)` |
 | `workflow mcp rotate-token <id>` | `client.workflows.rotateMcpToken(id)` |
+
+---
+
+## MCP server và đăng nhập
+
+| Lệnh CLI | Phương thức SDK |
+|---|---|
+| `mcp` | Mỗi tool gọi `client.api.<service>.<operationId>(args)` từ registry `OPERATIONS` của SDK; các tool `aiAgent_*` gọi `client.agent`, `client.chatAi` và `client.ai` |
+| `login --api-key` / `profile create` | `client.boards.list()` (kiểm tra key trước khi lưu) |
+| `login --email --password` | `client.login(email, password)` + `client.selectOrganization(orgId)` |

@@ -5,12 +5,15 @@ description: 適用於 Claude Code、ChatGPT 與 Codex 的 iMBrace Developer 外
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-**iMBrace Agent Toolkit** 是 iMBrace 官方的 AI 程式碼 agent 外掛。安裝一次，你的 agent 就知道如何在 iMBrace 上建置：TypeScript/Python SDK、託管的 [MCP 伺服器](/zh-tw/mcp/overview/)、CLI、AI 代理、工作流程、知識庫與 CRM 資料看板。
+**iMBrace Agent Toolkit** 是 iMBrace 官方的 AI 程式碼 agent 外掛。安裝一次，你的 agent 就知道如何在 iMBrace 上建置：TypeScript/Python SDK、託管的 [MCP 伺服器](/mcp/overview/)、CLI、AI 代理、工作流程、知識庫與 CRM 資料看板。
 
-外掛名稱為 **iMBrace Developer**，有兩種形式：
+外掛名稱為 **iMBrace Developer**（目前版本 `0.3.5`），共建置成三個套件：
 
 - **Claude Code** — 六個技能**加上**託管的 iMBrace MCP 伺服器，agent 還能讀取（如果你允許，也能修改）你的 iMBrace 資料。
-- **ChatGPT 與 Codex** — 同樣的六個技能，以純技能外掛的形式提供。它只包含說明，不呼叫任何服務，也不保存任何憑證。如需工具，請自行連接 MCP 伺服器（[其他 MCP 用戶端](#other-mcp-clients)）。
+- **Codex** — 同樣的六個技能，以純技能外掛的形式提供。它只包含說明，不呼叫任何服務，也不保存任何憑證。如需工具，請自行連接 MCP 伺服器（[其他 MCP 用戶端](#other-mcp-clients)）。
+- **ChatGPT** — 名為 **iMBrace** 的套件，以 OAuth 登入將 ChatGPT 連接到正式環境的 MCP 伺服器，並包含同樣的技能。
+
+Codex 與 ChatGPT 套件尚未列入 OpenAI 外掛目錄（[見下文](#chatgpt-and-codex)）。
 
 原始碼與問題回報：[github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit)（MIT）。
 
@@ -23,9 +26,11 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 | `imbrace-mcp` | 在任何用戶端連接託管 MCP 伺服器；OAuth 登入，API key 作為備案 |
 | `imbrace-cli` | 安裝、登入並以腳本操作 `imbrace` CLI；在本機執行 `imbrace mcp` |
 | `imbrace-build-agents-workflows` | 端到端建置 AI 代理 + 串流聊天、工作流程、知識庫、CRM 資料看板 |
-| `imbrace-vibe-code` | 在 iMBrace 上建置、部署並託管完整應用程式（遵循 [`/skill.md`](https://engineer.imbrace.co/skill.md)） |
+| `imbrace-vibe-code` | 使用 [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) CLI 在 iMBrace 上建置、部署並託管完整應用程式 |
 
 當你的請求與技能相符時，技能會自動載入。開啟一個新工作階段，例如問：*"Help me get started with iMBrace"*。
+
+`imbrace-vibe-code` 技能只保留適用於每個 CLI 版本的規則（瀏覽器登入、絕不代替你選擇 iMBrace 或在儀表板中核准、相對 URL、Hono 與函式的約定、資料存放在 boards、執行時期限制、驗證已部署的 URL）。指令與步驟則來自已安裝的 CLI：它的 `--help`、npm 套件內附的指南，以及 `create` 寫入的專案檔案。agent 在安裝 `imbrace-vibe-code` 之前會先詢問，也不會從網路下載指示來照做。應用程式於 `<dashboard host>/<org>/<app>/` 提供服務。
 
 ## 在 Claude Code 中安裝
 
@@ -55,9 +60,9 @@ claude plugin install imbrace-developer@imbrace-developer-tools
 |---|---|
 | 正式環境（外掛的伺服器） | `https://app-gatewayv2.imbrace.co/mcp` |
 | Sandbox | `https://app-gateway.sandbox.imbrace.co/mcp` |
-| 地端部署 | `https://<你的閘道>/mcp` |
+| 地端部署 | `https://<your gateway>/mcp` |
 
-若要使用其他環境，請自行新增伺服器（[見下文](#multiple-environments)）。每個環境都有各自的帳號、組織與 API key：請在要連線的環境中登入或產生 key。在 URL 上加 `?services=` 或 `?tags=` 可以縮小列出與可呼叫的工具範圍（請參閱 [MCP 伺服器](/zh-tw/mcp/overview/#read-only-by-default)）；這只是篩選，不是存取控制。
+若要使用其他環境，請自行新增伺服器（[見下文](#multiple-environments)）。每個環境都有各自的帳號、組織與 API key：請在要連線的環境中登入或產生 key。在 URL 上加 `?services=` 或 `?tags=` 可以縮小列出與可呼叫的工具範圍（請參閱 [MCP 伺服器](/mcp/overview/#read-only-by-default)）；這只是篩選，不是存取控制。
 
 <a id="multiple-environments"></a>
 
@@ -74,14 +79,17 @@ claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
 
 ## ChatGPT 與 Codex
 
-同樣的技能將以 **iMBrace Developer** 的名稱發布到 OpenAI 外掛目錄；發布時會在工具包 README 中加上目錄連結。這個套件只包含技能：如果也想讓 Codex 使用 iMBrace 工具，請依照[其他 MCP 用戶端](#other-mcp-clients)中的說明把 MCP 伺服器新增到 Codex。
+為 OpenAI 外掛目錄建置了兩個套件；兩者都尚未上架，發布時會在工具包 README 中加上目錄連結：
+
+- **iMBrace Developer**（Codex）— 只包含技能。如果也想讓 Codex 使用 iMBrace 工具，請依照[其他 MCP 用戶端](#other-mcp-clients)中的說明把 MCP 伺服器新增到 Codex。
+- **iMBrace**（ChatGPT）— 正式環境的 MCP 伺服器（`https://app-gatewayv2.imbrace.co/mcp`），支援 OAuth 登入與組織選擇器，並包含同樣的技能。
 
 ## 連接 MCP 伺服器
 
 有兩種登入方式，每個連線選一種：**OAuth**（在瀏覽器中登入，不需要複製任何東西）與 **API key**（`api_...`）。
 
 <Aside type="note" title="哪些環境支援 OAuth">
-正式環境已支援 OAuth 登入。Sandbox 與地端部署的閘道可能尚未支援；此時請使用 **API key**（[見下文](#api-key-instead)）。兩種方式下技能都能正常運作。
+正式環境與 sandbox 已支援 OAuth 登入。地端部署的閘道可能尚未支援；此時請使用 **API key**（[見下文](#api-key-instead)）。兩種方式下技能都能正常運作。
 
 檢查閘道：`GET <gateway>/.well-known/oauth-protected-resource/mcp` 在啟用 OAuth 時回傳 JSON，未啟用時回傳 404。
 </Aside>
@@ -116,7 +124,7 @@ claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
 
 ### 改用 API key
 
-在閘道尚未啟用 OAuth、用於 CI 與無介面機器、或用戶端不支援 OAuth 時，使用 API key。在 iMBrace Portal 的 **GovernCore → Generate External Token** 產生組織 key（`api_...`）（請參閱[取得 API Key](/zh-tw/guides/api-key/)），並自行把它放進環境變數 — 絕對不要把 key 貼到聊天中或提交到程式碼庫。
+在閘道尚未啟用 OAuth、用於 CI 與無介面機器、或用戶端不支援 OAuth 時，使用 API key。在 iMBrace 儀表板的 **GovernCore → Generate External Token** 產生組織 key（`api_...`）（請參閱[取得 API Key](/guides/api-key/)），且必須與你要連接的閘道位於同一環境，並自行把它放進環境變數 — 絕對不要把 key 貼到聊天中或提交到程式碼庫。
 
 在 Claude Code 中用 key 新增伺服器；如果不想出現兩個項目，請停用外掛的 `imbrace` 伺服器（或整個外掛）：
 
@@ -185,7 +193,7 @@ OAuth：執行 `codex mcp login imbrace`（適用於支援 MCP OAuth 的 Codex �
 
 OAuth：將 iMBrace 新增為**自訂連接器**（custom connector），請參閱 [網頁版、桌面版與行動版的 Claude](#custom-connector)。
 
-使用 API key 時（僅限 Claude Desktop），在 `claude_desktop_config.json` 中透過 `mcp-remote` 橋接，請參閱 [MCP 伺服器](/zh-tw/mcp/overview/)。
+使用 API key 時（僅限 Claude Desktop），在 `claude_desktop_config.json` 中透過 `mcp-remote` 橋接，請參閱 [MCP 伺服器](/mcp/overview/)。
 
 </TabItem>
 <TabItem label="僅支援 stdio 的用戶端">
@@ -203,7 +211,7 @@ npx -y mcp-remote https://app-gatewayv2.imbrace.co/mcp \
   --header "Authorization: Bearer $IMBRACE_API_KEY"
 ```
 
-完全不用 URL：CLI 可以根據已保存的 profile 執行本機 stdio 伺服器 — [`imbrace mcp`](/zh-tw/cli/commands/#mcp-server)。
+完全不用 URL：CLI 可以根據已保存的 profile 執行本機 stdio 伺服器 — [`imbrace mcp`](/cli/commands/#mcp-server)。
 
 </TabItem>
 </Tabs>

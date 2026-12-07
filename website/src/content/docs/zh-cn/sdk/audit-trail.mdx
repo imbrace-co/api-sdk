@@ -5,13 +5,13 @@ description: 使用 client.auditLogs 和 client.auditArchives 读取、筛选和
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-组织中的每一项变更都会被记录：谁、在什么时间、对什么做了什么。包括登录（含被拒绝的登录）、数据表和记录的编辑、文档模型变更、用户和角色变更、API key、SSO 设置、工作流等。
+组织中的每一项变更都会被记录：谁、在什么时间、对什么做了什么。包括登录（含被拒绝的登录）、数据面板和记录的编辑、文档模型变更、用户和角色变更、API Key、SSO 设置、工作流等。
 
 SDK 暴露两个命名空间：
 - **`client.auditLogs` / `client.audit_logs`** — 在线日志：读取、筛选、统计、全部导出、撤销变更
 - **`client.auditArchives` / `client.audit_archives`** — 以文件形式保存的较早月份：下载、恢复、设置保留期限
 
-组织需要开通 Audit Trail 功能。请先初始化客户端（参见[安装](/zh-cn/sdk/installation/)或[快速入门](/zh-cn/sdk/quick-start/)）。
+组织需要开通 Audit Trail 功能。请先初始化客户端（参见[安装](/sdk/installation/)或[快速入门](/sdk/quick-start/)）。
 
 ---
 
@@ -54,7 +54,7 @@ for e in page["data"]:
 | 筛选条件 | 含义 |
 |---|---|
 | `userId`、`resource`、`resourceId`、`action`、`boardId` | 一个或多个值 |
-| `categoryId` | 该分类下的所有数据表（指定 `boardId` 时忽略） |
+| `categoryId` | 该分类下的所有数据面板（指定 `boardId` 时忽略） |
 | `runId` | 某次工作流或代理运行所做的操作 |
 | `caseId` | 某个 AI case 所做的操作 |
 | `from`、`to` | ISO 日期 |
@@ -69,8 +69,8 @@ for e in page["data"]:
 
 | 类别 | 取值 |
 |---|---|
-| 数据表与知识中心 | `board`、`board_item`、`file`、`folder`、`integration` |
-| DocIQ 与数据表配置 | `doc_schema`、`doc_category`、`doc_settings`、`dociq_extraction`、`segmentation`、`scheduler`、`automation` |
+| 数据面板与知识中心 | `board`、`board_item`、`file`、`folder`、`integration` |
+| DocIQ 与数据面板配置 | `doc_schema`、`doc_category`、`doc_settings`、`dociq_extraction`、`segmentation`、`scheduler`、`automation` |
 | 人员与访问权限 | `user`、`team`、`team_user`、`role`、`api_key`、`sso_config`、`oidc_role_mapping`、`business_unit`、`organization`、`session` |
 | AI、应用与工作流 | `assistant`、`llm_provider`、`flow`、`tool_server`、`use_case`、`app_install` |
 | 渠道 | `channel`、`contact`、`campaign`、`message_template` |
@@ -78,7 +78,7 @@ for e in page["data"]:
 
 ## 全部导出
 
-`iterate()` 逐页遍历所有匹配的记录，最新的在前。
+`iterate()` 沿着 `pagination.nextCursor` 逐页遍历所有匹配的记录（除非你传入 `limit`，否则每页 100 条），最新的在前。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -228,11 +228,11 @@ change = client.audit_archives.set_policy(24)
 | 下载、恢复、延长、送回 | 管理员 |
 | 修改保留期限 | 组织所有者或管理员 |
 
-被拒绝时会返回带 `code` 的错误，例如 `live_month`（409：该月仍在在线日志中）、`not_archived`（404）、`purged`（410）、`not_restored`（409）。
+被拒绝时会抛出 `ApiError`，HTTP 状态码位于 `statusCode`（Python 为 `status_code`）；响应体会包含在错误消息中，其中带有 `code`，例如 `live_month`（409：该月仍在在线日志中）、`not_archived`（404）、`purged`（410）、`not_restored`（409）。缺少权限（401/403）时则会抛出 `AuthError`。
 
 ---
 
 ## 参见
 
-- [资源参考](/zh-cn/sdk/resources/) — 其他命名空间
-- [错误处理](/zh-cn/sdk/error-handling/) — 捕获 API 错误
+- [资源参考](/sdk/resources/) — 其他命名空间
+- [错误处理](/sdk/error-handling/) — 捕获 API 错误

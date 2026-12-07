@@ -13,22 +13,26 @@ Tất cả các lỗi do SDK đưa ra đều mở rộng từ một kiểu cơ s
 <TabItem label="TypeScript">
 ```
 Error
-└── ImbraceError          (cơ sở — bắt tất cả lỗi SDK)
-    ├── AuthError          (401, 403 — thông tin xác thực không hợp lệ hoặc hết hạn)
-    ├── ApiError           (4xx/5xx — yêu cầu bị máy chủ từ chối)
-    └── NetworkError       (hết thời gian, từ chối kết nối, lỗi DNS)
+└── ImbraceError          (base — catch-all for SDK errors)
+    ├── AuthError          (401, 403 — invalid or expired credentials)
+    ├── ApiError           (4xx/5xx — request rejected by the server)
+    ├── NetworkError       (timeout, connection refused, DNS failure, aborted signal)
+    └── DataIqError        (client.dataiq only — code: disabled | plan_limit | read_only)
 ```
 </TabItem>
 <TabItem label="Python">
 ```
 Exception
-└── ImbraceError          (cơ sở — bắt tất cả lỗi SDK)
-    ├── AuthError          (401, 403 — thông tin xác thực không hợp lệ hoặc hết hạn)
-    ├── ApiError           (4xx/5xx — yêu cầu bị máy chủ từ chối)
-    └── NetworkError       (hết thời gian, từ chối kết nối, lỗi DNS)
+└── ImbraceError          (base — catch-all for SDK errors)
+    ├── AuthError          (401, 403 — invalid or expired credentials)
+    ├── ApiError           (4xx/5xx — request rejected by server)
+    ├── NetworkError       (timeout, connection refused, DNS failure)
+    └── DataIqError        (client.dataiq only — code: disabled | plan_limit | read_only)
 ```
 </TabItem>
 </Tabs>
+
+Bản thân `ImbraceError` được ném ra cho các vấn đề phát hiện trước khi gửi bất kỳ yêu cầu nào, ví dụ gọi một method có route backend đã ngừng hoạt động (thông báo lỗi nêu tên method thay thế, nếu có).
 
 Để biết các thông báo lỗi cụ thể và cách khắc phục đã biết, xem [Khắc phục sự cố](/guides/troubleshooting/).
 
@@ -36,7 +40,7 @@ Exception
 
 ## AuthError
 
-Được đưa ra khi máy chủ trả về **401** hoặc **403** — thông tin xác thực không hợp lệ, hết hạn hoặc bị thu hồi.
+Được đưa ra khi máy chủ trả về **401** hoặc **403** — thông tin xác thực không hợp lệ, hết hạn, bị thu hồi hoặc thuộc môi trường khác. Lỗi 403 cũng có thể do thiếu id tổ chức hoặc do route mà thông tin xác thực không được phép gọi; lý do từ máy chủ được nối vào thông báo lỗi trong TypeScript (`— server: ...`) và được giữ trong `e.status_code` / `e.body` trong Python.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -47,7 +51,7 @@ try {
   const me = await client.platform.getMe();
 } catch (e) {
   if (e instanceof AuthError) {
-    console.error("Cần xác thực lại:", e.message);
+    console.error("Re-authenticate:", e.message);
   }
 }
 ```
@@ -59,7 +63,7 @@ from imbrace import AuthError
 try:
     me = client.platform.get_me()
 except AuthError as e:
-    print(f"Xác thực thất bại: {e}")
+    print(f"Auth failed: {e}")
     # Xác thực lại trước khi thử lại
 ```
 </TabItem>
@@ -85,7 +89,7 @@ try {
 } catch (e) {
   if (e instanceof ApiError) {
     console.error(`HTTP ${e.statusCode}: ${e.message}`);
-    // ví dụ: "HTTP 404: Contact not found"
+    // ví dụ: 'HTTP 404: [404] {"message":"Contact not found"}'
   }
 }
 ```
@@ -93,7 +97,7 @@ try {
 | Thuộc tính   | Loại     | Mô tả                              |
 | ------------ | -------- | ---------------------------------- |
 | `statusCode` | `number` | Mã trạng thái HTTP                 |
-| `message`    | `string` | Thông báo lỗi từ phản hồi máy chủ |
+| `message`    | `string` | `[statusCode]` theo sau là nội dung phản hồi thô |
 </TabItem>
 <TabItem label="Python">
 ```python
@@ -103,12 +107,13 @@ try:
     client.contacts.get("nonexistent_id")
 except ApiError as e:
     print(f"HTTP {e.status_code}: {e}")
-    # ví dụ: "HTTP 404: Contact not found"
+    # ví dụ: 'HTTP 404: [404] {"message":"Contact not found"}'
 ```
 
 | Thuộc tính    | Loại  | Mô tả                |
 | ------------- | ----- | -------------------- |
 | `status_code` | `int` | Mã trạng thái HTTP   |
+| `str(e)`      | `str` | `[status_code]` theo sau là nội dung phản hồi thô |
 </TabItem>
 </Tabs>
 
@@ -127,7 +132,7 @@ try {
   await client.platform.getMe();
 } catch (e) {
   if (e instanceof NetworkError) {
-    console.error("Không thể kết nối baseUrl:", e.message);
+    console.error("Cannot reach baseUrl:", e.message);
     // ví dụ: "Request timed out after 30000ms"
   }
 }
@@ -140,8 +145,8 @@ from imbrace import NetworkError
 try:
     client.platform.get_me()
 except NetworkError as e:
-    print(f"Lỗi mạng: {e}")
-    # ví dụ: "Network error or timeout: ConnectTimeout(...)"
+    print(f"Network error: {e}")
+    # ví dụ: "Network error or timeout: timed out"
 ```
 </TabItem>
 </Tabs>
@@ -163,14 +168,16 @@ import {
   NetworkError,
 } from "@imbrace/sdk";
 
-try {
-  await client.platform.getMe();
-} catch (e) {
-  if (e instanceof AuthError) return handleAuthError(e);
-  if (e instanceof ApiError) return handleApiError(e);
-  if (e instanceof NetworkError) return handleNetworkError(e);
-  if (e instanceof ImbraceError) return handleUnknown(e);
-  throw e; // ném lại lỗi không phải SDK
+async function getMe(client: ImbraceClient) {
+  try {
+    return await client.platform.getMe();
+  } catch (e) {
+    if (e instanceof AuthError) return handleAuthError(e);
+    if (e instanceof ApiError) return handleApiError(e);
+    if (e instanceof NetworkError) return handleNetworkError(e);
+    if (e instanceof ImbraceError) return handleUnknown(e);
+    throw e; // ném lại lỗi không phải SDK
+  }
 }
 ```
 </TabItem>
@@ -231,6 +238,8 @@ const client = new ImbraceClient({
 | HTTP **401 / 403**             | Không thử lại — đưa ra `AuthError` ngay lập tức             |
 | HTTP **4xx** (khác)            | Không thử lại — đưa ra `ApiError` ngay lập tức              |
 
+POST và PATCH không được thử lại khi hết thời gian, lỗi mạng hoặc 5xx khác 503, vì máy chủ có thể đã thực thi chúng.
+
 **Backoff:** với 429/503, SDK chờ theo header `Retry-After` (số giây hoặc ngày HTTP) nếu máy chủ gửi, tối đa 60 giây; `Retry-After` dài hơn thì đưa ra `ApiError` ngay. Nếu không có header: `2^retryCount` giây giữa các lần thử (1s → 2s → 4s). Trường hợp xấu nhất: tổng cộng 4 lần thử.
 
 **Cấu hình (1.4.0+):** `max_retries` đặt số lần thử lại (`0` = chỉ một lần gọi).
@@ -245,17 +254,20 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], max_retries=0)
 
 ## Thời gian chờ yêu cầu
 
-Cấu hình thời gian chờ khi tạo client (mặc định: **30 s**). Khi hết thời gian chờ, yêu cầu đang thực hiện sẽ bị hủy và `NetworkError` được ném/đưa ra.
+Cấu hình thời gian chờ khi tạo client (mặc định: **30 s**). Thời gian chờ áp dụng cho từng lần thử: khi hết thời gian, lần thử đó bị hủy; GET, HEAD, OPTIONS, PUT và DELETE được thử lại (xem ở trên), và khi hết lượt thử lại thì `NetworkError` được ném/đưa ra.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const client = new ImbraceClient({ timeout: 15_000 }); // mili giây
+const client = new ImbraceClient({
+  apiKey: process.env.IMBRACE_API_KEY,
+  timeout: 15_000, // mili giây
+});
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-client = ImbraceClient(timeout=15)  # giây
+client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], timeout=15)  # giây
 ```
 </TabItem>
 </Tabs>
@@ -265,15 +277,17 @@ client = ImbraceClient(timeout=15)  # giây
 Client bất đồng bộ đưa ra các loại ngoại lệ giống hệt nhau:
 
 ```python
+import os
 from imbrace import AsyncImbraceClient, AuthError, ApiError
 
-async with AsyncImbraceClient() as client:
-    try:
-        me = await client.platform.get_me()
-    except AuthError:
-        print("Cần xác thực lại")
-    except ApiError as e:
-        print(f"[{e.status_code}] {e}")
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        try:
+            me = await client.platform.get_me()
+        except AuthError:
+            print("Re-authenticate")
+        except ApiError as e:
+            print(e)  # "[404] {...}" — thông báo lỗi đã bắt đầu bằng mã trạng thái
 ```
 
 ---
@@ -293,7 +307,7 @@ async function safeGetMe(client: ImbraceClient) {
     return await client.platform.getMe();
   } catch (e) {
     if (e instanceof AuthError) {
-      await refreshCredentials();
+      client.setAccessToken(await getFreshToken()); // cơ chế làm mới / đăng nhập lại của riêng bạn
       return await client.platform.getMe();
     }
     throw e;
@@ -303,8 +317,11 @@ async function safeGetMe(client: ImbraceClient) {
 </TabItem>
 <TabItem label="Python">
 ```python
+import os
+from imbrace import ImbraceClient, AuthError, ApiError
+
 # 1. Sử dụng context manager để kết nối luôn được đóng một cách chắc chắn
-with ImbraceClient() as client:
+with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
     ...
 
 # 2. Xử lý AuthError riêng — cần làm mới thông tin xác thực trước khi thử lại
@@ -320,9 +337,9 @@ try:
     client.contacts.update(contact_id, data)
 except ApiError as e:
     if e.status_code == 409:
-        print("Xung đột — liên hệ đã được sửa đổi")
+        print("Conflict — contact has been modified")
     elif e.status_code == 400:
-        print(f"Dữ liệu không hợp lệ: {e}")
+        print(f"Invalid data: {e}")
 ```
 </TabItem>
 </Tabs>

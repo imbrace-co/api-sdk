@@ -50,7 +50,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
        const client = new ImbraceClient({
          apiKey:         process.env.IMBRACE_API_KEY,
-         organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 即使使用 API 金鑰，AI 代理呼叫也需要它
          env:            "cloud",
        })
        ```
@@ -62,7 +62,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
        client = ImbraceClient(
            api_key=os.environ["IMBRACE_API_KEY"],
-           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # AI 代理聊天會將它放在請求本文中送出
            env="cloud",
        )
        ```
@@ -139,7 +139,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      `client.chatAi.createAiAgent`（Python 為 `client.chat_ai.create_ai_agent`）只建立代理本身。它可以透過 API 對話，但沒有卡片，因此永遠不會出現在 **AgentIQ** 中，也無法在儀表板中開啟或編輯。僅用於只在你自己的程式碼中使用的代理。
    </Aside>
 
-   `provider_id` 和 `model_id` 是可選的 — SDK 在省略時會自動填入 `{ provider_id: "default", model_id: "Default" }`。`"Default"` 路由到組織設定的系統預設模型，是跨組織通用的選擇。顯式傳入即可覆寫：`provider_id: "<uuid>"` 指定自訂 LLM 提供者，或 `model_id: "gpt-4o"` 等 — 但具體模型名稱只在該組織的 `default` 提供者實際公開該模型時才有效。在寫死於程式碼前，使用 `client.ai.listModels()`（TypeScript）/ `client.ai.list_models()`（Python）列出組織的可用模型。
+   `provider_id` 和 `model_id` 是可選的 — SDK 在省略時會自動填入 `{ provider_id: "default", model_id: "Default" }`。`"Default"` 路由到組織設定的系統預設模型，是跨組織通用的選擇。顯式傳入即可覆寫：`provider_id: "<uuid>"` 指定自訂 LLM 提供者，或 `model_id: "gpt-4o"` 等 — 但具體模型名稱只在該組織的 `default` 提供者實際公開該模型時才有效。在寫死於程式碼前，使用 `client.ai.listProviders()`（TypeScript）/ `client.ai.list_providers()`（Python）列出組織的提供者及其模型。
 
    <Aside type="caution" title="聊天 UI 請一律傳入 streaming: true">
      新建立的代理在伺服器端預設為 **`streaming: false`**。在此預設下，`streamChat` 會以單一 `text/plain` 回應傳回完整回覆 — 沒有任何 `text-delta` 事件 — 因此 `streamChatText` 輔助方法（以及任何其他 SSE 解析器）會產出**零個片段**，聊天 UI 也就什麼都不顯示。在建立時傳入 `streaming: true`，伺服器便會發出 `streamChatText` 設計用來解析的 Vercel-AI-SDK UI-Message-Stream（`Content-Type: text/event-stream`）。您之後也可以透過 `updateAiAgent(id, { streaming: true })` 切換。
@@ -177,43 +177,46 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    </Tabs>
 
    <Aside type="tip" title="使用的是非串流代理？">
-     如果代理設定為 `streaming: false`，伺服器會以單一 `text/plain` 回應傳回完整回覆 — 沒有可供 `streamChatText` 解析的 `text-delta` 事件，因此它不會產出任何內容。下方的模式會依 `Content-Type` 分流，同時處理兩種格式：
+     如果代理設定為 `streaming: false`，伺服器會以單一 `text/plain` 回應傳回完整回覆 — 沒有可供 `streamChatText` 解析的 `text-delta` 事件，因此它不會產出任何內容。下方的模式會先讀取代理的 `streaming` 旗標，藉此同時處理兩種代理，且訊息只會送出一次：
 
      <Tabs syncKey="lang">
        <TabItem label="TypeScript">
          ```typescript
-         const res = await client.aiAgent.streamChat({
+         const body = {
            assistant_id: aiAgentId,
            messages: [{ role: "user", content: "How do I reset my password?" }],
-         })
-         if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`)
+         }
 
-         if ((res.headers.get("content-type") ?? "").includes("text/event-stream")) {
-           // 串流代理 — 透過 SDK 輔助方法重新解析
-           for await (const chunk of client.aiAgent.streamChatText({ /* 相同的 body */ })) {
+         const agent = await client.chatAi.getAiAgent(aiAgentId)
+         if (agent.streaming) {
+           for await (const chunk of client.aiAgent.streamChatText(body)) {
              process.stdout.write(chunk)
            }
          } else {
-           process.stdout.write(await res.text())   // 非串流代理
+           const res = await client.aiAgent.streamChat(body)  // 錯誤狀態會拋出 AuthError / ApiError
+           process.stdout.write(await res.text())             // 以 text/plain 回傳的完整回覆
          }
          ```
        </TabItem>
        <TabItem label="Python">
          ```python
-         res = client.ai_agent.stream_chat({
+         body = {
              "assistant_id": ai_agent_id,
              "messages": [{"role": "user", "content": "How do I reset my password?"}],
-         })
-         res.raise_for_status()
+         }
 
-         if "text/event-stream" in res.headers.get("content-type", ""):
-             for chunk in client.ai_agent.stream_chat_text({ "assistant_id": ai_agent_id, "messages": [...] }):
+         agent = client.chat_ai.get_ai_agent(ai_agent_id)
+         if agent.get("streaming"):
+             for chunk in client.ai_agent.stream_chat_text(body):
                  print(chunk, end="", flush=True)
          else:
-             print(res.text)
+             res = client.ai_agent.stream_chat(body)  # 一個 httpx.Response
+             print(res.text)                          # 以 text/plain 回傳的完整回覆
          ```
        </TabItem>
      </Tabs>
+
+     若想改為直接依回應本身分流（只需一次請求、不必查詢代理），請參閱 [AI Agent → 同時處理串流與非串流代理](/sdk/ai-agent/#handling-both-streaming-and-non-streaming-agents)。
    </Aside>
 
 4. **維護對話歷史記錄（工作階段 ID）**
@@ -275,25 +278,25 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 1. **取得您的專案 ID**
 
-   從 Imbrace Dashboard → Workflows 複製您的 Project ID；若您的組織已有流程，也可以透過程式解析：
+   從 Imbrace Dashboard → Workflows 複製您的 Project ID，或透過程式解析。`resolveProjectId()` 會向工作流程引擎查詢您組織的專案，因此即使組織還沒有任何流程也能使用；在沒有該路由的舊版引擎上，它會退而使用第一個流程的專案，若找不到則拋出錯誤。
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       // 選項 A — 從 Dashboard 取得後寫死（建議新組織使用）
-       const projectId = "your_project_id"
-
-       // 選項 B — 從現有流程解析（若組織尚無任何流程會拋出錯誤）
+       // 選項 A — 從工作流程引擎解析
        const projectId = await client.workflows.resolveProjectId()
+
+       // 選項 B — 從 Dashboard 取得 id 後寫死
+       // const projectId = "your_project_id"
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
-       # 選項 A — 從 Dashboard 取得後寫死（建議新組織使用）
-       project_id = "your_project_id"
-
-       # 選項 B — 從現有流程解析（若組織尚無任何流程會拋出錯誤）
+       # 選項 A — 從工作流程引擎解析
        project_id = client.workflows.resolve_project_id()
+
+       # 選項 B — 從 Dashboard 取得 id 後寫死
+       # project_id = "your_project_id"
        ```
      </TabItem>
    </Tabs>
@@ -323,7 +326,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 3. **新增 Webhook 觸發條件並發佈流程**
 
-   新建立的流程處於 **DRAFT**（草稿）狀態且沒有觸發條件 — Webhook URL 還不存在，因此 `triggerFlow` 會回傳 404。新增 Webhook 元件作為觸發條件，然後發佈：
+   新建立的流程處於 **DRAFT**（草稿）狀態且沒有觸發條件 — Webhook URL 還不存在，因此 `triggerFlow` 會回傳 404。新增 Webhook 元件作為觸發條件，然後發佈。`input` 中的每個鍵都需要對應的 `propertySettings` 項目，否則引擎會拒絕該操作（在 TypeScript 中，`buildFlow` 會自動幫您填入 — 請參閱[工作流程 → Flow Builder](/sdk/workflows/#flow-builder--buildflow--addsteps)）：
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
@@ -341,7 +344,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
              pieceVersion: "0.1.24",
              triggerName: "catch_webhook",
              input: { authType: "none" },
-             propertySettings: {},
+             propertySettings: { authType: { type: "MANUAL" } },
            },
          },
        })
@@ -368,7 +371,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
                    "pieceVersion": "0.1.24",
                    "triggerName": "catch_webhook",
                    "input": {"authType": "none"},
-                   "propertySettings": {},
+                   "propertySettings": {"authType": {"type": "MANUAL"}},
                },
            },
        })
@@ -425,16 +428,14 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 5. **將流程繫結至您的 AI agent**
 
-   在 Imbrace 儀表板中開啟您的 AI agent，前往**工具 → 工作流程**，然後附加流程。AI agent 將能夠在對話中適當時觸發它。
+   在 Imbrace 儀表板中開啟您的 AI agent，前往 **Tools → Workflows**，然後附加流程。AI agent 將能夠在對話中適當時觸發它。
 
-   或者，更新 AI agent 以依名稱參考工作流程：
+   或者，透過程式碼附加。`updateAiAgent` 只會變更您傳入的欄位；其他欄位 SDK 會沿用目前代理的值重新送出：
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
        await client.chatAi.updateAiAgent(aiAgentId, {
-         name: "Support Bot",
-         workflow_name: "support_bot_v1",
          workflow_function_call: [{ flow_id: flow.id, description: "Update CRM on new lead" }],
        })
        ```
@@ -442,8 +443,6 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="Python">
        ```python
        client.chat_ai.update_ai_agent(ai_agent_id, {
-           "name": "Support Bot",
-           "workflow_name": "support_bot_v1",
            "workflow_function_call": [
                {"flow_id": flow["id"], "description": "Update CRM on new lead"}
            ],
@@ -490,20 +489,18 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
+       // organization_id 預設為您的組織，parent_folder_id 預設為 "root"（最上層）
        const folder = await client.boards.createFolder({
          name: "Product Documentation",
-         organization_id: process.env.IMBRACE_ORGANIZATION_ID,
-         parent_id: "root",
        })
        console.log("Folder ID:", folder._id)
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
+       # organization_id 預設為您的組織，parent_folder_id 預設為 "root"（最上層）
        folder = client.boards.create_folder({
            "name": "Product Documentation",
-           "organization_id": os.environ.get("IMBRACE_ORGANIZATION_ID"),
-           "parent_id": "root",
        })
        print("Folder ID:", folder["_id"])
        ```
@@ -521,10 +518,9 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        const formData = new FormData()
        formData.append("file", new Blob([fileBuffer], { type: "application/pdf" }), "faq.pdf")
        formData.append("folder_id", folder._id)
-       formData.append("organization_id", process.env.IMBRACE_ORGANIZATION_ID ?? "")
 
        const uploaded = await client.boards.uploadFile(formData)
-       console.log("File uploaded:", uploaded.file_id)
+       console.log("File uploaded:", uploaded.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -535,24 +531,21 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        files = {
            "file": (path.name, path.read_bytes(), "application/pdf"),
            "folder_id": (None, folder["_id"]),
-           "organization_id": (None, os.environ.get("IMBRACE_ORGANIZATION_ID")),
        }
        uploaded = client.boards.upload_file(files)
-       print("File uploaded:", uploaded.get("file_id") or uploaded.get("_id"))
+       print("File uploaded:", uploaded["id"])
        ```
      </TabItem>
    </Tabs>
 
 3. **將資料夾附加至 AI agent**
 
-   在 `folder_ids` 中傳遞資料夾 `_id` — AI agent 從該資料夾中的每個檔案檢索。使用 `board_ids` 來附加 CRM data-board（其項目成為知識來源 — 請參閱[資源 → Boards 與項目](/sdk/databoard/#items)）。舊的 `knowledge_hubs` 欄位已棄用。
+   在 `folder_ids` 中傳遞資料夾 `_id` — AI agent 從該資料夾中的每個檔案檢索。使用 `board_ids` 來附加 CRM data-board（其項目成為知識來源 — 請參閱[資料看板 → 項目](/sdk/databoard/#items)）。舊的 `knowledge_hubs` 欄位已棄用。
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
        await client.chatAi.updateAiAgent(aiAgentId, {
-         name: "Support Bot",
-         workflow_name: "support_bot_v1",
          folder_ids: [folder._id],
          // board_ids: [boardId],  // 可選：也附加 CRM data-board
        })
@@ -561,8 +554,6 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="Python">
        ```python
        client.chat_ai.update_ai_agent(ai_agent_id, {
-           "name": "Support Bot",
-           "workflow_name": "support_bot_v1",
            "folder_ids": [folder["_id"]],
            # "board_ids": [board_id],  # 可選：也附加 CRM data-board
        })
@@ -578,9 +569,9 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
        // 搜尋資料夾
        const folders = await client.boards.searchFolders({ q: "Product" })
 
-       // 取得資料夾內容
+       // 取得資料夾內容：{ folder, subfolders, files }
        const contents = await client.boards.getFolderContents(folder._id)
-       console.log("Files:", contents.files?.length)
+       console.log("Files:", (contents.files as unknown[] | undefined)?.length)
 
        // 重新命名資料夾
        await client.boards.updateFolder(folder._id, { name: "Product Docs v2" })
@@ -632,7 +623,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
          name: "Sales Pipeline",
          description: "Track all active deals",
        })
-       console.log("Board ID:", board._id)
+       console.log("Board ID:", board.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -648,18 +639,18 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
 2. **新增自訂欄位**
 
-   欄位類型有 `ShortText`、`LongText`、`Number`、`Dropdown`、`Date`、`Checkbox` 等。`createField` 會回傳新建立的欄位。若要檢視 board 上的所有欄位，請另外擷取該 board。
+   欄位類型包括 `ShortText`、`LongText`、`Number`、`Email`、`Date`、`SingleSelection`、`MultipleSelection`、`Checkbox` 等。`createField` 會回傳新建立的欄位。若要檢視 board 上的所有欄位，請另外擷取該 board。
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.createField(board._id, {
+       await client.boards.createField(board.id, {
          name: "Company",
          type: "ShortText",
        })
 
        // Board 會自動建立識別欄位 — 擷取 board 以查看所有欄位
-       const boardWithFields = await client.boards.get(board._id) as any
+       const boardWithFields = await client.boards.get(board.id) as any
        const identifierField = boardWithFields.fields?.find((f: any) => f.is_identifier)
        ```
      </TabItem>
@@ -684,12 +675,12 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       const item = await client.boards.createItem(board._id, {
+       const item = await client.boards.createItem(board.id, {
          fields: [
            { board_field_id: identifierField._id, value: "Acme Corp" },
          ],
        })
-       console.log("Item ID:", item._id)
+       console.log("Item ID:", item.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -710,38 +701,39 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
      <TabItem label="TypeScript">
        ```typescript
        // 分頁瀏覽項目
-       const { data: items } = await client.boards.listItems(board._id, { limit: 20, skip: 0 })
+       const { data: items } = await client.boards.listItems(board.id, { limit: 20, skip: 0 })
 
-       // 全文搜尋
-       const { data: results } = await client.boards.search(board._id, {
+       // 全文搜尋 — 回傳 { success, message: { hits, estimatedTotalHits, ... } }
+       const { message } = await client.boards.search(board.id, {
          q: "Acme",
          limit: 10,
        })
+       const hits = message.hits
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
        # 分頁瀏覽項目
-       items = client.boards.list_items(board["_id"], limit=20, skip=0)
+       items = client.boards.list_items(board["_id"], limit=20, skip=0).get("data", [])
 
-       # 全文搜尋
-       results = client.boards.search(board["_id"], q="Acme", limit=10)
+       # 全文搜尋 — 回傳 {"success", "message": {"hits", "estimatedTotalHits", ...}}
+       hits = client.boards.search(board["_id"], q="Acme", limit=10)["message"]["hits"]
        ```
      </TabItem>
    </Tabs>
 
 5. **更新和刪除項目**
 
-   更新使用 `{ data: [{ key, value }] }`（注意：是 `key`，不是 `board_field_id`）：
+   更新接受 `{ data: [{ key, value }] }`（注意：是 `key`，不是 `board_field_id`）或 `{ fields: { [fieldId]: value } }`：
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.updateItem(board._id, item._id, {
+       await client.boards.updateItem(board.id, item.id, {
          data: [{ key: identifierField._id, value: "Acme Corp — Closed Won" }],
        })
 
-       await client.boards.deleteItem(board._id, item._id)
+       await client.boards.deleteItem(board.id, item.id)
        ```
      </TabItem>
      <TabItem label="Python">
@@ -760,7 +752,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       const csv = await client.boards.exportCsv(board._id)
+       const csv = await client.boards.exportCsv(board.id)
        // csv 是字串 — 寫入檔案或作為下載傳送
        ```
      </TabItem>
@@ -779,7 +771,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 ### 下一步
 
 - [資源參考 →](/sdk/resources/) — 四大工作流程各命名空間的方法參考
-- [AI Agent →](/sdk/ai-agent/) — 深入了解 `streamChat`、嵌入與 parquet
+- [AI Agent →](/sdk/ai-agent/) — 深入了解 `streamChat`、追蹤與 parquet
 - [工作流程 →](/sdk/workflows/) — 流程操作、MCP 伺服器與執行歷史
 - [Document AI →](/sdk/document-ai/) — AI 驅動的文件解析與擷取
 - [Data Board →](/sdk/databoard/) — board 欄位、項目、搜尋、區隔與 CSV

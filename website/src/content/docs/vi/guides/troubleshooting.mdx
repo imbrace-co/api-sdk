@@ -5,12 +5,22 @@ description: Các lỗi phổ biến và giải pháp khi sử dụng Imbrace SD
 
 ## `AuthError: Invalid or expired API key (x-api-key).` (HTTP 401)
 
-API key trong `.env` đã hết hạn.
+Đây là thông báo của Python; TypeScript báo `Auth failed [401] with x-api-key — server: ...`. Key đã bị từ chối:
+
+- Key đã hết hạn hoặc đã bị xóa. Tạo key mới trong dashboard tại **GovernCore → Generate External Token** ([Lấy API Key](/guides/api-key/)).
+- Key được cấp trên môi trường khác. Key chỉ hoạt động trên môi trường đã cấp ra nó; client mặc định dùng `env: "cloud"`, nên key sandbox cần `env: "sandbox"`.
 
 ```bash
 # Cập nhật .env
-IMBRACE_API_KEY=new_api_key
+IMBRACE_API_KEY=api_new_key
 ```
+
+---
+
+## `AuthError` (403) khi gọi AI agent hoặc document AI
+
+AI agent và document AI cần organization id ngay cả khi dùng API key. Hãy truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) vào constructor; xem [Tham chiếu Header](/sdk/authentication/#header-reference) để biết khi nào nó được gửi. Lý do từ server nằm trong thông báo lỗi (TypeScript) hoặc trong `e.body` (Python).
+
 ---
 
 ## `ApiError: [404]` với đường dẫn kép trong URL
@@ -31,7 +41,7 @@ IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
 
 ## Integration tests đều bị bỏ qua
 
-`IMBRACE_API_KEY` chưa được đặt.
+`IMBRACE_API_KEY` chưa được đặt. Integration tests của Python chạy trên môi trường `develop`, nên key phải được lấy từ đó.
 
 ```bash
 # Đặt tạm thời trong quá trình thực thi
@@ -51,7 +61,6 @@ echo "IMBRACE_API_KEY=api_xxx" >> py/.env
 | ----------------------------------- | --------------------------------- |
 | `tests/unit/*.test.ts`              | `../../src/client.js`             |
 | `tests/unit/resources/*.test.ts`    | `../../../src/resources/x.js`     |
-| `tests/integration/*.test.ts`       | `../../src/client.js`             |
 
 ---
 
@@ -67,10 +76,11 @@ mypy src/imbrace --exclude site-packages
 
 ## CLI: lệnh trả về `401 Unauthorized`
 
-Thông tin xác thực của bạn đã hết hạn hoặc máy chủ API có token cũ.
+Thông tin xác thực của bạn đã hết hạn, hoặc nó thuộc về một môi trường khác với môi trường của profile.
 
 ```bash
-imbrace login --api-key api_xxx...
+imbrace login --api-key api_xxx...                 # stable = iMBrace Cloud (mặc định)
+imbrace login --api-key api_xxx... --env sandbox   # key được cấp trên sandbox
 ```
 
 ---

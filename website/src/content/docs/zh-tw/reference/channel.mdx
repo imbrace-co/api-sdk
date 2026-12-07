@@ -7,6 +7,10 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 `client.channel` 管理訊息頻道 — 聯絡人透過這些入口點與您的 AI 代理互動。支援的頻道類型：**Web、WhatsApp、Facebook Messenger、Instagram、Email、WeChat、LINE**。
 
+:::caution[Python：頻道模型]
+在 Python SDK（1.7.1）中，傳回 `Channel` 模型的方法（`list`、`list_all`、`get`、`create`、`update`、`replace`、`create_web`，以及其他 `create_*` / `update_*` 頻道方法）遇到 `type` 為平台名稱（例如 `web` 或 `whatsapp`）的頻道時，會擲出 pydantic `ValidationError`：Python 模型只接受 `direct`、`group`、`broadcast` 和 `support`。傳回一般 dict 的方法不受影響：`get_count`、`get_conv_count`、`delete`、憑證、工作流程與團隊相關方法，以及 `create_whats_app` / `create_whats_app_v2` / `create_whats_app_v3` / `update_whats_app`。
+:::
+
 ---
 
 ## 結構定義
@@ -42,26 +46,29 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 | 方法 | TypeScript | Python | 說明 |
 |--------|-----------|--------|------|
-| 列出頻道 | `list` | `list` | 列出所有頻道，可依類型篩選 |
+| 列出頻道 | `list` | `list` | 列出頻道，可依類型篩選。回應為 `{ data, total }` |
+| 逐一走訪所有頻道 | — | `list_all` | 走訪每一頁的 Python 產生器 |
 | 取得頻道 | `get` | `get` | 依 ID 取得頻道 |
 | 建立頻道 | `create` | `create` | 通用頻道建立 |
 | 更新頻道 | `update` | `update` | 切換啟用狀態或更新設定 |
+| 取代頻道 | `replace` | `replace` | 取代頻道（body 中帶 `channel_id`） |
 | 刪除頻道 | `delete` / `deleteV3` | `delete` / `delete_v3` | 刪除頻道 |
-| 取得數量 | `getCount` | `get_count` | 頻道總數 |
+| 取得數量 | `getCount` | `get_count` | 各類型的頻道數量 |
+| 取得對話數量 | `getConvCount` | `get_conv_count` | 目前使用者在各頻道類型的對話數量（`view`、`teamId` / `team_id`） |
 
 ### 依類型建立
 
 | 方法 | TypeScript | Python | 說明 |
 |--------|-----------|--------|------|
-| 建立 Web | `createWeb` | `create_web` | Web 聊天頻道 |
+| 建立 Web | `createWeb` / `createWebV3` | `create_web` / `create_web_v3` | Web 聊天頻道 |
 | 建立 Facebook | `createFacebook` | `create_facebook` | Facebook Messenger 頻道 |
 | 更新 Facebook | `updateFacebook` | `update_facebook` | 更新 Facebook 頻道設定 |
-| 建立 Instagram | `createInstagram` | `create_instagram` | Instagram 頻道 |
+| 建立 Instagram | `createInstagram` / `createInstagramV2` | `create_instagram` / `create_instagram_v2` | Instagram 頻道 |
 | 建立 Email | `createEmail` | `create_email` | Email 頻道 |
 | 建立 WeChat | `createWechat` | `create_wechat` | WeChat 頻道 |
 | 建立 LINE | `createLine` | `create_line` | LINE 頻道 |
-| 建立 WhatsApp | `createWhatsApp` | `create_whatsapp` | WhatsApp 頻道 |
-| 更新 WhatsApp | `updateWhatsApp` | `update_whatsapp` | 更新 WhatsApp 設定 |
+| 建立 WhatsApp | `createWhatsApp` / `createWhatsAppV2` / `createWhatsAppV3` | `create_whatsapp` / `create_whatsapp_v2` / `create_whatsapp_v3`（傳回 dict：`create_whats_app`、`create_whats_app_v2`、`create_whats_app_v3`） | WhatsApp 頻道（v1、v2、v3 開通路由） |
+| 更新 WhatsApp | `updateWhatsApp` | `update_whatsapp`（傳回 dict：`update_whats_app`） | 更新 WhatsApp 設定 |
 
 ### 憑證
 
@@ -88,17 +95,24 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const channels = await client.channel.list({ type: "whatsapp" });
-for (const ch of channels) {
-  console.log(ch.id, ch.name, ch.is_active);
+import type { Channel } from "@imbrace/sdk";
+
+// 伺服器回傳 { data, total }；TypeScript 的回傳型別卻標示為 Channel[]。
+const res = (await client.channel.list({ type: "whatsapp" })) as unknown as {
+  data: Channel[];
+  total: number;
+};
+for (const ch of res.data) {
+  console.log(ch.id, ch.name, ch.type);
 }
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
+# 請參閱上方的注意事項：在 1.7.1 中，遇到 "whatsapp" 等頻道類型時這會擲出錯誤。
 channels = client.channel.list(type="whatsapp")
 for ch in channels.data:
-    print(ch.id, ch.name, ch.is_active)
+    print(ch.id, ch.name, ch.type)
 ```
 </TabItem>
 </Tabs>
