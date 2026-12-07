@@ -13,30 +13,11 @@ import { Aside } from "@astrojs/starlight/components";
 npm install -g @imbrace/cli
 ```
 
-### From Source
-
-Clone the repository and run the install script:
-
-```bash
-git clone https://github.com/imbrace-co/imbrace-cli.git
-cd imbrace-cli
-./install.sh
-```
-
-`install.sh` runs `bun install` (or `npm install` if Bun is not available), `npm run build`, `npm link`, then symlinks `imbrace` into `/opt/homebrew/bin` (Apple Silicon) or `/usr/local/bin` (Intel).
-
-### Manual Build
-
-```bash
-cd cli
-npm install
-npm run build
-npm link
-```
+The package is [@imbrace/cli on npm](https://www.npmjs.com/package/@imbrace/cli); its source repository is private, so install from npm. Check the install with `imbrace --version`.
 
 ## Authentication
 
-Resource commands (ai-agent, data-board, document-ai, guardrail, orchestrator, workflow) auto-prompt login if not authenticated for the resolved profile. Auth and profile management commands (`login`, `logout`, `whoami`, `docs`, `profile`) do not auto-prompt.
+Resource commands (ai-agent, data-board, dataiq, document-ai, guardrail, orchestrator, workflow) auto-prompt login if not authenticated for the resolved profile. The other commands (`login`, `logout`, `whoami`, `docs`, `update`, `mcp`, `profile`) do not auto-prompt.
 
 Credentials and environment settings are stored in **profiles**. Resolution order: `--profile` flag > `IMBRACE_PROFILE` env var > `active_profile` config > `"default"`.
 
@@ -48,19 +29,20 @@ Pass no flags to be prompted interactively:
 imbrace login
 ```
 
-You will be asked to choose a method (API Key or Email + Password) and optionally set a profile name and SDK environment.
+You will be asked to choose a method (API Key or Email + Password), a profile name and an SDK environment: `stable` (the default, iMBrace Cloud), `sandbox`, `develop`, `prodv2` (same gateway as `stable`), or **other** to type the gateway URL of an on-premise or customer deployment (the same as `--base-url`). Without a terminal (CI, a coding agent's shell) the prompt is not available: pass `--api-key`, or `--email` and `--password`.
 
 ### Login with API Key
 
-Recommended for CI/CD and coding agents:
+Recommended for CI/CD and coding agents. The CLI checks the key with one call before saving it:
 
 ```bash
 imbrace login --api-key api_xxx...
 imbrace login --api-key api_xxx... --profile work
 imbrace login --api-key api_xxx... --profile dev --env sandbox --org-id org_xxx
+imbrace login --api-key api_xxx... --base-url https://app-gateway.customer.example.com
 ```
 
-Additional flags: `--base-url`, `--timeout`, `--check-health`, `--services`.
+`--env` accepts `stable` (default, iMBrace Cloud), `sandbox`, `develop` and `prodv2`; there is no `cloud` value. An API key only works on the environment that issued it, so pick the matching `--env` or `--base-url`. Additional flags: `--timeout`, `--check-health`, `--services`.
 
 ### Login with Email + Password
 
@@ -94,7 +76,7 @@ imbrace logout --profile work
 ```
 
 <Aside type="tip">
-  If a command returns 401, run `imbrace login --api-key api_xxx...` again.
+  If a command returns 401, run `imbrace login --api-key api_xxx...` again, with the `--env` or `--base-url` of the environment that issued the key.
 </Aside>
 
 ## Updating the CLI

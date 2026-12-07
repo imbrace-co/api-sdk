@@ -383,6 +383,13 @@ declare module 'astro:content' {
   collection: "docs";
   data: InferEntrySchema<"docs">
 } & { render(): Render[".md"] };
+"mcp/agent-toolkit.mdx": {
+	id: "mcp/agent-toolkit.mdx";
+  slug: "mcp/agent-toolkit";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
 "mcp/overview.mdx": {
 	id: "mcp/overview.mdx";
   slug: "mcp/overview";
@@ -446,9 +453,23 @@ declare module 'astro:content' {
   collection: "docs";
   data: InferEntrySchema<"docs">
 } & { render(): Render[".mdx"] };
+"sdk/a2a.mdx": {
+	id: "sdk/a2a.mdx";
+  slug: "sdk/a2a";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
 "sdk/ai-agent.mdx": {
 	id: "sdk/ai-agent.mdx";
   slug: "sdk/ai-agent";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
+"sdk/audit-trail.mdx": {
+	id: "sdk/audit-trail.mdx";
+  slug: "sdk/audit-trail";
   body: string;
   collection: "docs";
   data: InferEntrySchema<"docs">
@@ -621,6 +642,13 @@ declare module 'astro:content' {
   collection: "docs";
   data: InferEntrySchema<"docs">
 } & { render(): Render[".mdx"] };
+"vi/mcp/agent-toolkit.mdx": {
+	id: "vi/mcp/agent-toolkit.mdx";
+  slug: "vi/mcp/agent-toolkit";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
 "vi/mcp/overview.mdx": {
 	id: "vi/mcp/overview.mdx";
   slug: "vi/mcp/overview";
@@ -684,9 +712,23 @@ declare module 'astro:content' {
   collection: "docs";
   data: InferEntrySchema<"docs">
 } & { render(): Render[".mdx"] };
+"vi/sdk/a2a.mdx": {
+	id: "vi/sdk/a2a.mdx";
+  slug: "vi/sdk/a2a";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
 "vi/sdk/ai-agent.mdx": {
 	id: "vi/sdk/ai-agent.mdx";
   slug: "vi/sdk/ai-agent";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
+"vi/sdk/audit-trail.mdx": {
+	id: "vi/sdk/audit-trail.mdx";
+  slug: "vi/sdk/audit-trail";
   body: string;
   collection: "docs";
   data: InferEntrySchema<"docs">
@@ -1006,6 +1048,13 @@ declare module 'astro:content' {
   collection: "docs";
   data: InferEntrySchema<"docs">
 } & { render(): Render[".md"] };
+"zh-cn/mcp/agent-toolkit.mdx": {
+	id: "zh-cn/mcp/agent-toolkit.mdx";
+  slug: "zh-cn/mcp/agent-toolkit";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
 "zh-cn/mcp/overview.mdx": {
 	id: "zh-cn/mcp/overview.mdx";
   slug: "zh-cn/mcp/overview";
@@ -1069,9 +1118,23 @@ declare module 'astro:content' {
   collection: "docs";
   data: InferEntrySchema<"docs">
 } & { render(): Render[".mdx"] };
+"zh-cn/sdk/a2a.mdx": {
+	id: "zh-cn/sdk/a2a.mdx";
+  slug: "zh-cn/sdk/a2a";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
 "zh-cn/sdk/ai-agent.mdx": {
 	id: "zh-cn/sdk/ai-agent.mdx";
   slug: "zh-cn/sdk/ai-agent";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
+"zh-cn/sdk/audit-trail.mdx": {
+	id: "zh-cn/sdk/audit-trail.mdx";
+  slug: "zh-cn/sdk/audit-trail";
   body: string;
   collection: "docs";
   data: InferEntrySchema<"docs">
@@ -1391,6 +1454,13 @@ declare module 'astro:content' {
   collection: "docs";
   data: InferEntrySchema<"docs">
 } & { render(): Render[".md"] };
+"zh-tw/mcp/agent-toolkit.mdx": {
+	id: "zh-tw/mcp/agent-toolkit.mdx";
+  slug: "zh-tw/mcp/agent-toolkit";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
 "zh-tw/mcp/overview.mdx": {
 	id: "zh-tw/mcp/overview.mdx";
   slug: "zh-tw/mcp/overview";
@@ -1454,9 +1524,23 @@ declare module 'astro:content' {
   collection: "docs";
   data: InferEntrySchema<"docs">
 } & { render(): Render[".mdx"] };
+"zh-tw/sdk/a2a.mdx": {
+	id: "zh-tw/sdk/a2a.mdx";
+  slug: "zh-tw/sdk/a2a";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
 "zh-tw/sdk/ai-agent.mdx": {
 	id: "zh-tw/sdk/ai-agent.mdx";
   slug: "zh-tw/sdk/ai-agent";
+  body: string;
+  collection: "docs";
+  data: InferEntrySchema<"docs">
+} & { render(): Render[".mdx"] };
+"zh-tw/sdk/audit-trail.mdx": {
+	id: "zh-tw/sdk/audit-trail.mdx";
+  slug: "zh-tw/sdk/audit-trail";
   body: string;
   collection: "docs";
   data: InferEntrySchema<"docs">

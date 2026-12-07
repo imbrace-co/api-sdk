@@ -34,9 +34,20 @@ For a guided walkthrough, see [DataBoards in the SDK guide](/sdk/databoard/).
 |-------|------|-------------|
 | `_id` | string | Unique field ID |
 | `name` | string | Field display name |
-| `type` | string | Field type (text, number, date, select, etc.) |
-| `options` | object[]? | Type-specific configuration |
+| `type` | string | Field type, e.g. `ShortText`, `LongText`, `Number`, `Email`, `Phone`, `Date`, `SingleSelection`, `MultipleSelection`, `Checkbox`, `Currency` |
+| `data` | object[]? | Choices for selection fields: `{ value, color?, order? }` |
+| `options` | unknown[]? | Type-specific configuration |
 | `required` | boolean? | Whether the field is mandatory |
+
+### BoardItem
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | string | Unique item ID |
+| `board_id` | string | Board this item belongs to |
+| `fields` | object | Field values keyed by field ID |
+| `created_at` | string | ISO 8601 creation timestamp |
+| `updated_at` | string | ISO 8601 last-updated timestamp |
 
 ### CreateBoardInput
 
@@ -44,8 +55,8 @@ For a guided walkthrough, see [DataBoards in the SDK guide](/sdk/databoard/).
 |-------|------|----------|-------------|
 | `name` | string | ✓ | Board name |
 | `description` | string | | Optional description |
-| `type` | string | | Board type |
-| `fields` | object[] | | Initial field definitions |
+| `type` | string | | Board kind, e.g. `"DocumentAI"`, `"Contacts"`, `"Opportunities"`. Omit for a default board |
+| `fields` | object[] | | Initial field definitions (`name`, `type`, optional `data`, `description`, …) |
 | `team_ids` | string[] | | Team IDs with access |
 | `show_id` | boolean | | Show ID column |
 
@@ -68,10 +79,12 @@ For a guided walkthrough, see [DataBoards in the SDK guide](/sdk/databoard/).
 
 | Method | TypeScript | Python | Description |
 |--------|-----------|--------|-------------|
-| Export CSV | `exportCsv` | `export_csv` | Export all items as CSV |
+| Export CSV | `exportCsv` | `export_csv` | Export all items as CSV text |
+| Export CSV by email | `exportCsvViaMail` | `export_csv_via_mail` | Ask the server to email the CSV export |
 | Import CSV | `importCsv` | `import_csv` | Import items from a CSV file |
 | Import Excel | `importExcel` | `import_excel` | Import items from an Excel file |
 | Get import progress | `getImportProgress` | `get_import_progress` | Poll the status of a running import |
+| Upload board file | `uploadBoardFile` / `uploadBoardFileV2` | `upload_board_file` / `upload_board_file_v2` | Upload a file for an attachment field; returns `{ url }` |
 
 ### Fields
 
@@ -94,7 +107,8 @@ For a guided walkthrough, see [DataBoards in the SDK guide](/sdk/databoard/).
 | Delete item | `deleteItem` | `delete_item` | Remove an item |
 | Bulk delete | `bulkDeleteItems` | `bulk_delete_items` | Delete multiple items by ID |
 | Search | `search` | `search` | Full-text search within a board |
-| Link items | `linkItems` | `link_items` | Link an item to a related board item |
+| Get related items | `getRelatedItems` | `get_related_items` | Items of another board linked to an item |
+| Link items | `linkItems` | `link_items` | Link an item to items of a related board (`relatedItemIds`) |
 | Unlink items | `unlinkItems` | `unlink_items` | Remove a link between items |
 
 ### Segments
@@ -106,9 +120,45 @@ For a guided walkthrough, see [DataBoards in the SDK guide](/sdk/databoard/).
 | Update segment | `updateSegment` | `update_segment` | Update a segment's filter |
 | Delete segment | `deleteSegment` | `delete_segment` | Remove a segment |
 
+### Knowledge Hub folders and files
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
+| List / search folders | `listFolders` / `searchFolders` | `list_folders` / `search_folders` | All folders of the org, or a search by `q` |
+| Get folder / contents | `getFolder` / `getFolderContents` | `get_folder` / `get_folder_contents` | Folder metadata, or the folder with its subfolders and files |
+| Create / update folder | `createFolder` / `updateFolder` | `create_folder` / `update_folder` | `organization_id`, `source_type` and `parent_folder_id` default to the caller's org, `"upload"` and `"root"` |
+| Delete folders | `deleteFolders({ ids })` | `delete_folders(ids)` | Delete several folders |
+| Folder sync | `setFolderSync` | `set_folder_sync` | Turn syncing of an external (Drive) folder on or off |
+| Search / get files | `searchFiles({ folderId })` / `getFile` | `search_files(folder_id)` / `get_file` | Files in a folder, or one file |
+| Create / upload / update file | `createFile` / `uploadFile` / `updateFile` | `create_file` / `upload_file` / `update_file` | `uploadFile` returns the file record; use its `id` |
+| Download file | `downloadFile` | `download_file` | Raw response with the file body |
+| Delete files | `deleteFiles({ ids })` | `delete_files(ids)` | Delete several files |
+| AI tags | `generateAiTags` | `generate_ai_tags` | Suggest tags for a file or text |
+| Link preview | `getLinkPreview` | `get_link_preview` | Title, description and image of a URL |
+
+### Team access
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
+| Get team access | `getTeamAccess` | `get_team_access` | What one team can do on each restricted board and folder |
+| Update team access | `updateTeamAccess` | `update_team_access` | Set `none` / `read` / `write` per board or folder (org owners and admins only) |
+
+### External drives (Google Drive, OneDrive)
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
+| List providers | `listDriveProviders` | `list_drive_providers` | Which drive providers the server has configured |
+| Start sign-in | `initiateDriveAuth` | `initiate_drive_auth` | Returns `auth_url` and `session_id` |
+| Session status | `getDriveSessionStatus` | `get_drive_session_status` | `connected: false` until the user finishes sign-in. Replaces the deprecated `getOneDriveSessionStatus` / `get_onedrive_session_status` |
+| Browse drive | `listDriveFolders` / `listDriveFiles` | `list_drive_folders` / `list_drive_files` | Needs `sessionId` in the params |
+| Sync status | `getDriveSyncStatus` | `get_drive_sync_status` | Background sync state of a drive |
+| Download drive file | `downloadDriveFile` | `download_drive_file` | Raw response with the file body |
+
 ---
 
 ## list / list
+
+TypeScript accepts `limit`, `skip`, `sort`, `hidden` and `types`; Python accepts `limit` (default 20) and `skip`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -139,9 +189,13 @@ const board = await client.boards.create({
   name: "Enterprise Leads",
   description: "Leads from the enterprise segment",
   fields: [
-    { name: "Company", type: "text" },
-    { name: "Deal Size", type: "number" },
-    { name: "Stage", type: "select", options: { choices: ["Prospect", "Qualified", "Closed"] } },
+    { name: "Company", type: "ShortText" },
+    { name: "Deal Size", type: "Number" },
+    {
+      name: "Stage",
+      type: "SingleSelection",
+      data: [{ value: "Prospect" }, { value: "Qualified" }, { value: "Closed" }],
+    },
   ],
 });
 ```
@@ -152,9 +206,13 @@ board = client.boards.create(
     "Enterprise Leads",
     description="Leads from the enterprise segment",
     fields=[
-        {"name": "Company", "type": "text"},
-        {"name": "Deal Size", "type": "number"},
-        {"name": "Stage", "type": "select", "options": {"choices": ["Prospect", "Qualified", "Closed"]}},
+        {"name": "Company", "type": "ShortText"},
+        {"name": "Deal Size", "type": "Number"},
+        {
+            "name": "Stage",
+            "type": "SingleSelection",
+            "data": [{"value": "Prospect"}, {"value": "Qualified"}, {"value": "Closed"}],
+        },
     ],
 )
 ```
@@ -165,7 +223,7 @@ board = client.boards.create(
 
 ## createItem / create_item
 
-Pass a `fields` array where each entry has a `board_field_id` (the `_id` of a `BoardField`) and the corresponding `value`.
+Pass a `fields` array where each entry has a `board_field_id` (the `_id` of a `BoardField`) and the corresponding `value`. An object keyed by field ID (`{ fields: { [fieldId]: value } }`) is accepted too.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -215,7 +273,7 @@ print(f"{len(page['data'])} of {page['total']} items")
 
 ## search
 
-Full-text search within a board's items.
+Full-text search within a board's items. Returns `{ success, message: { hits, estimatedTotalHits, ... } }`, where `hits` are board items. TypeScript also accepts `filter` and `sort`; Python takes `q`, `limit` (default 100) and `offset`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -260,13 +318,15 @@ print(result)
 
 ## createField / create_field
 
+The server answers with the whole board; the SDK returns the new field.
+
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
 const field = await client.boards.createField("board_id", {
   name: "Priority",
-  type: "select",
-  options: { choices: ["Low", "Medium", "High"] },
+  type: "SingleSelection",
+  data: [{ value: "Low" }, { value: "Medium" }, { value: "High" }],
 });
 ```
 </TabItem>
@@ -274,8 +334,8 @@ const field = await client.boards.createField("board_id", {
 ```python
 field = client.boards.create_field("board_id", {
     "name": "Priority",
-    "type": "select",
-    "options": {"choices": ["Low", "Medium", "High"]},
+    "type": "SingleSelection",
+    "data": [{"value": "Low"}, {"value": "Medium"}, {"value": "High"}],
 })
 ```
 </TabItem>

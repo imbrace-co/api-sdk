@@ -1,11 +1,20 @@
 ---
 title: Overview
-description: What Imbrace is and what you can build with the SDK.
+description: What iMBrace is, the four ways to build on it, and which credential each one uses.
 ---
 
-Imbrace is a customer engagement platform — it handles chat channels, CRM pipelines, AI agents, automated workflows, and document processing in one place. The SDK lets you embed those features directly into your own applications without building the infrastructure yourself.
+iMBrace is a customer engagement platform: chat channels, CRM boards, AI agents, automated workflows and document processing in one place. Everything goes through one **gateway** per environment, and you can build on it in four ways.
 
 New to iMBrace? [Take the course](/learn/).
+
+### Pick a path
+
+| You want to… | Use | Signs in with |
+|---|---|---|
+| Call iMBrace from your own app or backend (TypeScript / Python) | [SDK](/sdk/overview/) `@imbrace/sdk` / `imbrace` | API key, or a per-user access token |
+| Let an AI agent read or change your iMBrace data | [Hosted MCP server](/mcp/overview/), or the [Agent Toolkit](/mcp/agent-toolkit/) plugin that bundles it | Browser sign-in (OAuth) on iMBrace Cloud and Sandbox; API key on gateways without OAuth (some on-premise) |
+| Script iMBrace from the terminal or CI | [CLI](/cli/overview/) `@imbrace/cli` | API key, or email + password |
+| Have your coding agent build and host a whole app on iMBrace | [Vibe coding](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) with `imbrace-vibe-code` and [`/skill.md`](https://engineer.imbrace.co/skill.md) | Browser sign-in, no key to copy |
 
 ### What You Can Build
 
@@ -13,12 +22,7 @@ New to iMBrace? [Take the course](/learn/).
 - **Automated workflows** — trigger and manage multi-step automations via the workflow engine
 - **CRM pipelines** — create boards, manage leads, search and export deal data
 - **Document processing** — extract structured data from PDFs and invoices, generate embeddings
-
-### CLI Tool
-
-Imbrace also provides a command-line interface (`@imbrace/cli`) for interacting with the platform from the terminal. It is designed for developers and coding agents — install it alongside the SDK for quick prototyping, debugging, and automation.
-
-See [CLI Overview](/cli/overview/) for details.
+- **Hosted apps** — full apps deployed under your organization at `<dashboard>/<organization>/<app>/`
 
 ### Available SDKs
 
@@ -27,22 +31,26 @@ See [CLI Overview](/cli/overview/) for details.
 | TypeScript / JavaScript | `@imbrace/sdk` | Node.js 18+, browser |
 | Python | `imbrace` | Python 3.9+ |
 
+### Environments
+
+| Environment | SDK `env` | Gateway | Dashboard |
+|---|---|---|---|
+| iMBrace Cloud (production, default) | `cloud` | `https://app-gatewayv2.imbrace.co` | `https://cloud.imbrace.co` |
+| iMBrace Sandbox (trying things out) | `sandbox` | `https://app-gateway.sandbox.imbrace.co` | `https://sandbox.imbrace.co` |
+| On-premise / your company's own iMBrace | `baseUrl` (TS) / `base_url` (Python) | ask your administrator | |
+
+Each environment has its own accounts, organizations and API keys. The CLI calls iMBrace Cloud `stable`. More in the [Setup Guide](/getting-started/setup/#environments).
+
 ### Authentication
 
-There are two ways to authenticate:
+There are two credential types:
 
-- **Access token** — for user-facing apps. Obtained after a user logs in via OTP or OAuth. Pass it as `accessToken` when initializing the client.
-- **API key** — for server-to-server integrations. Generate one from the Imbrace admin dashboard. Pass it as `apiKey`.
+- **API key** (`api_...`) — for servers, scripts and CI. One per organization: generate it in the iMBrace dashboard under **GovernCore → Generate External Token** (it is shown once). Pass it as `apiKey`. See [Get an API Key](/guides/api-key/).
+- **Access token** (`acc_...`) — for apps where each user signs in. Your app obtains it with the SDK's email OTP or password login, then `selectOrganization()`. Pass it as `accessToken`. See [Authentication](/sdk/authentication/).
 
-### Gateway
+The SDKs do not read environment variables: load your key from `.env` (or your framework's config) and pass it in. `organizationId` is optional for most calls, because the API key already names the organization; pass it for AI agents and document AI.
 
-All SDK requests route through:
-
-```
-https://app-gatewayv2.imbrace.co
-```
-
-The gateway is set by default — you do not need to configure it unless you are targeting a different environment.
+The MCP server and `imbrace-vibe-code` can also sign you in in the browser, so you never copy a key.
 
 ### Quick Example
 
@@ -50,7 +58,8 @@ The gateway is set by default — you do not need to configure it unless you are
 import { ImbraceClient } from "@imbrace/sdk"
 
 const client = new ImbraceClient({
-  accessToken: process.env.IMBRACE_ACCESS_TOKEN,
+  apiKey: process.env.IMBRACE_API_KEY,
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // needed for AI agents
   env: "cloud",
 })
 

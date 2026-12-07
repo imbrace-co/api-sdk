@@ -78,7 +78,7 @@ Common `resource` values:
 
 ## Export everything
 
-`iterate()` walks every matching entry, page by page, newest first.
+`iterate()` walks every matching entry, page by page (100 per page unless you pass `limit`), newest first, following `pagination.nextCursor`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -228,7 +228,7 @@ A longer retention applies at once (`outcome: "increased"`). A shorter one is sc
 | Download, restore, extend, release | Admins |
 | Change the retention | The organization's owner or an admin |
 
-Refusals come back as errors with a `code`, for example `live_month` (409: that month is still live), `not_archived` (404), `purged` (410), `not_restored` (409).
+A refusal raises `ApiError` with the HTTP status in `statusCode` (Python `status_code`); the response body, included in the error message, carries a `code`, for example `live_month` (409: that month is still live), `not_archived` (404), `purged` (410), `not_restored` (409). A missing permission (401/403) raises `AuthError` instead.
 
 ---
 

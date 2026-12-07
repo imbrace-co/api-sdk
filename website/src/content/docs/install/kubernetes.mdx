@@ -36,7 +36,8 @@ once, and every future upgrade is the same single `upgrade --install` call.
 1. **Install the CLI**
 
     The bootstrap script downloads `imbrace-installer`, pre-stages the chart
-    tarball under `/opt/imbrace-installer/chart/`, and symlinks the binary
+    tarball under `/opt/imbrace-installer/chart/` (the `lenovo` edition
+    unless you set `IMBRACE_EDITION`), and symlinks the binary
     into `/usr/bin/`. After this step every subsequent command is just
     `imbrace-installer …` — no `./`, no path.
 
@@ -105,19 +106,33 @@ once, and every future upgrade is the same single `upgrade --install` call.
 
 3. **Install the IMBRACE app**
 
-    Replace `<IP_PUBLIC/DOMAIN_PUBLIC>` with the host's public IP **or** the
-    DNS name you want IMBRACE to be reachable at. The installer creates the
-    `imbrace-services` namespace, applies the chart, and waits up to 30
-    minutes for the post-install DB-init jobs (apworkflow / ips / platform)
-    to complete.
+    Replace `<EDITION>` with the chart edition iMBrace gave you (the bucket
+    publishes `lenovo`, `standard` and `oss`) and `<IP_PUBLIC/DOMAIN_PUBLIC>`
+    with the host's public IP **or** the DNS name you want IMBRACE to be
+    reachable at. The installer creates the `imbrace-services` namespace,
+    applies the chart, and waits up to 30 minutes for the post-install
+    DB-init jobs (apworkflow / ips / platform) to complete.
 
     ```bash
-    sudo imbrace-installer upgrade --install imbrace \
+    sudo imbrace-installer --version <EDITION> upgrade --install imbrace \
         --set global.publicHost=<IP_PUBLIC/DOMAIN_PUBLIC>
     ```
 
+    `--version <EDITION>` is a global flag, so it goes **before**
+    `upgrade`. Without it, `upgrade --install` looks for a chart at the
+    bucket root, which is not published, and the download fails. The
+    latest chart version of the edition is picked automatically.
+    `global.publicHost` is used by the `oss` edition; `lenovo` and
+    `standard` render relative URLs and ignore it.
+
     If TLS is terminated upstream (HAProxy / Traefik / cert-manager), also
     pass `--set global.publicScheme=https`.
+
+    <Aside type="tip">
+    `install.sh` can also run steps 1–3 in one go, with a preflight check
+    of CPU, RAM, disk and GPU:
+    `curl -fsSL https://imbrace-install-tool.s3.ap-east-1.amazonaws.com/install.sh | sudo bash -s -- deploy <EDITION>`.
+    </Aside>
 
 </Steps>
 
@@ -193,7 +208,7 @@ with a fresh registry password in the env:
 
 ```bash
 export IMBRACE_REGISTRY_PASSWORD=<ECR_TOKEN>
-sudo -E imbrace-installer upgrade --install imbrace \
+sudo -E imbrace-installer --version <EDITION> upgrade --install imbrace \
     --set global.publicHost=<IP_PUBLIC/DOMAIN_PUBLIC>
 ```
 
@@ -202,6 +217,6 @@ sudo -E imbrace-installer upgrade --install imbrace \
 - **GPU workloads:** `sudo imbrace-installer gpu 590.48.01`
 - **Upgrade an existing install:** re-run step 3 — `upgrade --install` is
   the update path
-- **Check the published chart version:** `imbrace-installer version`
+- **Check the installed and published chart version:** `imbrace-installer --version <EDITION> version`
 - **Air-gapped / private mirror:** set `IMBRACE_S3_BASE` and
   `IMBRACE_CLI_BASE` before step 1

@@ -5,28 +5,30 @@ description: Architecture and authentication flow of the Imbrace CLI.
 
 import { Aside } from "@astrojs/starlight/components";
 
-The Imbrace CLI (`@imbrace/cli`) is a terminal tool for interacting with the Imbrace platform. Commands call the Imbrace platform directly via the `@imbrace/sdk` package. Source: [imbrace-co/imbrace-cli](https://github.com/imbrace-co/imbrace-cli).
+The Imbrace CLI (`@imbrace/cli`) is a terminal tool for interacting with the Imbrace platform. Commands call the Imbrace platform directly via the `@imbrace/sdk` package. Package: [@imbrace/cli on npm](https://www.npmjs.com/package/@imbrace/cli) (the source repository is private).
 
-> **Current version:** `v0.8.2`
+> **Current version:** `0.10.1`
 
 ```
-imbrace (CLI) → https://app-gatewayv2.imbrace.co (Imbrace Platform)
+imbrace (CLI) → https://app-gatewayv2.imbrace.co (iMBrace Cloud, the default `stable` environment)
 ```
 
-Besides resource commands, the CLI can run as an **MCP server** (`imbrace mcp`), exposing the whole Imbrace API as tools for AI agents — see [Commands → MCP Server](/cli/commands/#mcp-server).
+`--env sandbox` or `--env develop` picks another iMBrace environment, and `--base-url` points the CLI at any other gateway (on-premise or customer). The CLI has no `cloud` value: `stable` is iMBrace Cloud (`prodv2` is the same gateway).
+
+Besides resource commands, the CLI can run as an **MCP server** (`imbrace mcp`), exposing the Imbrace API as tools for AI agents — see [Commands → MCP Server](/cli/commands/#mcp-server).
 
 ## Authentication Flow
 
 The CLI supports two authentication methods:
 
-**1. API Key** (credential starts with `sk-` or `api_`):
+**1. API Key** (credential starts with `api_` or `sk-`):
 - Passed directly to SDK: `new ImbraceClient({ apiKey: credential })`
-- Stored as-is in local config
+- Checked with one call (`client.boards.list()`), then stored as-is in local config
 
-**2. Email + Password** (returns JWT token):
-- SDK: `client.login(email, password)` returns the user's organizations; the CLI then calls `client.selectOrganization(orgId)` to obtain an org-scoped token
+**2. Email + Password** (stores an access token):
+- SDK: `client.login(email, password)` returns the user's organizations; the CLI then calls `client.selectOrganization(orgId)` to obtain an org-scoped access token
 - Multi-org accounts: pass `--org-id` (single-org auto-selects, multi-org prompts in a TTY)
-- The org-scoped JWT is stored as the credential
+- The org-scoped access token is stored as the credential and sent as `accessToken` on later calls
 
 ### Credential Storage
 
@@ -42,10 +44,10 @@ Each profile stores:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `credential` | string | API key or JWT token |
+| `credential` | string | API key or access token |
 | `method` | `"api-key"` \| `"password"` | Authentication method |
 | `email` | string? | Email (for password auth) |
-| `env` | `"stable"` \| `"sandbox"` \| `"develop"` \| `"prodv2"`? | SDK environment preset |
+| `env` | `"stable"` \| `"sandbox"` \| `"develop"` \| `"prodv2"`? | SDK environment preset (unset = `stable`, iMBrace Cloud) |
 | `base_url` | string? | Override gateway base URL |
 | `organization_id` | string? | Organization ID |
 | `timeout` | number? | Request timeout in ms |
@@ -56,31 +58,36 @@ Resolution order for profile selection: `--profile` flag > `IMBRACE_PROFILE` env
 
 ### Auto-login
 
-Resource commands (ai-agent, data-board, document-ai, guardrail, orchestrator, workflow) extend `BaseCommand`, which calls `ensureLoggedIn()` on init. If no credential is found for the resolved profile, it interactively prompts the user to choose a login method (API Key or Email + Password). Auth and profile management commands (`login`, `logout`, `whoami`, `docs`, `profile/*`) extend `Command` directly and do not auto-prompt.
+Resource commands (ai-agent, data-board, dataiq, document-ai, guardrail, orchestrator, workflow) extend `BaseCommand`, which calls `ensureLoggedIn()` on init. If no credential is found for the resolved profile, it interactively prompts the user to choose a login method (API Key or Email + Password). The other commands (`login`, `logout`, `whoami`, `docs`, `update`, `mcp`, `profile/*`) extend `Command` directly and do not auto-prompt; `imbrace mcp` exits with an error instead, because stdout is its JSON-RPC channel.
 
-All commands accept a global `--profile` flag to target a specific profile, overriding `IMBRACE_PROFILE` env var and the `active_profile` setting.
+Resource commands, plus `login`, `logout`, `whoami` and `mcp`, accept a `--profile` flag to target a specific profile, overriding the `IMBRACE_PROFILE` env var and the `active_profile` setting. `docs`, `update` and the `profile` commands do not take it.
 
 <Aside type="tip">
-  Most commands accept `--json` for machine-readable output (exceptions: `login`, `logout`). All commands accept `-h` / `--help` for usage.
+  Most commands accept `--json` for machine-readable output (exceptions: `login`, `logout`, `mcp`, `data-board export-csv`). Every command accepts `--help`; resource commands and `mcp` also accept `-h`.
 </Aside>
 
 ## Project Structure
 
+The published package (`@imbrace/cli`, built with oclif) has 95 commands:
+
 ```
-imbrace-cli/
-└── cli/                     ← oclif CLI
-    └── src/
-        ├── base-command.ts       ← Auto-login
-        ├── config.ts             ← Credential store (conf)
-        └── commands/
-            ├── login.ts / logout.ts / whoami.ts / docs.ts
-            ├── profile/      (6 commands: create, delete, list, rename, show, use)
-            ├── data-board/    (8 commands)
-            ├── ai-agent/      (9 commands)
-            ├── document-ai/   (7 commands)
-            ├── orchestrator/  (4 commands)
-            ├── guardrail/     (5 commands)
-            └── workflow/      (32 commands)
+@imbrace/cli/
+├── bin/run.js                ← `imbrace` entry point
+├── llms.txt                  ← printed by `imbrace docs`
+└── dist/
+    ├── base-command.js       ← Auto-login
+    ├── config.js             ← Credential store (conf)
+    ├── lib/                  ← SDK helpers (ai-agent, dataiq, document-ai, workflow, MCP AI agent tools)
+    └── commands/
+        ├── login / logout / whoami / docs / update / mcp
+        ├── profile/       (6 commands: create, delete, list, rename, show, use)
+        ├── data-board/    (8 commands)
+        ├── dataiq/        (18 commands: health, boards, fields, items, sql, runs, sources)
+        ├── ai-agent/      (9 commands)
+        ├── document-ai/   (7 commands)
+        ├── orchestrator/  (4 commands)
+        ├── guardrail/     (5 commands)
+        └── workflow/      (32 commands, including conn, folder, mcp, node, piece)
 ```
 
 ## Workflow Node Architecture

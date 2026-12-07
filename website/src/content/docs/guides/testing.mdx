@@ -14,12 +14,13 @@ cd py
 pip install -e ".[dev]"
 ```
 
-Create `py/.env` (required only for integration tests):
+Create `py/.env` (required only for integration tests). The integration tests run against the `develop` environment (iMBrace internal, needs VPN), so the API key must be one issued on `develop`:
 
 ```env
 IMBRACE_API_KEY=api_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
-IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
+IMBRACE_GATEWAY_URL=https://app-gateway.dev.imbrace.co
 IMBRACE_ORGANIZATION_ID=org_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+# optional, for the access-token tests: IMBRACE_ACCESS_TOKEN=acc_...
 ```
 
 ### TypeScript SDK
@@ -116,11 +117,13 @@ npx vitest run tests/unit/resources/contacts.test.ts
 npm run test:watch
 ```
 
-### Run All (Unit + Local Tests)
+### Run every test file
 
 ```bash
 npm run test:all
 ```
+
+`test:all` is `vitest run` over the whole `ts/` folder, so it also picks up `ts/__tests__/`. For the unit suite alone, use `npm test`.
 
 > TypeScript integration tests aren't available yet — see [`py/tests/integration/`](https://github.com/imbrace-co/api-sdk/tree/main/py/tests/integration) for live API checks, or [`test/test-local-pkg/ts/`](https://github.com/imbrace-co/api-sdk/tree/main/test/test-local-pkg/ts) for manual live testing scripts.
 

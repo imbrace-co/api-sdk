@@ -9,15 +9,17 @@ import step1 from "../../../assets/get_api_key_from_ui_step_1.png";
 import step2 from "../../../assets/get_api_key_from_ui_step_2.png";
 import step3 from "../../../assets/get_api_key_from_ui_step_3.png";
 
-An API key (`api_...`) lets your backend call Imbrace without user sessions. For when to use an API key versus an access token, see [Authentication](/sdk/authentication/).
+An API key (`api_...`) lets your backend call Imbrace without user sessions. It belongs to one organization and is sent as the `x-api-key` header. For when to use an API key versus an access token, see [Authentication](/sdk/authentication/).
+
+A key works only on the environment that issued it: generate it in [cloud.imbrace.co](https://cloud.imbrace.co) for `env: "cloud"` (the default) and in [sandbox.imbrace.co](https://sandbox.imbrace.co) for `env: "sandbox"`.
 
 ---
 
 ## Get API Key from UI
 
-**Step 1** — Log in to the Imbrace Portal, then navigate to **GovernCore → Generate External Token**.
+**Step 1** — Log in to the Imbrace dashboard, then navigate to **GovernCore → Generate External Token**.
 
-<Image src={step1} alt="Imbrace Portal — sidebar showing GovernCore menu with Generate External Token option" />
+<Image src={step1} alt="Imbrace dashboard — sidebar showing GovernCore menu with Generate External Token option" />
 
 **Step 2** — Click **Generate Token** to issue a new API key.
 
@@ -37,25 +39,26 @@ Use this when you need to generate a key from code, for example during automated
   <TabItem label="TypeScript">
     ```typescript
     // Requires client initialized with an access token
-    const res = await client.auth.getThirdPartyToken(30) // expires in 30 days
+    const res = await client.auth.getThirdPartyToken(30) // expires in 30 days (default 10)
     const apiKey = res.apiKey.apiKey  // "api_..."
     ```
   </TabItem>
   <TabItem label="Python">
     ```python
     # Requires client initialized with an access token
-    res = client.auth.get_third_party_token(expiration_days=30)
+    res = client.auth.get_third_party_token(expiration_days=30)  # default 10
     api_key = res["apiKey"]["apiKey"]  # "api_..."
     ```
   </TabItem>
 </Tabs>
 
-The response shape (full fields below — internal fields omitted for brevity):
+The response shape (internal fields omitted for brevity). The server names the key `token`; the SDK copies it into `apiKey` as well. `expired_at` and `expires_in` are `null` for a key that never expires:
 
 ```json
 {
   "apiKey": {
     "_id": "...",
+    "token": "api_...",
     "apiKey": "api_...",
     "organization_id": "...",
     "user_id": "...",
@@ -68,6 +71,8 @@ The response shape (full fields below — internal fields omitted for brevity):
   "expires_in": 2592000
 }
 ```
+
+To name a key or make one that never expires, use `client.apiKeys.create({ name, expirationDays, neverExpire })` (Python: `client.api_keys.create({...})`). It returns the key object, with the key itself in `token` (shown only once; expiry defaults to 365 days). `apiKeys.list()` and `apiKeys.delete(id)` manage the caller's keys.
 
 ---
 
@@ -82,7 +87,7 @@ Pass the key to the client constructor:
 
     const client = new ImbraceClient({
       apiKey: process.env.IMBRACE_API_KEY!,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
       env: "cloud",
     });
     ```
@@ -95,7 +100,7 @@ Pass the key to the client constructor:
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
         env="cloud",
     )
     ```

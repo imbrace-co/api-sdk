@@ -15,13 +15,14 @@ For credential strategy (api key vs access token, env vars), see [Authentication
 
 ### Singleton client
 
-Create the client once outside the component tree and reuse it across all components. The `localStorage` token comes from the [OTP login flow](/sdk/authentication/#otp-login-flow).
+Create the client once outside the component tree and reuse it across all components. Never put an API key in browser code: a browser client uses a user's `acc_...` access token. If your app keeps one between page loads (here in `localStorage`), pass it in; otherwise sign the user in on this same instance with the [OTP login form](#otp-login-flow) below.
 
 ```typescript
 // lib/imbrace.ts
 import { ImbraceClient } from "@imbrace/sdk";
 
 export const client = new ImbraceClient({
+  env: "cloud",
   accessToken:
     typeof window !== "undefined"
       ? (localStorage.getItem("imbrace_token") ?? undefined)
@@ -44,8 +45,12 @@ export function useContacts(search?: string) {
 
   useEffect(() => {
     setLoading(true);
-    client.contacts
-      .list({ search })
+    // contacts.search() calls a route channel-service does not serve, so search
+    // through the generated client (POST /contacts/_search)
+    const request: Promise<{ data: Contact[] }> = search
+      ? client.api.channel.searchContacts<{ data: Contact[] }>({ body: { query: search } })
+      : client.contacts.list({ limit: 50 });
+    request
       .then((res) => setContacts(res.data))
       .catch(setError)
       .finally(() => setLoading(false));
@@ -66,7 +71,7 @@ export function ContactList() {
   return (
     <ul>
       {contacts.map((c) => (
-        <li key={c._id}>{c.name}</li>
+        <li key={c.id}>{c.display_name}</li>
       ))}
     </ul>
   );
@@ -82,7 +87,7 @@ export function ContactList() {
 ```typescript
 // app/api/contacts/route.ts
 import { NextResponse } from "next/server";
-import { ImbraceClient } from "@imbrace/sdk";
+import { ImbraceClient, type Contact } from "@imbrace/sdk";
 
 const client = new ImbraceClient({
   apiKey: process.env.IMBRACE_API_KEY,
@@ -90,8 +95,11 @@ const client = new ImbraceClient({
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const search = searchParams.get("search") ?? undefined;
-  const { data } = await client.contacts.list({ search });
+  const search = searchParams.get("search");
+  // Search goes through the generated client: contacts.search() calls a route the service does not serve
+  const { data } = search
+    ? await client.api.channel.searchContacts<{ data: Contact[] }>({ body: { query: search } })
+    : await client.contacts.list({ limit: 50 });
   return NextResponse.json(data);
 }
 ```
@@ -113,7 +121,7 @@ export default async function ContactsPage() {
   return (
     <main>
       <h1>Contacts</h1>
-      <ul>{contacts.map((c) => <li key={c._id}>{c.name}</li>)}</ul>
+      <ul>{contacts.map((c) => <li key={c.id}>{c.display_name}</li>)}</ul>
     </main>
   );
 }
@@ -143,8 +151,10 @@ async function exportContacts() {
 exportContacts().catch(console.error);
 ```
 
+The SDK reads no environment variables itself; `process.env.IMBRACE_API_KEY` must be set in the shell (or loaded with a package such as `dotenv`):
+
 ```bash
-npx ts-node scripts/export-contacts.ts
+IMBRACE_API_KEY=api_xxx npx ts-node scripts/export-contacts.ts
 ```
 
 ---
@@ -156,19 +166,21 @@ npx ts-node scripts/export-contacts.ts
 The simplest pattern — one async client per request, lifetime managed by the dependency:
 
 ```python
+import os
+from typing import AsyncIterator
 from fastapi import FastAPI, Depends
 from imbrace import AsyncImbraceClient
 from imbrace.types.ai import CompletionInput, CompletionMessage
 
 app = FastAPI()
 
-async def get_imbrace() -> AsyncImbraceClient:
-    async with AsyncImbraceClient() as client:
+async def get_imbrace() -> AsyncIterator[AsyncImbraceClient]:
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
         yield client
 
 @app.get("/contacts")
 async def list_contacts(client: AsyncImbraceClient = Depends(get_imbrace)):
-    result = await client.contacts.list({"limit": 20})
+    result = await client.contacts.list(limit=20)
     return result["data"]
 
 @app.get("/contacts/{contact_id}")
@@ -188,6 +200,7 @@ async def chat(message: str, client: AsyncImbraceClient = Depends(get_imbrace)):
 For higher throughput, share one client for the application's lifetime:
 
 ```python
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from imbrace import AsyncImbraceClient
@@ -197,7 +210,7 @@ imbrace: AsyncImbraceClient = None  # type: ignore
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global imbrace
-    imbrace = AsyncImbraceClient()
+    imbrace = AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"])
     await imbrace.init()  # health check on startup
     yield
     await imbrace.close()
@@ -217,19 +230,20 @@ async def get_me():
 
 ```python
 import asyncio
+import os
 from imbrace import AsyncImbraceClient
 
 async def fetch_dashboard_data():
-    async with AsyncImbraceClient() as client:
-        me, contacts, channels = await asyncio.gather(
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        me, contacts, boards = await asyncio.gather(
             client.platform.get_me(),
-            client.contacts.list({"limit": 5}),
-            client.channel.list(type="group"),
+            client.contacts.list(limit=5),
+            client.boards.list(limit=5),
         )
         return {
             "user": me,
             "contacts": contacts["data"],
-            "channels": channels.data,
+            "boards": boards["data"],
         }
 
 data = asyncio.run(fetch_dashboard_data())
@@ -239,11 +253,12 @@ data = asyncio.run(fetch_dashboard_data())
 
 ```python
 import asyncio
+import os
 from imbrace import AsyncImbraceClient
 from imbrace.types.ai import CompletionInput, CompletionMessage
 
 async def stream_response():
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
         async for chunk in client.ai.stream(CompletionInput(
             model="gpt-4o",
             messages=[CompletionMessage(role="user", content="Explain async/await in Python.")],
@@ -260,18 +275,22 @@ asyncio.run(stream_response())
 
 ### Synchronous view
 
+`get_client()` is defined in the settings section below.
+
 ```python
 # views.py
 from django.http import JsonResponse
-from imbrace import ImbraceClient, ApiError
+from imbrace import ApiError
+from utils.imbrace import get_client
+
+PAGE_SIZE = 20
 
 def contact_list(request):
-    with ImbraceClient() as client:
+    page = int(request.GET.get("page", 1))
+    with get_client() as client:
         try:
-            result = client.contacts.list({
-                "search": request.GET.get("search"),
-                "page": int(request.GET.get("page", 1)),
-            })
+            # No search here: contacts.search() calls a route channel-service does not serve
+            result = client.contacts.list(limit=PAGE_SIZE, skip=(page - 1) * PAGE_SIZE)
             return JsonResponse(result)
         except ApiError as e:
             return JsonResponse({"error": str(e)}, status=e.status_code)
@@ -303,6 +322,7 @@ For background-task workers, use the sync client and create one inside each task
 
 ```python
 # tasks.py
+import os
 from celery import Celery
 from imbrace import ImbraceClient, NetworkError
 
@@ -311,8 +331,8 @@ app = Celery("tasks")
 @app.task(bind=True, max_retries=3)
 def sync_contacts(self):
     try:
-        with ImbraceClient() as client:
-            result = client.contacts.list({"limit": 100})
+        with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+            result = client.contacts.list(limit=100)
             for contact in result["data"]:
                 save_to_db(contact)
     except NetworkError as exc:
@@ -327,18 +347,17 @@ def sync_contacts(self):
 
 ## OTP login flow
 
-The OTP flow is identical conceptually in both SDKs: request an OTP for an email, then exchange it for an access token. See [Authentication → OTP login flow](/sdk/authentication/#otp-login-flow) for the full credential lifecycle.
+The OTP flow is the same in both SDKs: request an OTP for an email, sign in with it (this gives a short-lived `login_acc_...` token and the user's organizations), then call `selectOrganization` to swap that for an org-scoped `acc_...` token that works on every other call. See [Authentication → OTP login flow](/sdk/authentication/#otp-login-flow) for the full credential lifecycle.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```tsx
 // components/LoginForm.tsx
 import { useState } from "react";
-import { ImbraceClient, AuthError } from "@imbrace/sdk";
+import { AuthError } from "@imbrace/sdk";
+import { client } from "@/lib/imbrace"; // the singleton from the React section
 
-const client = new ImbraceClient();
-
-export function LoginForm() {
+export function LoginForm({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<"email" | "otp">("email");
@@ -350,8 +369,11 @@ export function LoginForm() {
 
   async function verifyOtp() {
     try {
-      await client.loginWithOtp(email, otp);
-      window.location.href = "/dashboard";
+      const { organizations } = await client.loginWithOtp(email, otp);
+      const [org] = organizations as Array<{ organization_id: string }>; // or let the user pick
+      await client.selectOrganization(org.organization_id);
+      // The token lives in this client instance: navigate client-side (a full page reload loses it)
+      onLoggedIn();
     } catch (e) {
       if (e instanceof AuthError) alert("Invalid OTP");
     }
@@ -373,6 +395,7 @@ export function LoginForm() {
 </TabItem>
 <TabItem label="Python">
 ```python
+from typing import Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from imbrace import AsyncImbraceClient, AuthError
@@ -385,20 +408,24 @@ class OtpRequest(BaseModel):
 class OtpVerify(BaseModel):
     email: str
     otp: str
+    organization_id: Optional[str] = None  # which org to sign in to; defaults to the first one
 
+# Login endpoints need no credentials: the user has none yet. The SDK warns
+# "no credentials provided" on construction; that is expected here.
 @app.post("/auth/request-otp")
 async def request_otp(body: OtpRequest):
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(env="cloud") as client:
         await client.request_otp(body.email)
     return {"message": "OTP sent"}
 
 @app.post("/auth/verify-otp")
 async def verify_otp(body: OtpVerify):
-    async with AsyncImbraceClient() as client:
+    async with AsyncImbraceClient(env="cloud") as client:
         try:
-            result = await client.login_with_otp(body.email, body.otp)
-            token = result.get("accessToken") or result.get("token")
-            return {"access_token": token}
+            res = await client.login_with_otp(body.email, body.otp)  # login_acc_ token + organizations
+            org_id = body.organization_id or res["organizations"][0]["organization_id"]
+            await client.select_organization(org_id)                  # swap for an org-scoped acc_ token
+            return {"access_token": client.token_manager.get_token(), "organization_id": org_id}
         except AuthError:
             raise HTTPException(status_code=401, detail="Invalid OTP")
 ```

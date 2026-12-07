@@ -12,10 +12,11 @@ import AuthOnly from "../../../components/AuthOnly.astro";
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
+    import "dotenv/config" // loads .env into process.env (npm install dotenv)
     import { ImbraceClient } from "@imbrace/sdk"
 
     const client = new ImbraceClient({
-      accessToken: process.env.IMBRACE_ACCESS_TOKEN,
+      accessToken: process.env.IMBRACE_ACCESS_TOKEN, // an acc_... token
       env: "cloud",
     })
     ```
@@ -29,7 +30,7 @@ import AuthOnly from "../../../components/AuthOnly.astro";
     load_dotenv()
 
     client = ImbraceClient(
-        access_token=os.environ["IMBRACE_ACCESS_TOKEN"],
+        access_token=os.environ["IMBRACE_ACCESS_TOKEN"],  # an acc_... token
         env="cloud",
     )
     ```
@@ -41,11 +42,12 @@ import AuthOnly from "../../../components/AuthOnly.astro";
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
+    import "dotenv/config" // loads .env into process.env (npm install dotenv)
     import { ImbraceClient } from "@imbrace/sdk"
 
     const client = new ImbraceClient({
-      apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      apiKey:         process.env.IMBRACE_API_KEY,         // api_... from GovernCore → Generate External Token
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
       env:            "cloud",
     })
     ```
@@ -59,14 +61,16 @@ import AuthOnly from "../../../components/AuthOnly.astro";
     load_dotenv()
 
     client = ImbraceClient(
-        api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        api_key=os.environ["IMBRACE_API_KEY"],  # api_... from GovernCore → Generate External Token
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
         env="cloud",
     )
     ```
   </TabItem>
 </Tabs>
 </AuthOnly>
+
+The SDK reads no environment variables itself; the samples load `.env` with dotenv (`python-dotenv` is installed with `imbrace`). Without a credential the client only logs a warning, and every call then fails with `AuthError`.
 
 <Aside type="tip">
   Not sure which credential to use? See [Authentication →](/sdk/authentication/)

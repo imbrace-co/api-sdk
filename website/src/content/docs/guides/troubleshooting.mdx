@@ -5,12 +5,22 @@ description: Common errors and solutions when using the Imbrace SDK.
 
 ## `AuthError: Invalid or expired API key (x-api-key).` (HTTP 401)
 
-API key in `.env` has expired.
+This is the Python message; TypeScript says `Auth failed [401] with x-api-key — server: ...`. The key was rejected:
+
+- It has expired or was deleted. Generate a new one in the dashboard under **GovernCore → Generate External Token** ([Get an API Key](/guides/api-key/)).
+- It was issued on another environment. A key works only on the environment that issued it; the client defaults to `env: "cloud"`, so a sandbox key needs `env: "sandbox"`.
 
 ```bash
 # Update .env
-IMBRACE_API_KEY=new_api_key
+IMBRACE_API_KEY=api_new_key
 ```
+
+---
+
+## `AuthError` (403) on AI agent or document AI calls
+
+AI agents and document AI need the organization id even with an API key. Pass `organizationId` (TypeScript) or `organization_id` (Python) to the constructor; see the [Header reference](/sdk/authentication/#header-reference) for when it is sent. The server's reason is in the error message (TypeScript) or in `e.body` (Python).
+
 ---
 
 ## `ApiError: [404]` with double path in URL
@@ -31,7 +41,7 @@ IMBRACE_GATEWAY_URL=https://app-gatewayv2.imbrace.co
 
 ## Integration tests all skipped
 
-`IMBRACE_API_KEY` is not set.
+`IMBRACE_API_KEY` is not set. The Python integration tests run against the `develop` environment, so the key must come from there.
 
 ```bash
 # Set temporarily during execution
@@ -51,7 +61,6 @@ Import paths in test files must be relative to the directory depth:
 | -------------------------------- | --------------------------------- |
 | `tests/unit/*.test.ts`           | `../../src/client.js`             |
 | `tests/unit/resources/*.test.ts` | `../../../src/resources/x.js` |
-| `tests/integration/*.test.ts`    | `../../src/client.js`             |
 
 ---
 
@@ -67,10 +76,11 @@ mypy src/imbrace --exclude site-packages
 
 ## CLI: commands return `401 Unauthorized`
 
-Your credential has expired or the API server has a stale token.
+Your credential has expired, or it belongs to another environment than the profile's.
 
 ```bash
-imbrace login --api-key api_xxx...
+imbrace login --api-key api_xxx...                 # stable = iMBrace Cloud (default)
+imbrace login --api-key api_xxx... --env sandbox   # a key issued on sandbox
 ```
 
 ---

@@ -41,7 +41,7 @@ print(card["name"], [s["name"] for s in card.get("skills", [])])
 
 ## Running an agent
 
-`ask()` returns the answer text. `sendMessage()` / `send_message()` returns the raw A2A Task when you need its status, artifacts or `contextId`.
+`ask()` returns the answer text. `sendMessage()` / `send_message()` returns the raw A2A Task (or a Message, if the agent answers with one) when you need its status, artifacts or `contextId`. Both also take `metadata`, passed to the agent as `params.metadata`.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -51,7 +51,7 @@ const answer = await client.a2a.ask(agentId, "Summarise this week's open deals")
 const task = await client.a2a.sendMessage(agentId, "And the closed ones?", {
   contextId: previousTask.contextId,   // continue the same A2A context
 })
-console.log(task.status.state)         // "completed"
+if (task.kind === "task") console.log(task.status.state)   // "completed"; an agent may answer with a Message instead
 ```
 </TabItem>
 <TabItem label="Python">
@@ -61,7 +61,8 @@ answer = client.a2a.ask(agent_id, "Summarise this week's open deals")
 task = client.a2a.send_message(
     agent_id, "And the closed ones?", context_id=previous_task["contextId"]
 )
-print(task["status"]["state"])
+if task.get("kind") == "task":
+    print(task["status"]["state"])
 ```
 </TabItem>
 </Tabs>
@@ -70,7 +71,7 @@ The same surface is on `AsyncImbraceClient` with `await`.
 
 ## Letting another agent call yours
 
-Hand the peer two things: the agent's `url` from `listAgents()`, and an API key scoped to your org.
+Hand the peer two things: the agent's `url` from `listAgents()`, and an API key for your organization.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -85,7 +86,7 @@ token = client.api_keys.create({"expirationDays": 7})["token"]
 </TabItem>
 </Tabs>
 
-The peer sends that key as `x-access-token` or `x-api-key`; your agent's card advertises this under `securitySchemes`. The key carries your organization's permissions and is shown only once — give it the shortest useful expiry.
+The peer sends that key as `x-access-token` or `x-api-key`; your agent's card advertises this under `securitySchemes`. The key is yours: it acts with your access in this organization. It is shown only once (`expirationDays` defaults to 365), so give it the shortest useful expiry.
 
 ## Calling an agent outside iMBrace
 
@@ -111,7 +112,11 @@ const verdict = await reviewer.ask("Review the diff on branch feat/checkout")
 import os
 from imbrace import A2AClient
 
-reviewer = A2AClient("https://reviewer.example.com", api_key=os.environ["REVIEWER_KEY"])
+reviewer = A2AClient(
+    "https://reviewer.example.com",
+    api_key=os.environ["REVIEWER_KEY"],
+    timeout=120.0,                      # seconds, default
+)
 print([s["name"] for s in reviewer.list_skills()])
 verdict = reviewer.ask("Review the diff on branch feat/checkout")
 ```
@@ -133,7 +138,11 @@ if (!probe.healthy) throw new Error("iMBrace cannot reach that agent")
 </TabItem>
 <TabItem label="Python">
 ```python
+import os
+
 probe = client.a2a.discover("https://reviewer.example.com", os.environ["REVIEWER_KEY"])
+if not probe.get("healthy"):
+    raise RuntimeError("iMBrace cannot reach that agent")
 ```
 </TabItem>
 </Tabs>
@@ -166,7 +175,7 @@ text = extract_a2a_text(task)
 
 ## Errors
 
-A JSON-RPC error from the agent, a non-2xx card fetch, and a malformed card all raise `ImbraceError`. See [Error Handling](/sdk/error-handling/).
+A JSON-RPC error from the agent, a non-2xx card fetch or `message/send`, and a malformed card all raise `ImbraceError`. On `client.a2a`, a non-2xx answer from the platform raises `ApiError` or `AuthError`, both subclasses of `ImbraceError`. A timeout or network failure in `A2AClient` is not wrapped: TypeScript throws the `fetch` error (a `TimeoutError` after `timeoutMs`), Python the `httpx` exception. See [Error Handling](/sdk/error-handling/).
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

@@ -1,13 +1,17 @@
 ---
 title: AI Agent
-description: Schema and method reference for client.aiAgent / client.ai_agent — chat, embeddings, parquet, and distributed tracing.
+description: Schema and method reference for client.aiAgent / client.ai_agent — chat streaming, chat history, parquet, and distributed tracing.
 ---
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-`client.aiAgent` (TypeScript) / `client.ai_agent` (Python) provides chat streaming, embedding management, parquet generation, and distributed tracing for AI agents.
+`client.aiAgent` (TypeScript) / `client.ai_agent` (Python) provides chat streaming, chat history, parquet generation, and distributed tracing for AI agents. Knowledge-base files are no longer handled here: use the RAG file methods on `client.ai` (see [Retired embedding methods](#retired-embedding-methods)).
 
 For a guided walkthrough, see [AI Agent in the SDK guide](/sdk/ai-agent/).
+
+:::note
+`streamChat` / `stream_chat` and `streamSubAgentChat` / `stream_sub_agent_chat` send the client's organization as `organization_id` unless the body sets one, so create the client with `organizationId` (Python `organization_id`) when you use them.
+:::
 
 ---
 
@@ -21,13 +25,14 @@ Parameters for initiating a streaming chat session.
 |-------|------|----------|-------------|
 | `assistant_id` | string | ✓ | ID of the AI agent to chat with |
 | `messages` | array | ✓ | Conversation history (role + content pairs) |
-| `id` | string | | Existing chat session ID to continue |
+| `id` | string | | Chat session ID to continue. Defaults to a new UUID |
 | `model_id` | string | | Override the agent's default LLM model |
 | `provider_id` | string | | Override the agent's default LLM provider |
-| `user_id` | string | | External user identifier |
+| `user_id` | string | | Chat user ID. When omitted, the SDK first looks up the caller's chat user (`POST /chat-client/auth/user`) |
+| `organization_id` | string | | Defaults to the client's organization |
 
 :::note
-The response shape depends on the **agent's** `streaming` field (set at creation via `createAiAgent`), not on anything in this body. Agents created with `streaming: true` return `Content-Type: text/event-stream` (SSE — parseable by `streamChatText` / `stream_chat_text`). Agents with `streaming: false` (the default for newly-created agents) return `Content-Type: text/plain` with the full reply as a single string.
+The response shape depends on the **agent's** `streaming` field (set when the agent is created with `client.chatAi.createAiAgent` / `client.chat_ai.create_ai_agent`), not on anything in this body. Agents created with `streaming: true` return `Content-Type: text/event-stream` (SSE — parseable by `streamChatText` / `stream_chat_text`). Agents with `streaming: false` (the default for newly-created agents) return `Content-Type: text/plain` with the full reply as a single string.
 :::
 
 ### StreamSubAgentChatBody
@@ -38,41 +43,72 @@ The response shape depends on the **agent's** `streaming` field (set at creation
 | `session_id` | string | ✓ | Parent session ID |
 | `chat_id` | string | ✓ | Chat ID within the session |
 | `messages` | array | ✓ | Conversation messages |
+| `organization_id` | string | | Defaults to the client's organization |
 
 ---
 
 ## Methods
 
+### Chat
+
 | Method | TypeScript | Python | Description |
 |--------|-----------|--------|-------------|
-| Stream chat | `streamChat` | `stream_chat` | Start a streaming chat session with an AI agent — returns raw `Response` |
+| Stream chat | `streamChat` | `stream_chat` | Start a chat turn with an AI agent — returns the raw response (`Response` / `httpx.Response`) |
 | Stream chat (parsed text) | `streamChatText` | `stream_chat_text` | Wraps `streamChat` and yields plain text chunks parsed from the SSE event stream (requires the agent to have `streaming: true`) |
 | Stream sub-agent chat | `streamSubAgentChat` | `stream_sub_agent_chat` | Streaming chat scoped to a sub-agent session |
 | Get sub-agent history | `getSubAgentHistory` | `get_sub_agent_history` | Retrieve message history for a sub-agent chat |
-| List chats | `listChats` | `list_chats` | List chat sessions for an organization |
-| Get chat | `getChat` | `get_chat` | Get a single chat session |
-| Delete chat | `deleteChat` | `delete_chat` | Delete a chat session |
-| Prompt suggestions | `getAgentPromptSuggestion` | `get_agent_prompt_suggestion` | Get suggested prompts for an agent |
-| Classify file | `classifyFile` | `classify_file` | Classify a file into a category |
+| Prompt suggestions | `getAgentPromptSuggestion` | `get_agent_prompt_suggestion` | Get suggested prompts for an agent (`assistantId`) |
+
+### Chat history
+
+These read the chat-client store (`/chat-client/chats`).
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
+| List chats | `listChats` | `list_chats` | List chats; `organization_id` defaults to the client's organization, `user_id` is ignored |
+| Get chat | `getChat` | `get_chat` | Get a single chat (the second `includeMessages` argument is ignored) |
+| Delete chat | `deleteChat` | `delete_chat` | Delete a chat |
+| List / delete all client chats | `listClientChats` / `deleteAllClientChats` | `list_client_chats` / `delete_all_client_chats` | Paged list (`limit`, `starting_after`, `ending_before`); delete every chat of an organization |
+| Create / get / update / delete client chat | `createClientChat` / `getClientChat` / `updateClientChat` / `deleteClientChat` | `create_client_chat` / `get_client_chat` / `update_client_chat` / `delete_client_chat` | Manage a single chat record |
+| Chat status stream | `streamClientChatStatus` | `stream_client_chat_status` | Raw SSE response with the chat's status |
+| Generate title | `generateClientChatTitle` | `generate_client_chat_title` | Ask the server to title a chat |
+| Messages | `persistClientMessage` / `listClientMessages` / `deleteTrailingMessages` | `persist_client_message` / `list_client_messages` / `delete_trailing_messages` | Save, list, or trim chat messages |
+| Votes | `getVotes` / `updateVote` | `get_votes` / `update_vote` | Message feedback |
+| Documents | `createDocument` / `getDocument` / `getDocumentLatest` / `getDocumentLatestByKind` / `getDocumentPublic` / `getDocumentSuggestions` / `deleteDocument` | `create_document` / `get_document` / `get_document_latest` / `get_document_latest_by_kind` / `get_document_public` / `get_document_suggestions` / `delete_document` | Documents created in chats |
+| Chat-client auth | `verifyChatClientCredentials` / `registerChatClient` / `getChatClientUser` | `verify_chat_client_credentials` / `register_chat_client` / `get_chat_client_user` | Chat-client user accounts |
+
+### Data, parquet and tracing
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
 | Suggest field types | `suggestFieldTypes` | `suggest_field_types` | Suggest JSON schema from sample documents |
-| Process embedding | `processEmbedding` | `process_embedding` | Embed a file into the knowledge base |
-| List embedding files | `listEmbeddingFiles` | `list_embedding_files` | List all embedded files |
-| Get embedding file | `getEmbeddingFile` | `get_embedding_file` | Get a single embedded file |
-| Preview embedding file | `previewEmbeddingFile` | `preview_embedding_file` | Preview embedded content |
-| Update embedding status | `updateEmbeddingFileStatus` | `update_embedding_file_status` | Update file embedding status |
-| Delete embedding file | `deleteEmbeddingFile` | `delete_embedding_file` | Remove a file from the knowledge base |
 | Generate parquet | `generateParquet` | `generate_parquet` | Convert data array to a parquet file |
 | List parquet files | `listParquetFiles` | `list_parquet_files` | List generated parquet files |
 | Delete parquet file | `deleteParquetFile` | `delete_parquet_file` | Delete a parquet file by name |
 | Get traces | `getTraces` | `get_traces` | Query distributed traces |
 | Get trace | `getTrace` | `get_trace` | Get a single trace by ID |
 | Get trace services | `getTraceServices` | `get_trace_services` | List services emitting traces |
+| Trace tags | `getTraceTags` / `getTraceTagValues` | `get_trace_tags` / `get_trace_tag_values` | List tag names, or the values of one tag |
+| TraceQL search | `searchTraceQL` | `search_traceql` (alias `search_trace_ql`) | Run a TraceQL query |
+
+### System and admin guides
+
+| Method | TypeScript | Python | Description |
+|--------|-----------|--------|-------------|
+| Config / health / version | `getConfig` / `getHealth` / `getVersion` | `get_config` / `get_health` / `get_version` | Service info; `getHealth(true)` returns the detailed check |
+| Admin guides | `listAdminGuides` / `getAdminGuide` | `list_admin_guides` / `get_admin_guide` | List guides, or download one (raw PDF response) |
+
+### Retired
+
+`processEmbedding`, `listEmbeddingFiles`, `getEmbeddingFile`, `previewEmbeddingFile`, `updateEmbeddingFileStatus`, `deleteEmbeddingFile` and `classifyFile` (Python: `process_embedding`, `list_embedding_files`, `get_embedding_file`, `preview_embedding_file`, `update_embedding_file_status`, `delete_embedding_file`, `classify_file`) still exist but throw `ImbraceError` without making a request, because the ai-agent embedding routes were removed. See [Retired embedding methods](#retired-embedding-methods).
 
 ---
 
 ## streamChat / stream_chat
 
-Returns a raw HTTP `Response`. The body is either `text/event-stream` (when the agent has `streaming: true`) or `text/plain` (when `streaming: false`). For the SSE case prefer the `streamChatText` helper below — it does the parsing for you.
+Returns the raw HTTP response. The body is either `text/event-stream` (when the agent has `streaming: true`) or `text/plain` (when `streaming: false`). For the SSE case prefer the `streamChatText` helper below — it does the parsing for you.
+
+In TypeScript, pass `{ signal }` as the second argument to cancel a turn: aborting closes the stream and asks the server to stop the agent run. In Python, `stream_chat` returns an `httpx.Response` whose body has already been read in full, so lines (and `stream_chat_text` chunks) are available only after the reply has finished.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
@@ -178,21 +214,15 @@ response = client.ai_agent.stream_sub_agent_chat({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const { data: chats } = await client.aiAgent.listChats({
-  organization_id: "org_id",
-  user_id: "user_123",
-  limit: 20,
-});
+// organization_id defaults to the client's organization
+const { chats, hasMore } = await client.aiAgent.listChats({ limit: 20 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-result = client.ai_agent.list_chats(
-    organization_id="org_id",
-    user_id="user_123",
-    limit=20,
-)
-chats = result.get("data", [])
+# organization_id defaults to the client's organization
+result = client.ai_agent.list_chats(limit=20)
+chats = result.get("chats", [])
 ```
 </TabItem>
 </Tabs>
@@ -222,49 +252,17 @@ history = client.ai_agent.get_sub_agent_history(
 
 ---
 
-## processEmbedding / process_embedding
+## Retired embedding methods
 
-Embed a file into the agent's knowledge base.
+The ai-agent service no longer serves the embedding routes, so the embedding and file-classification methods on `client.aiAgent` / `client.ai_agent` throw `ImbraceError` ("…is no longer available…") without sending a request. Manage knowledge-base (RAG) files with `client.ai` instead:
 
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.processEmbedding({
-  fileId: "file_id",
-  options: { chunk_size: 512 },
-});
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.process_embedding(
-    file_id="file_id",
-    options={"chunk_size": 512},
-)
-```
-</TabItem>
-</Tabs>
-
----
-
-## classifyFile / classify_file
-
-Classify a file into a predefined category based on its content.
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.classifyFile({ fileId: "file_id" });
-console.log(result.category);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.classify_file(file_id="file_id")
-print(result.get("category"))
-```
-</TabItem>
-</Tabs>
+| Retired | Use instead (TypeScript / Python) |
+|---------|-----------------------------------|
+| `processEmbedding` / `process_embedding` | `client.ai.uploadRagFile(formData)` / `client.ai.upload_rag_file(files=...)` |
+| `listEmbeddingFiles` / `list_embedding_files` | `client.ai.listRagFiles()` / `client.ai.list_rag_files()` |
+| `getEmbeddingFile` / `get_embedding_file` | `client.ai.getRagFile(fileId)` / `client.ai.get_rag_file(file_id)` |
+| `deleteEmbeddingFile` / `delete_embedding_file` | `client.ai.deleteRagFile(fileId)` / `client.ai.delete_rag_file(file_id)` |
+| `previewEmbeddingFile`, `updateEmbeddingFileStatus`, `classifyFile` (and Python twins) | No replacement |
 
 ---
 
@@ -287,48 +285,6 @@ schema = client.ai_agent.suggest_field_types(
     file_urls=["https://example.com/invoice.pdf"],
 )
 print(schema)
-```
-</TabItem>
-</Tabs>
-
----
-
-## previewEmbeddingFile / preview_embedding_file
-
-Preview the content of an embedded file before processing.
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const preview = await client.aiAgent.previewEmbeddingFile({ fileId: "file_id" });
-console.log(preview);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-preview = client.ai_agent.preview_embedding_file(file_id="file_id")
-print(preview)
-```
-</TabItem>
-</Tabs>
-
----
-
-## updateEmbeddingFileStatus / update_embedding_file_status
-
-Update the processing status of an embedding file.
-
-<Tabs syncKey="lang">
-<TabItem label="TypeScript">
-```typescript
-const result = await client.aiAgent.updateEmbeddingFileStatus("file_id", "completed");
-console.log(result);
-```
-</TabItem>
-<TabItem label="Python">
-```python
-result = client.ai_agent.update_embedding_file_status("file_id", "completed")
-print(result)
 ```
 </TabItem>
 </Tabs>

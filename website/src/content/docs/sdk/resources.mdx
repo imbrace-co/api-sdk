@@ -5,10 +5,71 @@ description: Per-namespace reference for the Imbrace SDKs — contacts, conversa
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-This page covers the CRM and messaging namespaces exposed by the SDK. Initialize the client first (see [Installation](/sdk/installation/) or [Quick Start](/sdk/quick-start/)). All snippets below assume `client` is the initialized instance.
+This page lists every namespace on the client, then covers the CRM and messaging namespaces in detail. Initialize the client first (see [Installation](/sdk/installation/) or [Quick Start](/sdk/quick-start/)). All snippets below assume `client` is the initialized instance.
+
+## All namespaces
+
+TypeScript uses camelCase names, Python snake_case. `<gw>` is the gateway of your environment.
+
+| TypeScript | Python | Service (base path) | What it covers |
+|---|---|---|---|
+| `auth` | `auth` | platform (`<gw>/platform`) | Sign-in (OTP, password, SSO), token exchange |
+| `account` | `account` | platform | The signed-in account |
+| `platform` | `platform` | platform (plus channel-service) | Users (`getMe`, `listUsers`), organizations, teams |
+| `organizations` | `organizations` | platform | Organizations |
+| `teams` | `teams` | platform | Teams and members |
+| `apiKeys` | `api_keys` | platform | Organization API keys |
+| `roles` | `roles` | platform | Roles and permissions |
+| `auditLogs` | `audit_logs` | platform | Audit log — see [Audit Trail](/sdk/audit-trail/) |
+| `auditArchives` | `audit_archives` | platform | Archived audit months and retention — see [Audit Trail](/sdk/audit-trail/) |
+| `settings` | `settings` | channel-service, platform | Message and WhatsApp templates, user invites |
+| `categories` | `categories` | platform (`<gw>/v1/platform/categories`) | Categories |
+| `channel` | `channel` | channel-service (`<gw>/channel-service`) | Channels and channel credentials |
+| `contacts` | `contacts` | channel-service | Contacts |
+| `conversations` | `conversations` | channel-service | Conversations |
+| `messages` | `messages` | channel-service | Conversation messages |
+| `campaign` | `campaign` | channel-service | Campaigns and touchpoints |
+| `outbound` | `outbound` | channel-service | Send WhatsApp and email messages |
+| `boards` | `boards` | data-board (`<gw>/data-board`) | Boards, items, fields, segments, Knowledge Hub, drives — see [Data Boards](/sdk/databoard/) |
+| `dataiq` | `dataiq` | data-board v2 (`<gw>/data-board/v2`) | DataIQ v2, separate data from `boards`; both can be used side by side |
+| `documentModels` | `document_models` | data-board | Document Models — see [Document AI](/sdk/document-ai/) |
+| `crmAutomation` | `crm_automation` | data-board (`/v1`) | CRM board automations |
+| `schedule` | `schedule` | data-board (`/v1`) | Schedulers |
+| `ips` | `ips` | data-board, channel-service | External data sync. The IPS service itself is retired; its profile methods throw |
+| — | `folders`, `data_files` | data-board | Python only: Knowledge Hub folders and files as their own namespaces (the same endpoints as the `boards` folder and file methods) |
+| `fileService` | `file_service` | file-service (`<gw>/files/v1`) | Context-aware uploads (board attachments, form files, financial files) |
+| `marketplace` | `marketplace` | marketplace (`<gw>/marketplaces/v2`) | Marketplace files, email templates, app catalog and installs |
+| `agent` | `agent` | marketplace | AI agent templates and use cases (`createUseCase`) |
+| `templates` | `templates` | marketplace v3 (`<gw>/v3/marketplaces/use-cases`) | Use case templates |
+| `ai` | `ai` | AI service (`<gw>/v3/ai`) | Completions, embeddings, providers, guardrails, RAG files — see [AI Agent](/sdk/ai-agent/) |
+| `chatAi` | `chat_ai` | chat-ai (`<gw>/v3/ai`) | AI agent CRUD, orchestrators, tool servers — see [AI Agent](/sdk/ai-agent/) |
+| `documentAi` | `document_ai` | chat-ai (`<gw>/v3/ai`) | Direct document extraction — see [Document AI](/sdk/document-ai/) |
+| `aiAgent` | `ai_agent` | ai-agent (`<gw>/ai-agent`) | AI agent chat streaming, traces, parquet — see [AI Agent](/sdk/ai-agent/) |
+| `a2a` | `a2a` | ai-agent | Agent-to-agent tasks — see [Agent-to-Agent (A2A)](/sdk/a2a/) |
+| `dociq` | `dociq` | ai-agent | DocIQ document uploads — see [Document AI](/sdk/document-ai/) |
+| `messageSuggestion` | `message_suggestion` | ai-agent (`<gw>/ai-agent/suggestions`) | Follow-up message suggestions |
+| `predict` | `predict` | predict (`<gw>/predict`) | Predictions |
+| `workflows` | `workflows` | workflow engine (`<gw>/activepieces`), channel-service | Flows, runs, connections, MCP servers, channel automation — see [Workflows](/sdk/workflows/) |
+| `health` | `health` | gateway | Health check |
+| `license` | `license` | gateway | License status and activation |
+| `sessions` | `sessions` | gateway | Sessions |
+| `api` | — | data-board, channel-service, platform, marketplace v3, workflow engine | TypeScript only: the generated surface, below |
+
+Organization ID: most namespaces work with the API key alone. The AI agent (`chatAi`, `aiAgent`) and document AI calls also need the organization. TypeScript sends `organizationId` as `x-organization-id` on every request, API key or not. Python sends that header only together with an access token; with an API key, `organization_id` is used only where a method puts it in the request body (for example `ai_agent.stream_chat`).
+
+### Generated surface — `client.api` (TypeScript)
+
+`client.api` has one method for every operation the services publish in their agent-tools specs: 272 in all — `client.api.dataBoard` (79), `.channel` (91), `.platform` (28), `.marketplace` (33) and `.workflow` (41). Each method takes a single `params` object (path, query and `body` fields) and returns `unknown` unless you pass a type argument, because the specs declare no response schemas. Prefer the hand-written namespaces above where they cover a call; use `client.api` for the rest.
+
+```typescript
+const board = await client.api.dataBoard.getBoardById<{ data: { _id: string; name: string } }>({ id: "board_id" });
+const runs  = await client.api.workflow.listFlowRuns({ flowId: "flow_id" });
+```
+
+---
 
 For AI and workflow-related resources, see:
-- [AI Agent](/sdk/ai-agent/) — AI agents (`chatAi`), AI agent streaming, embeddings, parquet
+- [AI Agent](/sdk/ai-agent/) — AI agents (`chatAi`), AI agent streaming, providers, RAG files, parquet
 - [Agent-to-Agent (A2A)](/sdk/a2a/) — delegate a task to another agent, on this platform or outside it
 - [Document AI](/sdk/document-ai/) — upload documents to DocIQ (`dociq`), Document Models, direct extraction
 - [Audit Trail](/sdk/audit-trail/) — read, filter and export the audit log, undo a change, archived months and retention
@@ -25,12 +86,12 @@ For an end-to-end walkthrough that uses these resources together, see [Full Flow
 <TabItem label="TypeScript">
 ```typescript
 const { data: contacts } = await client.contacts.list({ limit: 50 });
-const contact = await client.contacts.get("contact_id");
+const contact = await client.contacts.get("contact_id");  // the service wraps it in { data }
 
 await client.contacts.update("contact_id", {
-  name: "Alice B.",
+  display_name: "Alice B.",
   email: "alice@example.com",
-  phone: "+84901234567",
+  phone_number: "+84901234567",
 });
 
 const comments = await client.contacts.getComments("contact_id");
@@ -43,12 +104,12 @@ const activity = await client.contacts.getActivities("conversation_id");
 result   = client.contacts.list(limit=50)
 contacts = result.get("data", [])
 
-contact = client.contacts.get("contact_id")
+contact = client.contacts.get("contact_id")  # the service wraps it in {"data": ...}
 
 client.contacts.update("contact_id", {
-    "name":  "Alice B.",
-    "email": "alice@example.com",
-    "phone": "+84901234567",
+    "display_name": "Alice B.",
+    "email":        "alice@example.com",
+    "phone_number": "+84901234567",
 })
 
 comments  = client.contacts.get_comments("contact_id")
@@ -57,6 +118,8 @@ activity  = client.contacts.get_activities("conversation_id")
 ```
 </TabItem>
 </Tabs>
+
+`contacts.search`, `contacts.exportCsv` and `contacts.uploadAvatar` call routes channel-service does not serve; see the caution on the [Contact reference](/reference/contact/) (in TypeScript, search with `client.api.channel.searchContacts`).
 
 ---
 
@@ -100,8 +163,6 @@ result = client.conversations.search(
 )
 convs = result.get("data", [])
 
-all_convs = client.conversations.list(limit=50).get("data", [])
-
 client.conversations.update_status({
     "conversation_id": "conv_xxx",
     "status": "resolved",
@@ -110,6 +171,8 @@ client.conversations.update_status({
 </TabItem>
 </Tabs>
 
+`conversations.list()` cannot pass the `channel_types` the service needs, so it returns empty pages, and `conversations.create()` posts to a route channel-service does not serve. See the [Conversation reference](/reference/conversation/) for details and the `client.api.channel.listConversations` alternative.
+
 ---
 
 ## Messaging — `client.channel`, `client.messages`
@@ -117,7 +180,10 @@ client.conversations.update_status({
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const channels = await client.channel.list();
+import type { Channel } from "@imbrace/sdk";
+
+// The server returns { data, total }; the TypeScript return type says Channel[]
+const res = (await client.channel.list()) as unknown as { data: Channel[]; total: number };
 
 await client.messages.send({
   type: "text",
@@ -129,6 +195,8 @@ const msgs = await client.messages.list({ limit: 20 });
 </TabItem>
 <TabItem label="Python">
 ```python
+# In Python 1.7.1, channel.list() raises a pydantic ValidationError for channel
+# types such as "web" or "whatsapp" (see the Channel reference)
 channels = client.channel.list()
 
 client.messages.send(
@@ -141,6 +209,8 @@ msgs = client.messages.list(limit=20)
 </TabItem>
 </Tabs>
 
+`messages.send` posts into the conversation of the contact whose token the client carries (the chat-widget case). Neither SDK lets you pass a `conversation_id` yet, so a client that uses an API key or a dashboard user's token gets `400 conversation_id required` from channel-service. For the `channel.list()` return shape and the Python channel-model caution, see the [Channel reference](/reference/channel/).
+
 ---
 
 ## Campaigns & touchpoints — `client.campaign`
@@ -150,73 +220,76 @@ msgs = client.messages.list(limit=20)
 ```typescript
 const { data: campaigns } = await client.campaign.list();
 const campaign  = await client.campaign.get("campaign_id");
-const newCamp   = await client.campaign.create({ name: "Q2 Outreach", channel_type: "email" });
+const newCamp   = await client.campaign.create({ name: "Q2 Outreach" });
 await client.campaign.delete("campaign_id");
 
-// Touchpoints
+// Touchpoints: entry points that route a contact who opens a channel with a phrase (or URL)
 const { data: touchpoints } = await client.campaign.listTouchpoints();
 const tp = await client.campaign.getTouchpoint("touchpoint_id");
 
 await client.campaign.createTouchpoint({
-  campaign_id: "campaign_id",
-  type:        "email",
-  delay_days:  3,
+  name:           "Summer promo",
+  campaign_id:    "campaign_id",
+  channel_id:     "channel_id",
+  initial_phrase: "SUMMER25",
 });
-await client.campaign.updateTouchpoint("touchpoint_id", { delay_days: 5 });
+await client.campaign.updateTouchpoint("touchpoint_id", { initial_phrase: "SUMMER26" });
 await client.campaign.deleteTouchpoint("touchpoint_id");
 
-// Validate touchpoint config before saving
-const result = await client.campaign.validateTouchpoint({ type: "email", template_id: "tpl_xxx" });
+// Check whether a phrase is already used on the channel: returns { duplicate }
+const result = await client.campaign.validateTouchpoint({ channel_id: "channel_id", initial_phrase: "SUMMER25" });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
 campaigns = client.campaign.list().get("data", [])
 campaign  = client.campaign.get("campaign_id")
-new_camp  = client.campaign.create({"name": "Q2 Outreach", "channel_type": "email"})
+new_camp  = client.campaign.create({"name": "Q2 Outreach"})
 client.campaign.delete("campaign_id")
 
-# Touchpoints
+# Touchpoints: entry points that route a contact who opens a channel with a phrase (or URL)
 touchpoints = client.campaign.list_touchpoints().get("data", [])
 tp = client.campaign.get_touchpoint("touchpoint_id")
 
 client.campaign.create_touchpoint({
-    "campaign_id": "campaign_id",
-    "type":        "email",
-    "delay_days":  3,
+    "name":           "Summer promo",
+    "campaign_id":    "campaign_id",
+    "channel_id":     "channel_id",
+    "initial_phrase": "SUMMER25",
 })
-client.campaign.update_touchpoint("touchpoint_id", {"delay_days": 5})
+client.campaign.update_touchpoint("touchpoint_id", {"initial_phrase": "SUMMER26"})
 client.campaign.delete_touchpoint("touchpoint_id")
 
-# Validate touchpoint config before saving
-result = client.campaign.validate_touchpoint({"type": "email", "template_id": "tpl_xxx"})
+# Check whether a phrase is already used on the channel: returns {"duplicate": ...}
+result = client.campaign.validate_touchpoint({"channel_id": "channel_id", "initial_phrase": "SUMMER25"})
 ```
 </TabItem>
 </Tabs>
+
+The SDK types for touchpoints (`type`, `message`, `touchpoint_id`, `{ valid, errors }`) do not match the service; the fields above follow channel-service. See the [Campaign reference](/reference/campaign/).
 
 ---
 
 ## Message suggestion — `client.messageSuggestion` / `client.message_suggestion`
 
-Available for both TypeScript and Python.
+Follow-up message suggestions for an AI agent chat thread (`POST <gw>/ai-agent/suggestions`). `thread_id` (the chat's UUID) is required; `assistant_id`, `provider_id`, `model_id` and `custom_instructions` are optional.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```typescript
-const suggestions = await client.messageSuggestion.getSuggestions({
-  message: "Can you help me with my order?",
-  conversation_id: "conv_xxx",
-  limit: 3,
+const { suggestions } = await client.messageSuggestion.getSuggestions({
+  thread_id: "chat_thread_uuid",
+  assistant_id: "ai_agent_id",
 });
 ```
 </TabItem>
 <TabItem label="Python">
 ```python
-suggestions = client.message_suggestion.get_suggestions({
-    "message": "Can you help me with my order?",
-    "conversation_id": "conv_xxx",
-    "limit": 3,
+res = client.message_suggestion.get_suggestions({
+    "thread_id": "chat_thread_uuid",
+    "assistant_id": "ai_agent_id",
 })
+suggestions = res["suggestions"]
 ```
 </TabItem>
 </Tabs>
@@ -225,7 +298,7 @@ suggestions = client.message_suggestion.get_suggestions({
 
 ## Predict — `client.predict`
 
-Available for both TypeScript and Python.
+Sends the body as-is to `POST <gw>/predict/`; the SDK does not type the request or the response, so the fields below are an example and depend on the model you call.
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

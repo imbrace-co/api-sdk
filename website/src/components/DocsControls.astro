@@ -1,12 +1,12 @@
 ---
 // Top-of-sidebar preference panel modelled on the Next.js docs sidebar.
-// Two grouped fields — Auth mode and SDK version — each with a label, a
-// select, and a one-line description that updates with the selection.
+// One field — Auth mode — with a label, a select, and a one-line description
+// that updates with the selection. (There is no SDK version picker: the docs
+// describe the current release, named on the SDK overview page.)
 //
 // Selection persists in localStorage and is mirrored onto
-// <html data-auth="..." data-version="..."> so CSS in custom.css can show or
-// hide content blocks marked with <AuthOnly mode="..."> and
-// <VersionOnly version="...">.
+// <html data-auth="..."> so CSS in custom.css can show or hide content blocks
+// marked with <AuthOnly mode="...">.
 
 interface Props {
   /** BCP-47 tag of the page being rendered, e.g. `zh-TW`; falls back to English. */
@@ -16,46 +16,34 @@ interface Props {
 const strings = {
   en: {
     auth: 'Auth',
-    version: 'Version',
     accessToken: 'Access Token',
     accessTokenDesc: 'Imbrace IS your backend — end-users log in via OTP.',
     apiKey: 'API Key',
     apiKeyDesc: 'Wrap Imbrace inside your own backend — server-to-server.',
-    latest: 'v1.4.0 (latest)',
-    latestDesc: 'Released July 2026 — current stable.',
     panel: 'Documentation preferences',
   },
   vi: {
     auth: 'Xác thực',
-    version: 'Phiên bản',
     accessToken: 'Access Token',
     accessTokenDesc: 'Imbrace LÀ backend của bạn — người dùng cuối đăng nhập qua OTP.',
     apiKey: 'API Key',
     apiKeyDesc: 'Đặt Imbrace sau backend của bạn — gọi server-to-server.',
-    latest: 'v1.4.0 (mới nhất)',
-    latestDesc: 'Phát hành tháng 7/2026 — bản ổn định hiện tại.',
     panel: 'Tùy chọn tài liệu',
   },
   'zh-CN': {
     auth: '认证',
-    version: '版本',
     accessToken: 'Access Token',
     accessTokenDesc: 'Imbrace 就是你的后端 — 终端用户通过 OTP 登录。',
     apiKey: 'API Key',
     apiKeyDesc: '把 Imbrace 包在你自己的后端内 — 服务器对服务器调用。',
-    latest: 'v1.4.0（最新）',
-    latestDesc: '2026 年 7 月发布 — 当前稳定版。',
     panel: '文档偏好设置',
   },
   'zh-TW': {
     auth: '認證',
-    version: '版本',
     accessToken: 'Access Token',
     accessTokenDesc: 'Imbrace 就是你的後端 — 終端使用者透過 OTP 登入。',
     apiKey: 'API Key',
     apiKeyDesc: '把 Imbrace 包在你自己的後端內 — 伺服器對伺服器呼叫。',
-    latest: 'v1.4.0（最新）',
-    latestDesc: '2026 年 7 月發布 — 目前穩定版。',
     panel: '文件偏好設定',
   },
 } as const
@@ -68,18 +56,10 @@ const authOptions = [
   { value: 'api-key', label: t.apiKey, desc: t.apiKeyDesc },
 ]
 
-const versionOptions = [
-  { value: '1.4.0', label: t.latest, desc: t.latestDesc },
-]
-
 const defaultAuth = 'access-token'
-const defaultVersion = '1.4.0'
 
 const authJson = JSON.stringify(
   Object.fromEntries(authOptions.map((o) => [o.value, o.desc]))
-)
-const versionJson = JSON.stringify(
-  Object.fromEntries(versionOptions.map((o) => [o.value, o.desc]))
 )
 ---
 
@@ -96,40 +76,24 @@ const versionJson = JSON.stringify(
     </p>
   </div>
 
-  <div class="docs-controls__field">
-    <div class="docs-controls__label">{t.version}</div>
-    <select class="docs-version-select" data-default={defaultVersion}>
-      {versionOptions.map((opt) => (
-        <option value={opt.value} selected={opt.value === defaultVersion}>{opt.label}</option>
-      ))}
-    </select>
-    <p class="docs-controls__desc" data-desc-target="version">
-      {versionOptions.find((o) => o.value === defaultVersion)?.desc}
-    </p>
-  </div>
 </aside>
 
-<script is:inline define:vars={{ defaultAuth, defaultVersion, authJson, versionJson }}>
+<script is:inline define:vars={{ defaultAuth, authJson }}>
   ;(function () {
     if (window.__imbraceDocsControlsInit) return
     window.__imbraceDocsControlsInit = true
 
     const root = document.documentElement
     const AUTH_KEY = 'imbrace-docs-auth'
-    const VER_KEY = 'imbrace-docs-version'
 
     const authDescs = JSON.parse(authJson)
-    const versionDescs = JSON.parse(versionJson)
 
     const auth = localStorage.getItem(AUTH_KEY) || defaultAuth
-    const ver = localStorage.getItem(VER_KEY) || defaultVersion
     root.setAttribute('data-auth', auth)
-    root.setAttribute('data-version', ver)
 
     function syncDesc(target, value) {
       document.querySelectorAll('[data-desc-target="' + target + '"]').forEach((node) => {
-        const map = target === 'auth' ? authDescs : versionDescs
-        if (map[value]) node.textContent = map[value]
+        if (authDescs[value]) node.textContent = authDescs[value]
       })
     }
 
@@ -146,12 +110,11 @@ const versionJson = JSON.stringify(
         })
       })
       // Initial description sync on load (handles persisted selection)
-      syncDesc(target, stored || (target === 'auth' ? defaultAuth : defaultVersion))
+      syncDesc(target, stored || defaultAuth)
     }
 
     function init() {
       wire('.docs-auth-select', AUTH_KEY, 'data-auth', 'auth')
-      wire('.docs-version-select', VER_KEY, 'data-version', 'version')
     }
 
     if (document.readyState === 'loading') {

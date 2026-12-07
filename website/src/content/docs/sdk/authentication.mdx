@@ -19,7 +19,7 @@ Typical product: a chat widget, dashboard, or mobile app where each user's ident
 
 #### Wrap Imbrace → use API Key
 
-You have your own backend, your own users, your own database. Imbrace is one capability your service calls into — "use Imbrace's AI to answer this" — alongside everything else you do. Your end-users never see Imbrace; your service calls Imbrace using a single org-level `api_...` key (issued by an Imbrace org admin). Imbrace sees one identity (the API key's service user) and you handle per-user attribution on your side.
+You have your own backend, your own users, your own database. Imbrace is one capability your service calls into — "use Imbrace's AI to answer this" — alongside everything else you do. Your end-users never see Imbrace; your service calls Imbrace using a single org-level `api_...` key (generated in the Imbrace dashboard under **GovernCore → Generate External Token**; see [Get an API Key](/guides/api-key/)). Imbrace sees one identity (the API key's service user) and you handle per-user attribution on your side.
 
 Typical product: an existing CRM, ticketing system, or internal tool that embeds Imbrace as a feature. One credential lives in your env file and serves every request.
 
@@ -30,19 +30,22 @@ Typical product: an existing CRM, ticketing system, or internal tool that embeds
 | **Whose DB is canonical?** | Imbrace's | Yours |
 | **Identity Imbrace sees** | The actual end-user | One service account |
 | **Per-user attribution upstream** | Built-in | Up to you |
-| **Credential lifetime** | Session-scoped; refresh as needed | Long-lived; doesn't expire on its own |
+| **Credential lifetime** | Session-scoped; refresh as needed | Long-lived; expires only if an expiry was set when it was issued |
 | **Header sent** | `x-access-token: acc_...` | `x-api-key: api_...` |
 
 > Both credential types are first-class. Most resources accept either. A few features that depend on user context (document artifacts, per-user chat history) are only meaningful under an access token.
 
 ### Header reference
 
-| Credential | Header sent |
+| Option | Header sent |
 | --- | --- |
 | `apiKey` / `api_key` | `x-api-key: api_xxx...` |
-| `accessToken` / `access_token` | `x-access-token: acc_xxx...` |
+| `accessToken` / `access_token` | `x-access-token: acc_xxx...` (a JWT, `eyJ...`, together with an organization id goes as `Authorization: Bearer` instead) |
+| `organizationId` / `organization_id` | `x-organization-id: <org id>` — TypeScript sends it on every request once it is set; Python sends it only with an access token, not with an API key |
 
-The org context is **encoded inside the credential itself** — every API key and every access token is bound to exactly one org. The gateway resolves the org on every request from whichever credential you sent. You can optionally override it by passing `organizationId` (TypeScript) or `organization_id` (Python) to the constructor.
+Every API key and every `acc_` access token belongs to exactly one organization, and the gateway resolves the organization from it, so `organizationId` is **optional** for most calls. AI agents (`chatAi`, `aiAgent`) and document AI also need the organization id, even with an API key: pass `organizationId` (TypeScript) or `organization_id` (Python) to the constructor when you use them. With an API key, the Python SDK does not send the header; it only copies the id into the AI agent request bodies that take one.
+
+Pass one credential. If you set both, TypeScript sends both headers and Python sends only `x-api-key`. `setAccessToken()` (and the login helpers below) switch the client from the API key to the token.
 
 For step-by-step credential setup (env vars, dotenv, secrets), see [Setup Guide](/getting-started/setup/#configure-credentials).
 
@@ -57,7 +60,7 @@ For step-by-step credential setup (env vars, dotenv, secrets), see [Setup Guide]
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID,
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
       env:            "cloud",
     });
     ```
@@ -69,7 +72,7 @@ For step-by-step credential setup (env vars, dotenv, secrets), see [Setup Guide]
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
         env="cloud",
     )
     ```
@@ -124,6 +127,7 @@ If the user belongs to exactly one org you can skip the picker and pass that org
     ```typescript
     import { ImbraceClient } from "@imbrace/sdk"
 
+    // No credential yet, so the constructor logs a "No credentials provided" warning — expected here.
     const client = new ImbraceClient({
       env: "cloud",
     })
@@ -132,14 +136,15 @@ If the user belongs to exactly one org you can skip the picker and pass that org
     await client.requestOtp("user@example.com")
 
     // Step 2: User submits the OTP they received.
-    //         The SDK stores the short-lived login_acc_... token AND fetches
-    //         the user's organizations in the same call.
-    const { organizations } = await client.loginWithOtp("user@example.com", "ABC123")
+    //         The SDK stores the short-lived login_acc_... token, and the same
+    //         response carries the user's organizations.
+    const res = await client.loginWithOtp("user@example.com", "123456")
+    const organizations = res.organizations as { organization_id: string; display_name: string }[]
     const chosen = organizations[0]  // ← replace with your UI's selection
 
     // Step 3: Swap the login_acc_ token for an org-scoped acc_ token.
     //         The SDK updates its internal token + x-organization-id automatically.
-    await client.selectOrganization(chosen.id)
+    await client.selectOrganization(chosen.organization_id)
 
     // Now use any resource
     const { data: boards } = await client.boards.list()
@@ -149,7 +154,8 @@ If the user belongs to exactly one org you can skip the picker and pass that org
     ```python
     from imbrace import ImbraceClient
 
-    client = ImbraceClient()
+    # No credential yet, so the constructor emits a "no credentials" warning — expected here.
+    client = ImbraceClient(env="cloud")
 
     # Step 1: Send OTP to the user's email
     client.request_otp("user@example.com")
@@ -172,14 +178,15 @@ If the user belongs to exactly one org you can skip the picker and pass that org
     ```python
     from imbrace import AsyncImbraceClient
 
-    async with AsyncImbraceClient() as client:
-        await client.request_otp("user@example.com")
-        res = await client.login_with_otp("user@example.com", "123456")
-        chosen = res["organizations"][0]  # ← replace with your UI's selection
+    async def main():
+        async with AsyncImbraceClient(env="cloud") as client:
+            await client.request_otp("user@example.com")
+            res = await client.login_with_otp("user@example.com", "123456")
+            chosen = res["organizations"][0]  # ← replace with your UI's selection
 
-        await client.select_organization(chosen["organization_id"])
+            await client.select_organization(chosen["organization_id"])
 
-        me = await client.platform.get_me()
+            me = await client.platform.get_me()
     ```
   </TabItem>
 </Tabs>
@@ -199,12 +206,13 @@ If the user belongs to exactly one org you can skip the picker and pass that org
 
     const client = new ImbraceClient({ env: "cloud" })
 
-    // Step 1: Sign in. Returns { token: "login_acc_...", organizations: [...] }.
-    const { organizations } = await client.login("user@example.com", "password")
+    // Step 1: Sign in. Stores the login_acc_ token; the response carries the user's organizations.
+    const res = await client.login("user@example.com", "password")
+    const organizations = res.organizations as { organization_id: string; display_name: string }[]
     const chosen = organizations[0]  // ← replace with your UI's selection
 
     // Step 2: Swap the login_acc_ for an org-scoped acc_ token.
-    await client.selectOrganization(chosen.id)
+    await client.selectOrganization(chosen.organization_id)
 
     // Now use any resource
     const { data: boards } = await client.boards.list()
@@ -214,9 +222,9 @@ If the user belongs to exactly one org you can skip the picker and pass that org
     ```python
     from imbrace import ImbraceClient
 
-    client = ImbraceClient()
+    client = ImbraceClient(env="cloud")
 
-    # Step 1: Sign in. Returns { token: "login_acc_...", organizations: [...] }.
+    # Step 1: Sign in. Stores the login_acc_ token; the response carries the user's organizations.
     res = client.login("user@example.com", "password123")
     chosen = res["organizations"][0]  # ← replace with your UI's selection
 
@@ -236,7 +244,7 @@ If the user belongs to exactly one org you can skip the picker and pass that org
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
     ```typescript
-    // Replace token (e.g., after a refresh)
+    // Replace token (e.g., after a refresh). Also stops sending the API key, if one was set.
     client.setAccessToken("acc_new_token...")
 
     // Clear token (e.g., on logout)
@@ -245,7 +253,7 @@ If the user belongs to exactly one org you can skip the picker and pass that org
   </TabItem>
   <TabItem label="Python">
     ```python
-    # Replace token (e.g., after refresh)
+    # Replace token (e.g., after refresh). Also stops sending the API key, if one was set.
     client.set_access_token("acc_new_token...")
 
     # Clear token (e.g., on logout)
@@ -268,9 +276,10 @@ from imbrace import ImbraceClient, AsyncImbraceClient
 with ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
     me = client.platform.get_me()
 
-# Asynchronous
-async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
-    me = await client.platform.get_me()
+# Asynchronous (inside an async function)
+async def main():
+    async with AsyncImbraceClient(api_key=os.environ["IMBRACE_API_KEY"]) as client:
+        me = await client.platform.get_me()
 ```
 
 ---

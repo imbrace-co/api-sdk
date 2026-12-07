@@ -14,32 +14,26 @@ This guide lets you test the **built package** exactly as a consumer would insta
 
 ## Environment URLs
 
-The same set of gateway base URLs applies to both SDKs. Set this once in your test environment:
+The same set of gateway base URLs applies to both SDKs. The test suites below read the gateway from `IMBRACE_GATEWAY_URL`:
 
 | Environment | `IMBRACE_GATEWAY_URL` |
 | ----------- | ------------------------------------------ |
-| develop     | `https://app-gateway.dev.imbrace.co`       |
+| cloud       | `https://app-gatewayv2.imbrace.co` (default when unset) |
 | sandbox     | `https://app-gateway.sandbox.imbrace.co`   |
-| cloud       | `https://app-gatewayv2.imbrace.co`         |
+| develop     | `https://app-gateway.dev.imbrace.co` (iMBrace internal, needs VPN) |
+
+A credential works only on the environment that issued it.
 
 ## Credentials
 
-Create your `.env` from the template at the repo root, then paste in credentials
-issued by the Imbrace Portal:
-
-```bash
-# from the SDK repo root
-cp .env.example .env
-```
-
-Minimum required for live calls:
+Each test folder reads a `.env` in its own directory (the steps below copy `.env.example` from the repo root). Fill in:
 
 | Variable          | Where to get it                                                                               |
 | ----------------- | --------------------------------------------------------------------------------------------- |
-| `IMBRACE_API_KEY`     | Imbrace Portal, or `POST /private/backend/v1/third_party_token` with an existing access token |
-| `IMBRACE_GATEWAY_URL` | One of the URLs in the table above (defaults to dev when unset)              |
-
-Org context is encoded inside the API key — you do not pass an organization id.
+| `IMBRACE_API_KEY`     | Dashboard → **GovernCore → Generate External Token**, or `client.auth.getThirdPartyToken()` with an existing access token ([Get an API Key](/guides/api-key/)) |
+| `IMBRACE_ACCESS_TOKEN` | Optional: an `acc_...` token, to test the access-token mode instead |
+| `IMBRACE_ORGANIZATION_ID` | Your organization id. The TypeScript suite exits without it, and the Python full-flow test uses it |
+| `IMBRACE_GATEWAY_URL` | One of the URLs in the table above (cloud when unset)              |
 
 ---
 
@@ -54,13 +48,13 @@ npm run build
 npm pack        # produces ts/imbrace-sdk-<version>.tgz
 ```
 
-Then in the test folder:
+Then, from the repo root, go to the test folder and install that tarball explicitly (the `@imbrace/sdk` entry committed in this folder's `package.json` points at an old file name):
 
 ```bash
 cd test/test-local-pkg/ts
-npm install     # installs @imbrace/sdk from the local .tgz
+npm install ../../../ts/imbrace-sdk-<version>.tgz   # the file npm pack just wrote
 cp ../../../.env.example .env
-# fill in .env
+# fill in .env, and delete IMBRACE_TIMEOUT=30: this suite reads it in milliseconds
 ```
 
 ### Run the tests
@@ -72,7 +66,7 @@ npm run test:all
 
 Individual suites are available too — `npm run test:full-flow`, `npm run test:ai`,
 `npm run test:crm`, and so on. See `package.json` in that folder for the full list.
-Credentials are read from the `.env` you created above.
+Credentials are read from the `.env` you created above. With both `IMBRACE_ACCESS_TOKEN` and `IMBRACE_API_KEY` set, the suite uses the access token.
 
 ### Iterating on SDK changes
 
@@ -83,7 +77,7 @@ Every edit needs a rebuild for the link to pick it up:
 npm run build && npm pack
 
 # terminal 2 — test/test-local-pkg/ts
-npm install && npm run test:all
+npm install ../../../ts/imbrace-sdk-<version>.tgz && npm run test:all
 ```
 
 ---
@@ -105,6 +99,7 @@ Code edits are picked up without reinstalling.
 
 ```bash
 cd py
+pip install build             # once
 python -m build               # produces dist/imbrace-*.whl
 pip install dist/imbrace-*.whl --force-reinstall
 ```
@@ -119,17 +114,22 @@ pip install -e ".[dev]"
 python -m pytest tests/
 ```
 
+Unit tests need no credentials; integration tests are skipped unless `py/.env` sets `IMBRACE_API_KEY` (see the [Testing Guide](/guides/testing/)).
+
 For the full-flow regression that mirrors the [Full Flow Guide](/sdk/full-flow-guide/) (run from the repo root):
 
 ```bash
-cd test-pip-pkg/py
+cd test/test-pip-pkg/py
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-python -m pytest tests/test_guide_flow.py -v
+pip install -r requirements.txt   # pins an old published imbrace release
+pip install -e ../../../py        # test your local build instead
+cp ../../../.env.example .env     # fill in .env
+AUTH_MODE=apikey python tests/test_guide_flow.py
+AUTH_MODE=token python tests/test_guide_flow.py
 ```
 
-The same test runs with both `IMBRACE_API_KEY` and `IMBRACE_ACCESS_TOKEN` to cover both auth modes.
+`test_guide_flow.py` is a script, not a pytest suite. `AUTH_MODE=apikey` (the default) uses `IMBRACE_API_KEY`, `AUTH_MODE=token` uses `IMBRACE_ACCESS_TOKEN`; run both to cover both auth modes.
 
 ---
 
@@ -138,13 +138,17 @@ The same test runs with both `IMBRACE_API_KEY` and `IMBRACE_ACCESS_TOKEN` to cov
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">
 ```bash
-IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co node test-local.mjs
+# in test/test-local-pkg/ts
+IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co npm run test:all
 ```
 </TabItem>
 <TabItem label="Python">
 ```bash
-IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co python -m pytest tests/
+# in test/test-pip-pkg/py
+IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co AUTH_MODE=apikey python tests/test_guide_flow.py
 ```
+
+The integration tests in `py/tests/integration` always target `develop`.
 </TabItem>
 </Tabs>
 
@@ -153,7 +157,7 @@ IMBRACE_GATEWAY_URL=https://app-gateway.sandbox.imbrace.co python -m pytest test
 ## Troubleshooting
 
 **`Cannot find package '@imbrace/sdk'`** (TypeScript)
-Run `npm install` inside `test/test-local-pkg/ts` again. It resolves `@imbrace/sdk` from the `.tgz` built in `ts/` — re-run `npm pack` there if that file is missing or out of date.
+Install the tarball again inside `test/test-local-pkg/ts`: `npm install ../../../ts/imbrace-sdk-<version>.tgz`. Re-run `npm run build && npm pack` in `ts/` first if that file is missing or out of date.
 
 **`ERR_MODULE_NOT_FOUND` for a dist file** (TypeScript)
 The build hasn't run yet, or a source file was added without rebuilding. Run `npm run build` in `ts/`.
@@ -162,13 +166,14 @@ The build hasn't run yet, or a source file was added without rebuilding. Run `np
 The package isn't installed in the active venv. Re-run `pip install -e .` (editable) or `pip install dist/imbrace-*.whl`.
 
 **401 / 403 on live calls**
-Your credential is expired, revoked, or wrong. For an API key, generate a new one:
+Your credential is expired, revoked, wrong, or from another environment than `IMBRACE_GATEWAY_URL`. For an API key, generate a new one in the dashboard (**GovernCore → Generate External Token**), or with an existing access token against the same gateway you test:
 
 ```bash
-curl -X POST https://app-gateway.dev.imbrace.co/private/backend/v1/third_party_token \
-  -H "x-access-token: <your_existing_token>" \
+curl -X POST https://app-gatewayv2.imbrace.co/v1/platform/third_party_token \
+  -H "x-access-token: <your_existing_acc_token>" \
   -H "Content-Type: application/json" \
   -d '{"expirationDays": 30}'
+# the new key is in apiKey.token
 ```
 
 For other runtime errors, see [Error Handling](/sdk/error-handling/) and [Troubleshooting](/guides/troubleshooting/).
