@@ -43,7 +43,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 | `accessToken` / `access_token` | `x-access-token: acc_xxx...`（JWT 權杖 `eyJ...` 若搭配組織 id，則改以 `Authorization: Bearer` 傳送） |
 | `organizationId` / `organization_id` | `x-organization-id: <org id>` — 設定後，TypeScript 會在每個請求中傳送；Python 只在使用存取權杖時傳送，使用 API 金鑰時不傳送 |
 
-每個 API 金鑰和每個 `acc_` 存取權杖都屬於恰好一個組織，閘道會從憑證解析出組織，因此大多數呼叫的 `organizationId` 都是**選用**的。AI agent（`chatAi`、`aiAgent`）與文件 AI 即使使用 API 金鑰也需要組織 id：使用它們時，請在建構函式中傳入 `organizationId`（TypeScript）或 `organization_id`（Python）。使用 API 金鑰時，Python SDK 不會傳送該標頭，只會把 id 複製到需要它的 AI agent 請求本文中。
+每個 API 金鑰和每個 `acc_` 存取權杖都屬於恰好一個組織，閘道會從憑證解析出組織，因此 `organizationId` 是**選用**的。已於 2026-12-07 以 API 金鑰驗證：列出和讀取 AI agent、聊天、文件 AI agent 與模型以及 DocIQ submission，還有開始聊天，都不需要它。文件處理呼叫（`documentAi.process`、`documentAi.suggestSchema`、`chatAi.processDocument`）會透過自己的參數接收組織 id。使用 API 金鑰時，Python SDK 不會傳送該標頭，只會把 id 複製到需要它的 AI agent 請求本文中。
 
 只傳入一種憑證。如果兩者都設定，TypeScript 會同時傳送兩個標頭，Python 則只傳送 `x-api-key`。`setAccessToken()`（以及下方的登入輔助方法）會讓用戶端從 API 金鑰切換為使用權杖。
 
@@ -60,7 +60,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 選用；AI agent 與文件 AI 需要
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 選用：API 金鑰本身已指定組織
       env:            "cloud",
     });
     ```
@@ -72,7 +72,7 @@ Imbrace 是您的後端。您的終端使用者登入 Imbrace（透過 OTP 或�
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 選用；AI agent 與文件 AI 需要
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 選用：API 金鑰本身已指定組織
         env="cloud",
     )
     ```

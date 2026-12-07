@@ -77,7 +77,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     // 包装 Imbrace — Imbrace 是你后端中的一个功能；你的用户永远看不到它
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选；AI 代理和 Document AI 需要
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选：API Key 已经指明了组织
       env:            "cloud",
     })
     ```
@@ -92,7 +92,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
     # 包装 Imbrace — Imbrace 是你后端中的一个功能；你的用户永远看不到它
     with ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选；AI 代理和 Document AI 需要
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选：API Key 已经指明了组织
         env="cloud",
     ) as client:
         me = client.platform.get_me()
@@ -132,10 +132,10 @@ SDK **不会**自动读取环境变量。请直接将凭证传递给构造函数
 |---|---|---|
 | `IMBRACE_API_KEY` | `apiKey` / `api_key` | 你的 API Key，`api_...`（组织级凭证）。在控制台的 **GovernCore → Generate External Token** 下获取 |
 | `IMBRACE_ACCESS_TOKEN` | `accessToken` / `access_token` | 用户的访问令牌，`acc_...`（每个用户各自的凭证） |
-| `IMBRACE_ORGANIZATION_ID` | `organizationId` / `organization_id` | 可选；AI 代理和 Document AI 需要。发送方式：[请求头参考](/sdk/authentication/#header-reference) |
+| `IMBRACE_ORGANIZATION_ID` | `organizationId` / `organization_id` | 可选（API Key 已经指明了组织）；文档处理调用将其作为参数接收。发送方式：[请求头参考](/sdk/authentication/#header-reference) |
 | `IMBRACE_GATEWAY_URL` | `baseUrl` / `base_url` | 仅用于本地部署或客户自己的网关。否则请选择 `env`（`cloud`（默认）、`sandbox` 或 `develop`） |
 
-API Key 属于一个组织，`acc_` 访问令牌也是如此，因此大多数调用网关都已经知道是哪个组织。调用 AI 代理或 Document AI 时，请传入 `organizationId`（TypeScript）或 `organization_id`（Python）。详情请参见[认证](/sdk/authentication/)。
+API Key 属于一个组织，`acc_` 访问令牌也是如此，因此网关已经知道是哪个组织。向构造函数传入 `organizationId`（TypeScript）或 `organization_id`（Python）是可选的；文档处理调用（`documentAi.process`、`documentAi.suggestSchema`、`chatAi.processDocument`）将其作为参数接收。详情请参见[认证](/sdk/authentication/)。
 
 ---
 

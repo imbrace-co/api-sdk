@@ -147,8 +147,8 @@ SDK 不會自動讀取環境變數 — 您直接在建構函式中傳遞憑證�
 IMBRACE_API_KEY=api_your_key_here
 IMBRACE_ACCESS_TOKEN=acc_your_token_here
 
-# 組織 ID：大多數呼叫可省略（API 金鑰本身已指定
-# 組織），AI 代理和 Document AI 需要
+# 組織 ID：可省略（API 金鑰本身已指定組織）；
+# 文件處理呼叫會透過自己的參數接收它
 IMBRACE_ORGANIZATION_ID=your_org_id_here
 ```
 
@@ -171,7 +171,7 @@ import { ImbraceClient } from "@imbrace/sdk";
 // 伺服器端 — API 金鑰
 const server = new ImbraceClient({
   apiKey:         process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略；AI 代理和 Document AI 需要
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略：API 金鑰本身已指定組織
   env:            "cloud",
 });
 
@@ -205,7 +205,7 @@ from imbrace import ImbraceClient
 # 伺服器端 — API 金鑰
 client = ImbraceClient(
     api_key=os.environ["IMBRACE_API_KEY"],
-    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可省略；AI 代理和 Document AI 需要
+    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可省略：API 金鑰本身已指定組織
     env="cloud",
 )
 

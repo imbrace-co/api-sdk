@@ -47,7 +47,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,         // api_...，来自 GovernCore → Generate External Token
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选；AI 代理和 Document AI 需要
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可选：API Key 已经指明了组织
       env:            "cloud",
     })
     ```
@@ -62,7 +62,7 @@ import AuthOnly from "../../../../components/AuthOnly.astro";
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],  # api_...，来自 GovernCore → Generate External Token
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选；AI 代理和 Document AI 需要
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可选：API Key 已经指明了组织
         env="cloud",
     )
     ```

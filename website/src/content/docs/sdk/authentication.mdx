@@ -43,7 +43,7 @@ Typical product: an existing CRM, ticketing system, or internal tool that embeds
 | `accessToken` / `access_token` | `x-access-token: acc_xxx...` (a JWT, `eyJ...`, together with an organization id goes as `Authorization: Bearer` instead) |
 | `organizationId` / `organization_id` | `x-organization-id: <org id>` — TypeScript sends it on every request once it is set; Python sends it only with an access token, not with an API key |
 
-Every API key and every `acc_` access token belongs to exactly one organization, and the gateway resolves the organization from it, so `organizationId` is **optional** for most calls. AI agents (`chatAi`, `aiAgent`) and document AI also need the organization id, even with an API key: pass `organizationId` (TypeScript) or `organization_id` (Python) to the constructor when you use them. With an API key, the Python SDK does not send the header; it only copies the id into the AI agent request bodies that take one.
+Every API key and every `acc_` access token belongs to exactly one organization, and the gateway resolves the organization from it, so `organizationId` is **optional**. Checked with an API key on 2026-12-07: listing and reading AI agents, chats, document AI agents and models and DocIQ submissions, and starting a chat, all work without it. The document processing calls (`documentAi.process`, `documentAi.suggestSchema`, `chatAi.processDocument`) take the organization id as an argument of their own. With an API key, the Python SDK does not send the header; it only copies the id into the AI agent request bodies that take one.
 
 Pass one credential. If you set both, TypeScript sends both headers and Python sends only `x-api-key`. `setAccessToken()` (and the login helpers below) switch the client from the API key to the token.
 
@@ -60,7 +60,7 @@ For step-by-step credential setup (env vars, dotenv, secrets), see [Setup Guide]
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional: the API key already names the organization
       env:            "cloud",
     });
     ```
@@ -72,7 +72,7 @@ For step-by-step credential setup (env vars, dotenv, secrets), see [Setup Guide]
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional: the API key already names the organization
         env="cloud",
     )
     ```

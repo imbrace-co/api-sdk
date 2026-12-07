@@ -105,7 +105,7 @@ with open("audit-2026-10.jsonl", "w", encoding="utf-8") as out:
 
 ## 統計
 
-`summary()` 接受相同的篩選條件，回傳 `total`、`imports`、`byAction`、`byResource` 和 `byUser`。
+`summary()` 接受相同的篩選條件，回傳 `total`、`imports`、`byAction`、`byResource` 和 `byUser`，以及 `range`（計數涵蓋的 `from` / `to`）和 `archived`（設定 `includeArchive` 時所讀取的已封存月份）。
 
 <Tabs syncKey="lang">
 <TabItem label="TypeScript">

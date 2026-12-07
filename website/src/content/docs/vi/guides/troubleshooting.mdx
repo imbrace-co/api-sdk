@@ -19,7 +19,7 @@ IMBRACE_API_KEY=api_new_key
 
 ## `AuthError` (403) khi gọi AI agent hoặc document AI
 
-AI agent và document AI cần organization id ngay cả khi dùng API key. Hãy truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) vào constructor; xem [Tham chiếu Header](/sdk/authentication/#header-reference) để biết khi nào nó được gửi. Lý do từ server nằm trong thông báo lỗi (TypeScript) hoặc trong `e.body` (Python).
+Khi dùng API key, tổ chức được lấy từ key, nên các lời gọi này hoạt động mà không cần `organizationId`. Hãy đọc lý do từ server: nó nằm trong thông báo lỗi (TypeScript) hoặc trong `e.body` (Python). Nếu lý do cho biết thiếu tổ chức, hãy truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) vào constructor; xem [Tham chiếu Header](/sdk/authentication/#header-reference) để biết khi nào nó được gửi. Các lời gọi xử lý tài liệu nhận id tổ chức làm đối số: hãy kiểm tra xem bạn đã truyền nó chưa.
 
 ---
 

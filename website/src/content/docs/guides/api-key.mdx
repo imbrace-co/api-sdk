@@ -87,7 +87,7 @@ Pass the key to the client constructor:
 
     const client = new ImbraceClient({
       apiKey: process.env.IMBRACE_API_KEY!,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional: the API key already names the organization
       env: "cloud",
     });
     ```
@@ -100,7 +100,7 @@ Pass the key to the client constructor:
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional: the API key already names the organization
         env="cloud",
     )
     ```

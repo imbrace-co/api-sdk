@@ -87,7 +87,7 @@ API 金鑰（`api_...`）讓您的後端可以在沒有使用者工作階段的�
 
     const client = new ImbraceClient({
       apiKey: process.env.IMBRACE_API_KEY!,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略；AI 代理和 Document AI 需要
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // 可省略：API 金鑰本身已指定組織
       env: "cloud",
     });
     ```
@@ -100,7 +100,7 @@ API 金鑰（`api_...`）讓您的後端可以在沒有使用者工作階段的�
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可省略；AI 代理和 Document AI 需要
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # 可省略：API 金鑰本身已指定組織
         env="cloud",
     )
     ```

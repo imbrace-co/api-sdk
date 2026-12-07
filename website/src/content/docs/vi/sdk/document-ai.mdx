@@ -13,7 +13,7 @@ SDK cung cấp bốn namespace:
 - **`client.documentModels` / `client.document_models`** — Document Model của DocIQ: các trường cần trích xuất, board nhận kết quả, danh mục và cài đặt trích xuất
 - **`client.documentAi` / `client.document_ai`** — xử lý tài liệu dựa trên agent, job hàng đợi, CRUD agent và điều phối đầu cuối
 
-Khởi tạo client trước (xem [Cài đặt](/sdk/installation/) hoặc [Quick Start](/sdk/quick-start/)). Khi dùng API key, hãy truyền thêm `organizationId` cho client TypeScript: giá trị này được gửi dưới dạng `x-organization-id`, header mà chat-ai (`chatAi`, `documentAi`) cần kể cả khi dùng key. Python SDK chỉ gửi header đó khi dùng access token; với API key, tổ chức chỉ đến được máy chủ qua đối số `organization_id` mà `process_document`, `process` và `suggest_schema` đưa vào phần thân yêu cầu.
+Khởi tạo client trước (xem [Cài đặt](/sdk/installation/) hoặc [Quick Start](/sdk/quick-start/)). Khi dùng API key, `organizationId` của constructor là tùy chọn: key đã xác định tổ chức. Các lời gọi xử lý nhận id tổ chức qua một đối số riêng (`organizationId` cho `process` và `suggestSchema` của TypeScript; `organization_id` cho `process_document`, `process` và `suggest_schema` của Python) và đưa nó vào phần thân yêu cầu.
 
 ---
 

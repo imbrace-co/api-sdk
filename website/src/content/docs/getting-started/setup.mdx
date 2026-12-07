@@ -147,8 +147,8 @@ The SDK does not auto-read environment variables — you pass credentials direct
 IMBRACE_API_KEY=api_your_key_here
 IMBRACE_ACCESS_TOKEN=acc_your_token_here
 
-# Organization ID: optional for most calls (the API key already names the
-# organization), needed for AI agents and document AI
+# Organization ID: optional (the API key already names the organization);
+# document processing calls take it as an argument of their own
 IMBRACE_ORGANIZATION_ID=your_org_id_here
 ```
 
@@ -171,7 +171,7 @@ import { ImbraceClient } from "@imbrace/sdk";
 // Server-side — API Key
 const server = new ImbraceClient({
   apiKey:         process.env.IMBRACE_API_KEY,
-  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional; needed for AI agents and document AI
+  organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional: the API key already names the organization
   env:            "cloud",
 });
 
@@ -205,7 +205,7 @@ from imbrace import ImbraceClient
 # Server-side — API Key
 client = ImbraceClient(
     api_key=os.environ["IMBRACE_API_KEY"],
-    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional; needed for AI agents and document AI
+    organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional: the API key already names the organization
     env="cloud",
 )
 

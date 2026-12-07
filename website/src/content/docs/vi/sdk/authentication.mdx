@@ -43,7 +43,7 @@ Sản phẩm điển hình: một CRM hiện có, hệ thống ticket, hoặc c�
 | `accessToken` / `access_token` | `x-access-token: acc_xxx...` (một JWT, `eyJ...`, đi kèm id tổ chức thì được gửi dưới dạng `Authorization: Bearer`) |
 | `organizationId` / `organization_id` | `x-organization-id: <org id>` — TypeScript gửi header này với mọi yêu cầu khi đã đặt; Python chỉ gửi khi dùng access token, không gửi khi dùng API key |
 
-Mọi API key và mọi access token `acc_` đều thuộc về chính xác một tổ chức, và gateway phân giải tổ chức từ đó, nên `organizationId` là **tùy chọn** với hầu hết các lệnh gọi. AI agents (`chatAi`, `aiAgent`) và document AI vẫn cần id tổ chức, kể cả khi dùng API key: hãy truyền `organizationId` (TypeScript) hoặc `organization_id` (Python) vào constructor khi bạn dùng chúng. Với API key, Python SDK không gửi header này; nó chỉ chép id vào phần thân các yêu cầu AI agent có nhận trường đó.
+Mọi API key và mọi access token `acc_` đều thuộc về chính xác một tổ chức, và gateway phân giải tổ chức từ đó, nên `organizationId` là **tùy chọn**. Đã kiểm tra với API key vào ngày 2026-12-07: liệt kê và đọc AI agent, chat, agent và model của document AI, submission DocIQ, cũng như bắt đầu một chat, đều hoạt động mà không cần nó. Các lời gọi xử lý tài liệu (`documentAi.process`, `documentAi.suggestSchema`, `chatAi.processDocument`) nhận id tổ chức qua một đối số riêng. Với API key, Python SDK không gửi header này; nó chỉ chép id vào phần thân các yêu cầu AI agent có nhận trường đó.
 
 Chỉ truyền một thông tin xác thực. Nếu bạn đặt cả hai, TypeScript gửi cả hai header còn Python chỉ gửi `x-api-key`. `setAccessToken()` (và các hàm hỗ trợ đăng nhập bên dưới) chuyển client từ API key sang token.
 
@@ -60,7 +60,7 @@ Chỉ truyền một thông tin xác thực. Nếu bạn đặt cả hai, TypeSc
 
     const client = new ImbraceClient({
       apiKey:         process.env.IMBRACE_API_KEY,
-      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn; cần cho AI agents và document AI
+      organizationId: process.env.IMBRACE_ORGANIZATION_ID, // tùy chọn: API key đã xác định tổ chức
       env:            "cloud",
     });
     ```
@@ -72,7 +72,7 @@ Chỉ truyền một thông tin xác thực. Nếu bạn đặt cả hai, TypeSc
 
     client = ImbraceClient(
         api_key=os.environ["IMBRACE_API_KEY"],
-        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn; cần cho AI agents và document AI
+        organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # tùy chọn: API key đã xác định tổ chức
         env="cloud",
     )
     ```

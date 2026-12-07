@@ -61,7 +61,7 @@ client = ImbraceClient(api_key=os.environ["IMBRACE_API_KEY"], organization_id=os
 </TabItem>
 </Tabs>
 
-使用 API 金鑰時，請保留 `organizationId` / `organization_id`。TypeScript SDK 會在每個請求中以 `x-organization-id` 送出它，而 chat-ai（代理、Document AI）即使使用金鑰也需要這個標頭。Python SDK 只在使用存取權杖時才會送出該標頭；使用 API 金鑰時，`organization_id` 只有在方法把它放進請求時才會到達伺服器（例如 `stream_chat` 和 `list_chats`）。
+使用 API 金鑰時，`organizationId` / `organization_id` 可以省略：金鑰本身已指定組織。如果設定了它，TypeScript SDK 會在每個請求中以 `x-organization-id` 送出它。Python SDK 只在使用存取權杖時才會送出該標頭；使用 API 金鑰時，`organization_id` 只有在方法把它放進請求時才會到達伺服器（例如 `stream_chat` 和 `list_chats`）。
 
 </AuthOnly>
 

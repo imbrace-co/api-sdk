@@ -27,7 +27,7 @@ Each environment has its own accounts, organizations and API keys; a key works o
 
 - **API key** `api_...`: one per organization. Dashboard → **GovernCore → Generate External Token** (shown once). SDK: `apiKey` / `api_key`; sent as `x-api-key`.
 - **Access token** `acc_...`: per user. `requestOtp(email)` → `loginWithOtp(email, otp)` (or `login(email, password)`) returns a `login_acc_` token and the user's organizations → `selectOrganization(organization_id)` swaps it for an org-scoped `acc_` token. SDK: `accessToken` / `access_token`; sent as `x-access-token`.
-- **organizationId** (`organization_id`): optional for most calls (the API key names the organization); pass it for AI agents (`aiAgent`, `chatAi`) and document AI.
+- **organizationId** (`organization_id`): optional (the API key names the organization; AI agent, chat, document AI and DocIQ calls work without it). Document processing calls (`documentAi.process`, `suggestSchema`, `chatAi.processDocument`) take the organization id as an argument.
 - The SDKs do **not** read environment variables. Load `.env` yourself (dotenv / python-dotenv / your framework) and pass the values in. `new ImbraceClient()` with no credentials only logs a warning, and calls then fail with 401.
 
 ```ts
@@ -145,8 +145,8 @@ Every page is also served as plain Markdown: add `.md` to its path (e.g. https:/
 ## Implementation "Must-Knows"
 
 ### Critical Schemas
-- **Board Item Create:** `fields: [{ board_field_id: string, value: any }]`. Note: Identifier field is usually required.
-- **Board Item Update:** `data: [{ key: fieldId, value: any }]`.
+- **Board Item Create:** `fields: [{ board_field_id: string, value: any }]`. A new board has no fields: create them first (`createField` returns the field and its `_id`). Boards and items carry both `_id` and `id` (same value).
+- **Board Item Update:** `data: [{ key: fieldId, value: any }]` or `fields: { [fieldId]: value }`.
 - **AI Agent SSE:** Events start with `data: `. Payload: `{"type": "text-delta", "delta": "..."}` or `[DONE]`.
 
 ### Implementation Pitfalls

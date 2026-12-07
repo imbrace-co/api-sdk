@@ -50,7 +50,7 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
 
        const client = new ImbraceClient({
          apiKey:         process.env.IMBRACE_API_KEY,
-         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // AI agent calls need it even with an API key
+         organizationId: process.env.IMBRACE_ORGANIZATION_ID, // optional: the API key already names the organization
          env:            "cloud",
        })
        ```
@@ -62,7 +62,7 @@ This guide walks through the four major workflows in the Imbrace SDK from start 
 
        client = ImbraceClient(
            api_key=os.environ["IMBRACE_API_KEY"],
-           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # AI agent chat sends it in the request body
+           organization_id=os.environ.get("IMBRACE_ORGANIZATION_ID"),  # optional: the API key already names the organization
            env="cloud",
        )
        ```
@@ -641,31 +641,23 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
 
 2. **Add a custom field**
 
-   Field types include `ShortText`, `LongText`, `Number`, `Email`, `Date`, `SingleSelection`, `MultipleSelection`, `Checkbox`, etc. `createField` returns the newly-created field. To inspect all fields on the board, fetch the board separately.
+   Field types include `ShortText`, `LongText`, `Number`, `Email`, `Date`, `SingleSelection`, `MultipleSelection`, `Checkbox`, etc. A new board has no fields, so add the ones your items need. `createField` returns the new field: keep its `_id`, items refer to fields by it. To inspect all fields on the board, fetch the board separately (`boards.get`).
 
    <Tabs syncKey="lang">
      <TabItem label="TypeScript">
        ```typescript
-       await client.boards.createField(board.id, {
+       const companyField = await client.boards.createField(board.id, {
          name: "Company",
          type: "ShortText",
        })
-
-       // Boards auto-create an identifier field — fetch the board to see all fields
-       const boardWithFields = await client.boards.get(board.id) as any
-       const identifierField = boardWithFields.fields?.find((f: any) => f.is_identifier)
        ```
      </TabItem>
      <TabItem label="Python">
        ```python
-       client.boards.create_field(board["_id"], {
+       company_field = client.boards.create_field(board["_id"], {
            "name": "Company",
            "type": "ShortText",
        })
-
-       # Fetch the board to see all fields (including the auto-created identifier)
-       board_with_fields = client.boards.get(board["_id"])
-       identifier_field = next(f for f in board_with_fields.get("fields", []) if f.get("is_identifier"))
        ```
      </TabItem>
    </Tabs>
@@ -679,7 +671,7 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
        ```typescript
        const item = await client.boards.createItem(board.id, {
          fields: [
-           { board_field_id: identifierField._id, value: "Acme Corp" },
+           { board_field_id: companyField._id, value: "Acme Corp" },
          ],
        })
        console.log("Item ID:", item.id)
@@ -689,7 +681,7 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
        ```python
        item = client.boards.create_item(board["_id"], {
            "fields": [
-               {"board_field_id": identifier_field["_id"], "value": "Acme Corp"},
+               {"board_field_id": company_field["_id"], "value": "Acme Corp"},
            ],
        })
        print("Item ID:", item["_id"])
@@ -732,7 +724,7 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
      <TabItem label="TypeScript">
        ```typescript
        await client.boards.updateItem(board.id, item.id, {
-         data: [{ key: identifierField._id, value: "Acme Corp — Closed Won" }],
+         data: [{ key: companyField._id, value: "Acme Corp — Closed Won" }],
        })
 
        await client.boards.deleteItem(board.id, item.id)
@@ -741,7 +733,7 @@ Knowledge Hub files and folders live in the **data-board** service (`client.boar
      <TabItem label="Python">
        ```python
        client.boards.update_item(board["_id"], item["_id"], {
-           "data": [{"key": identifier_field["_id"], "value": "Acme Corp — Closed Won"}],
+           "data": [{"key": company_field["_id"], "value": "Acme Corp — Closed Won"}],
        })
 
        client.boards.delete_item(board["_id"], item["_id"])

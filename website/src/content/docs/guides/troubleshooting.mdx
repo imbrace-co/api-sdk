@@ -19,7 +19,7 @@ IMBRACE_API_KEY=api_new_key
 
 ## `AuthError` (403) on AI agent or document AI calls
 
-AI agents and document AI need the organization id even with an API key. Pass `organizationId` (TypeScript) or `organization_id` (Python) to the constructor; see the [Header reference](/sdk/authentication/#header-reference) for when it is sent. The server's reason is in the error message (TypeScript) or in `e.body` (Python).
+With an API key the organization comes from the key, so these calls work without `organizationId`. Read the server's reason: it is in the error message (TypeScript) or in `e.body` (Python). If it names a missing organization, pass `organizationId` (TypeScript) or `organization_id` (Python) to the constructor; see the [Header reference](/sdk/authentication/#header-reference) for when it is sent. Document processing calls take the organization id as an argument: check that you passed it.
 
 ---
 
