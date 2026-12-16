@@ -135,6 +135,47 @@ claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp \
 
 Kết nối bằng API key là **chỉ đọc** trừ khi URL có `?allowWrite=1` (tạo và cập nhật) hoặc `?allowDestructive=1` (thêm cả xóa). Header `Authorization` cố định sẽ tắt luồng OAuth của client, nên mỗi kết nối chỉ dùng một cách.
 
+## Qwen Code, CodeBuddy Code và Kimi Code
+
+Các coding agent này cài plugin **iMBrace** thẳng từ repository toolkit trên GitHub: skill `imbrace` và MCP server hosted của iMBrace Cloud, đăng nhập bằng OAuth. Không cần listing ở đâu cả, chỉ cần chạy các lệnh dưới đây.
+
+<Tabs>
+<TabItem label="Qwen Code">
+
+```bash
+qwen extensions install https://github.com/imbrace-co/imbrace-agent-toolkit:imbrace
+```
+
+Trong một phiên, chạy `/mcp auth imbrace`, đăng nhập trên trình duyệt rồi chọn tổ chức và quyền. `/mcp` hiển thị server và các tool.
+
+</TabItem>
+<TabItem label="CodeBuddy Code">
+
+```bash
+codebuddy plugin marketplace add imbrace-co/imbrace-agent-toolkit
+codebuddy plugin install imbrace@imbrace-developer-tools
+```
+
+Mở phiên mới (hoặc chạy `/reload-plugins`). `/mcp` hiển thị server `imbrace`; đăng nhập khi CodeBuddy yêu cầu.
+
+</TabItem>
+<TabItem label="Kimi Code">
+
+Trong một phiên:
+
+```
+/plugins install https://github.com/imbrace-co/imbrace-agent-toolkit
+/reload
+/mcp-config login imbrace
+```
+
+Lệnh cuối mở trang đăng nhập iMBrace trên trình duyệt.
+
+</TabItem>
+</Tabs>
+
+Để kết nối môi trường khác, hoặc kết nối bằng API key, thêm server thủ công như ở [Các MCP client khác](#other-mcp-clients).
+
 ## Các MCP client khác
 
 Ví dụ dùng production; thay host bằng gateway của môi trường bạn. Cách OAuth chỉ áp dụng khi gateway đã bật OAuth.
@@ -187,6 +228,26 @@ url = "https://app-gatewayv2.imbrace.co/mcp"
 ```
 
 OAuth: chạy `codex mcp login imbrace` (với các phiên bản Codex có hỗ trợ MCP OAuth). API key: thay vào đó thêm `bearer_token_env_var = "IMBRACE_API_KEY"` dưới `[mcp_servers.imbrace]`.
+
+</TabItem>
+<TabItem label="TRAE">
+
+TRAE không có plugin: thêm server thủ công. Trong cửa sổ IDE hoặc Agent, mở **Settings → MCP → Add → Add Manually**, dán JSON rồi xác nhận. Tài liệu của TRAE chỉ mô tả xác thực bằng header, nên hãy kết nối bằng [API key](#api-key-instead):
+
+```json
+{
+  "mcpServers": {
+    "imbrace": {
+      "url": "https://app-gatewayv2.imbrace.co/mcp",
+      "headers": { "Authorization": "Bearer api_..." }
+    }
+  }
+}
+```
+
+TRAE không đọc biến môi trường trong file này, nên key được lưu trong cài đặt của TRAE. Chỉ dùng cho một project: bật **Project MCP** trong Settings → MCP và đặt cùng JSON vào `.trae/mcp.json` ở thư mục gốc project; đừng bao giờ commit file đó khi có key.
+
+**Agent** có sẵn tự nhận mọi MCP server đã cấu hình; với agent tự tạo, chọn `imbrace` trong **Tools → MCP**. Kết nối chỉ đọc, trừ khi URL kết thúc bằng `?allowWrite=1` (hoặc `?allowDestructive=1`).
 
 </TabItem>
 <TabItem label="Claude Desktop / claude.ai">

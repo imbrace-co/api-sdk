@@ -135,6 +135,47 @@ claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp \
 
 API key 連線預設為**唯讀**，除非 URL 帶有 `?allowWrite=1`（建立與更新）或 `?allowDestructive=1`（還包括刪除）。固定的 `Authorization` 標頭會關閉用戶端的 OAuth 流程，所以每個連線只用一種方式。
 
+## Qwen Code、CodeBuddy Code 與 Kimi Code
+
+這些程式設計代理直接從 GitHub 上的工具包儲存庫安裝 **iMBrace** 外掛：`imbrace` 技能，以及 iMBrace Cloud 託管的 MCP 伺服器（OAuth 登入）。不需要上架任何外掛市集，依下列指令安裝即可。
+
+<Tabs>
+<TabItem label="Qwen Code">
+
+```bash
+qwen extensions install https://github.com/imbrace-co/imbrace-agent-toolkit:imbrace
+```
+
+在工作階段中執行 `/mcp auth imbrace`，在瀏覽器中登入並選擇組織與權限。`/mcp` 會顯示伺服器及其工具。
+
+</TabItem>
+<TabItem label="CodeBuddy Code">
+
+```bash
+codebuddy plugin marketplace add imbrace-co/imbrace-agent-toolkit
+codebuddy plugin install imbrace@imbrace-developer-tools
+```
+
+開啟新的工作階段（或執行 `/reload-plugins`）。`/mcp` 會顯示 `imbrace` 伺服器；CodeBuddy 提示時登入即可。
+
+</TabItem>
+<TabItem label="Kimi Code">
+
+在工作階段中：
+
+```
+/plugins install https://github.com/imbrace-co/imbrace-agent-toolkit
+/reload
+/mcp-config login imbrace
+```
+
+最後一個指令會在瀏覽器中開啟 iMBrace 登入頁面。
+
+</TabItem>
+</Tabs>
+
+如需連接其他環境，或使用 API key 連接，請依[其他 MCP 用戶端](#other-mcp-clients)手動新增伺服器。
+
 ## 其他 MCP 用戶端
 
 範例使用正式環境；請把主機名稱替換為你所在環境的閘道。OAuth 方式只適用於已啟用 OAuth 的閘道。
@@ -187,6 +228,26 @@ url = "https://app-gatewayv2.imbrace.co/mcp"
 ```
 
 OAuth：執行 `codex mcp login imbrace`（適用於支援 MCP OAuth 的 Codex 版本）。API key：改為在 `[mcp_servers.imbrace]` 下新增 `bearer_token_env_var = "IMBRACE_API_KEY"`。
+
+</TabItem>
+<TabItem label="TRAE">
+
+TRAE 沒有外掛，需要手動新增伺服器。在 IDE 視窗或 Agent 視窗中開啟 **Settings → MCP → Add → Add Manually**，貼上 JSON 後確認。TRAE 的文件只介紹了請求標頭認證，因此請使用 [API key](#api-key-instead) 連接：
+
+```json
+{
+  "mcpServers": {
+    "imbrace": {
+      "url": "https://app-gatewayv2.imbrace.co/mcp",
+      "headers": { "Authorization": "Bearer api_..." }
+    }
+  }
+}
+```
+
+TRAE 不會讀取此檔案中的環境變數，因此 key 會儲存在 TRAE 的設定中。如只用於單一專案，在 Settings → MCP 中開啟 **Project MCP**，並將同樣的 JSON 放入專案根目錄的 `.trae/mcp.json`；切勿將含 key 的該檔案提交到儲存庫。
+
+內建的 **Agent** 會自動取得所有已設定的 MCP 伺服器；自訂代理請在 **Tools → MCP** 中勾選 `imbrace`。除非 URL 結尾帶有 `?allowWrite=1`（或 `?allowDestructive=1`），此連線為唯讀。
 
 </TabItem>
 <TabItem label="Claude Desktop / claude.ai">
