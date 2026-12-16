@@ -135,6 +135,47 @@ claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp \
 
 An API-key connection is **read-only** unless the URL has `?allowWrite=1` (create and update) or `?allowDestructive=1` (also delete). A static `Authorization` header turns off the client's OAuth flow, so use one method per connection.
 
+## Qwen Code, CodeBuddy Code and Kimi Code
+
+These coding agents install the **iMBrace** plugin straight from the toolkit repository on GitHub: the `imbrace` skill and the hosted MCP server of iMBrace Cloud, with OAuth sign-in. None of them needs a listing, so install with the commands below.
+
+<Tabs>
+<TabItem label="Qwen Code">
+
+```bash
+qwen extensions install https://github.com/imbrace-co/imbrace-agent-toolkit:imbrace
+```
+
+In a session, run `/mcp auth imbrace`, sign in in the browser and pick the organization and access. `/mcp` shows the server and its tools.
+
+</TabItem>
+<TabItem label="CodeBuddy Code">
+
+```bash
+codebuddy plugin marketplace add imbrace-co/imbrace-agent-toolkit
+codebuddy plugin install imbrace@imbrace-developer-tools
+```
+
+Start a new session (or run `/reload-plugins`). `/mcp` shows the `imbrace` server; sign in when CodeBuddy asks.
+
+</TabItem>
+<TabItem label="Kimi Code">
+
+In a session:
+
+```
+/plugins install https://github.com/imbrace-co/imbrace-agent-toolkit
+/reload
+/mcp-config login imbrace
+```
+
+The last command opens the iMBrace sign-in in the browser.
+
+</TabItem>
+</Tabs>
+
+For another environment, or to connect with an API key, add the server by hand as under [Other MCP clients](#other-mcp-clients).
+
 ## Other MCP clients
 
 The examples use production; replace the host with your environment's gateway. The OAuth variants apply only where the gateway has OAuth enabled.
@@ -187,6 +228,26 @@ url = "https://app-gatewayv2.imbrace.co/mcp"
 ```
 
 OAuth: run `codex mcp login imbrace` (on Codex versions with MCP OAuth support). API key: add `bearer_token_env_var = "IMBRACE_API_KEY"` under `[mcp_servers.imbrace]` instead.
+
+</TabItem>
+<TabItem label="TRAE">
+
+TRAE has no plugins: add the server by hand. In the IDE or Agent window, open **Settings → MCP → Add → Add Manually**, paste the JSON and confirm. TRAE's documentation describes header authentication only, so connect with an [API key](#api-key-instead):
+
+```json
+{
+  "mcpServers": {
+    "imbrace": {
+      "url": "https://app-gatewayv2.imbrace.co/mcp",
+      "headers": { "Authorization": "Bearer api_..." }
+    }
+  }
+}
+```
+
+TRAE does not read environment variables in this file, so the key is stored in TRAE's settings. For one project only, turn on **Project MCP** under Settings → MCP and put the same JSON in `.trae/mcp.json` at the project root; never commit that file with a key.
+
+The built-in **Agent** gets every configured MCP server; for a custom agent, select `imbrace` under **Tools → MCP**. The connection is read-only unless the URL ends in `?allowWrite=1` (or `?allowDestructive=1`).
 
 </TabItem>
 <TabItem label="Claude Desktop / claude.ai">
