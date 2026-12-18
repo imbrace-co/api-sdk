@@ -15,7 +15,7 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 |---|---|---|
 | 用途 | 在對話中處理你的 iMBrace 資料：資料看板與紀錄、聯絡人、對話、工作流程、AI 代理、vibe code 應用程式 | 在 iMBrace 上建置：以 SDK 撰寫程式、以 CLI 撰寫腳本、建置代理與工作流程、建置並部署 vibe code 應用程式 |
 | 內容 | MCP 伺服器 + 一個技能 `imbrace`，說明如何安全地使用這些工具 | 同一個 MCP 伺服器 + 六個開發者技能（[清單](#whats-in-it)） |
-| 取得方式 | Claude 外掛目錄（claude.ai、Claude Desktop、Cowork、Claude Code）；Qwen Code、CodeBuddy Code 與 Kimi Code 從 GitHub 安裝 | Claude Code 從 GitHub 安裝；Codex 使用純技能套件 |
+| 取得方式 | Claude 外掛目錄（claude.ai、Claude Desktop、Cowork、Claude Code）；Qoder 市集；Qwen Code、CodeBuddy Code 與 Kimi Code 從 GitHub 安裝 | Claude Code 從 GitHub 安裝；Codex 使用純技能套件 |
 
 只需安裝其中一個：兩者連接同一個伺服器，而 iMBrace Developer 已包含該伺服器。不確定選哪個？從 **iMBrace** 開始。
 
@@ -45,6 +45,15 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 ```
 
 接著執行 `/mcp`，選擇 `imbrace` 並選擇 **Authenticate**（[登入](#sign-in-with-oauth)）。
+
+</TabItem>
+<TabItem label="Qoder">
+
+1. 開啟 [Qoder 市集中的 iMBrace 外掛](https://qoder.com/marketplace/plugin?id=a8d03655-b228-4d37-891e-d95774408527)，或在 Qoder 市集中搜尋 *iMBrace*。
+2. 使用 **Qoder** 或 **Qoder IDE** 的一鍵安裝按鈕安裝。使用 **Qoder CLI** 時，複製頁面上的 `qodercli plugin install …` 指令並執行。
+3. 登入：在 Qoder CLI 中執行 `/mcp`，開啟 **Plugin** 分頁，選擇 `imbrace` 並選擇 **Authenticate**；在 Qoder 應用程式中，當 `imbrace` 伺服器提示需要驗證時登入。請在幾分鐘內完成瀏覽器登入；若 Qoder 回報回呼逾時（callback timeout），再次選擇 **Authenticate**。
+
+每次呼叫 iMBrace 工具前，Qoder 都會徵求你的同意。
 
 </TabItem>
 <TabItem label="Qwen Code">
@@ -81,7 +90,7 @@ Kimi 將外掛的伺服器命名為 `plugin-imbrace:imbrace`；最後一個指�
 </TabItem>
 </Tabs>
 
-iMBrace 外掛也已提交到 ChatGPT 外掛目錄與 Qoder 市集，上架後會在此加上連結。在此之前，請將這些用戶端直接連接到 MCP 伺服器（[其他 MCP 用戶端](#other-mcp-clients)）。
+iMBrace 外掛也已提交到 ChatGPT 外掛目錄，上架後會在此加上連結。在此之前，請將 ChatGPT 直接連接到 MCP 伺服器（[其他 MCP 用戶端](#other-mcp-clients)）。
 
 ## 安裝 iMBrace Developer
 

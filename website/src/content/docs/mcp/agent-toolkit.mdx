@@ -15,7 +15,7 @@ Source and issues: [github.com/imbrace-co/imbrace-agent-toolkit](https://github.
 |---|---|---|
 | Use it to | Work with your iMBrace data in chat: boards and records, contacts, conversations, workflows, AI agents, vibe-code apps | Build on iMBrace: write code with the SDK, script the CLI, build agents and workflows, build and deploy vibe-code apps |
 | Contains | The MCP server + one skill, `imbrace`, with the rules for using the tools safely | The same MCP server + six developer skills ([list](#whats-in-it)) |
-| Get it from | The Claude plugin directory (claude.ai, Claude Desktop, Cowork, Claude Code); GitHub for Qwen Code, CodeBuddy Code and Kimi Code | GitHub, for Claude Code; a skills-only package for Codex |
+| Get it from | The Claude plugin directory (claude.ai, Claude Desktop, Cowork, Claude Code); the Qoder marketplace; GitHub for Qwen Code, CodeBuddy Code and Kimi Code | GitHub, for Claude Code; a skills-only package for Codex |
 
 You only need one: both connect to the same server, and iMBrace Developer already includes it. Not sure? Start with **iMBrace**.
 
@@ -45,6 +45,15 @@ Then ask, for example, *"List my iMBrace boards"*.
 ```
 
 Then run `/mcp`, select `imbrace` and choose **Authenticate** ([sign in](#sign-in-with-oauth)).
+
+</TabItem>
+<TabItem label="Qoder">
+
+1. Open the [iMBrace plugin in the Qoder marketplace](https://qoder.com/marketplace/plugin?id=a8d03655-b228-4d37-891e-d95774408527), or search for *iMBrace* in the Qoder marketplace.
+2. Install it with the one-click button for **Qoder** or **Qoder IDE**. For **Qoder CLI**, copy the `qodercli plugin install …` command shown on the page and run it.
+3. Sign in: in Qoder CLI, run `/mcp`, open the **Plugin** tab, select `imbrace` and choose **Authenticate**; in the Qoder apps, sign in when the `imbrace` server shows that it needs authentication. Finish the browser sign-in within a few minutes; if Qoder reports a callback timeout, choose **Authenticate** again.
+
+Qoder asks for your approval before each iMBrace tool call.
 
 </TabItem>
 <TabItem label="Qwen Code">
@@ -81,7 +90,7 @@ Kimi names the plugin's server `plugin-imbrace:imbrace`; the last command opens 
 </TabItem>
 </Tabs>
 
-The iMBrace plugin is also submitted to the ChatGPT plugin directory and the Qoder marketplace; the links are added here once they are listed. Until then, connect those clients to the MCP server directly ([Other MCP clients](#other-mcp-clients)).
+The iMBrace plugin is also submitted to the ChatGPT plugin directory; the link is added here once it is listed. Until then, connect ChatGPT to the MCP server directly ([Other MCP clients](#other-mcp-clients)).
 
 ## Install iMBrace Developer
 
