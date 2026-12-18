@@ -8,7 +8,7 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 Connect your AI tool — Claude Code, Cursor, Codex, Claude Desktop, … — to Imbrace, and it can work with your Imbrace data directly: list CRM boards, read conversations, check workflow runs, and more.
 
 <Aside type="tip">
-Using Claude Code? The [Agent Toolkit](/mcp/agent-toolkit/) plugin teaches your agent the iMBrace SDK, CLI and MCP server, and adds this server for you — with OAuth sign-in where your environment has it enabled. On claude.ai, Claude Desktop or the mobile apps, a gateway with OAuth (production, sandbox) can be added as a [custom connector](/mcp/agent-toolkit/#custom-connector), with no API key.
+Prefer a plugin? The [Agent Toolkit](/mcp/agent-toolkit/) adds this server for you, with OAuth sign-in: the **iMBrace** plugin (in the Claude directory for claude.ai, Claude Desktop, Cowork and Claude Code) to work with your data, or **iMBrace Developer** (Claude Code) to also learn the SDK, CLI and vibe code. For another gateway with OAuth (for example sandbox), add a [custom connector](/mcp/agent-toolkit/#custom-connector) on claude.ai, with no API key.
 </Aside>
 
 You only need two things:
@@ -134,7 +134,7 @@ To start it explicitly, use the server's **`vibe-code`** prompt (optional argume
 - **Claude Code:** type `/` and pick `vibe-code`. It is listed as `/mcp__<server name>__vibe-code`, e.g. `/mcp__imbrace__vibe-code`.
 - **Other MCP clients** that support prompts list it among the server's prompts.
 
-With the [Agent Toolkit](/mcp/agent-toolkit/) plugin, its `imbrace-vibe-code` skill does the same. Vibe code runs a CLI and deploys from a terminal, so use a coding agent (Claude Code, Cursor, Codex); without a terminal (claude.ai, Claude Desktop) the agent says so instead of improvising the steps.
+With the **iMBrace Developer** plugin of the [Agent Toolkit](/mcp/agent-toolkit/), its `imbrace-vibe-code` skill does the same. Vibe code runs a CLI and deploys from a terminal, so use a coding agent (Claude Code, Cursor, Codex); without a terminal (claude.ai, Claude Desktop) the agent says so instead of improvising the steps.
 
 ### Read-only by default
 

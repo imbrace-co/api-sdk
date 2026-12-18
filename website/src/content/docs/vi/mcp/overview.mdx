@@ -8,7 +8,7 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 Kết nối công cụ AI của bạn — Claude Code, Cursor, Codex, Claude Desktop, … — với Imbrace, và nó có thể làm việc trực tiếp với dữ liệu Imbrace của bạn: liệt kê board CRM, đọc hội thoại, xem lượt chạy workflow, v.v.
 
 <Aside type="tip">
-Đang dùng Claude Code? Plugin [Agent Toolkit](/mcp/agent-toolkit/) dạy agent của bạn về SDK, CLI và MCP server của iMBrace, và tự thêm server này cho bạn — với đăng nhập OAuth ở nơi môi trường của bạn đã bật. Trên claude.ai, Claude Desktop hoặc ứng dụng mobile, gateway có OAuth (production, sandbox) có thể được thêm dưới dạng [custom connector](/mcp/agent-toolkit/#custom-connector), không cần API key.
+Muốn dùng plugin? [Agent Toolkit](/mcp/agent-toolkit/) tự thêm server này cho bạn, kèm đăng nhập OAuth: plugin **iMBrace** (có trong Claude directory cho claude.ai, Claude Desktop, Cowork và Claude Code) để làm việc với dữ liệu của bạn, hoặc **iMBrace Developer** (Claude Code) để agent biết thêm SDK, CLI và vibe code. Với gateway khác có OAuth (ví dụ sandbox), hãy thêm [custom connector](/mcp/agent-toolkit/#custom-connector) trên claude.ai, không cần API key.
 </Aside>
 
 Bạn chỉ cần hai thứ:
@@ -134,7 +134,7 @@ Muốn bắt đầu một cách tường minh, dùng prompt **`vibe-code`** củ
 - **Claude Code:** gõ `/` rồi chọn `vibe-code`. Lệnh hiện dạng `/mcp__<tên server>__vibe-code`, ví dụ `/mcp__imbrace__vibe-code`.
 - **Các MCP client khác** có hỗ trợ prompt sẽ liệt kê nó trong danh sách prompt của server.
 
-Với plugin [Agent Toolkit](/mcp/agent-toolkit/), skill `imbrace-vibe-code` làm điều tương tự. Vibe code chạy một CLI và deploy từ terminal, nên hãy dùng coding agent (Claude Code, Cursor, Codex); khi không có terminal (claude.ai, Claude Desktop), agent sẽ nói rõ điều đó thay vì tự ứng biến các bước.
+Với plugin **iMBrace Developer** của [Agent Toolkit](/mcp/agent-toolkit/), skill `imbrace-vibe-code` làm điều tương tự. Vibe code chạy một CLI và deploy từ terminal, nên hãy dùng coding agent (Claude Code, Cursor, Codex); khi không có terminal (claude.ai, Claude Desktop), agent sẽ nói rõ điều đó thay vì tự ứng biến các bước.
 
 ### Mặc định chỉ đọc
 
