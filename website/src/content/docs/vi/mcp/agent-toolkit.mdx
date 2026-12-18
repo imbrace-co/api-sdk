@@ -1,152 +1,59 @@
 ---
 title: Agent Toolkit
-description: Plugin iMBrace Developer cho Claude Code, ChatGPT và Codex — sáu skill dạy coding agent của bạn xây dựng trên iMBrace, kèm MCP server được host sẵn với đăng nhập OAuth.
+description: Các plugin chính thức của iMBrace cho AI agent — iMBrace, để làm việc với dữ liệu iMBrace từ Claude và các agent khác, và iMBrace Developer, để xây dựng trên iMBrace bằng SDK, CLI và vibe code. Cả hai đều kèm MCP server được host sẵn với đăng nhập OAuth.
 ---
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-**iMBrace Agent Toolkit** là plugin chính thức của iMBrace cho các AI coding agent. Cài một lần, agent của bạn sẽ biết cách xây dựng trên iMBrace: SDK TypeScript/Python, [MCP server](/mcp/overview/) được host sẵn, CLI, AI agent, workflow, knowledge hub và board CRM.
-
-Plugin có tên **iMBrace Developer** (phiên bản hiện tại `0.3.6`), được đóng thành ba gói:
-
-- **Claude Code** — sáu skill **cùng với** MCP server iMBrace được host sẵn, nên agent còn có thể đọc (và, nếu bạn cho phép, thay đổi) dữ liệu iMBrace của bạn.
-- **Codex** — cùng sáu skill đó, dưới dạng plugin chỉ có skill. Nó chỉ chứa hướng dẫn; không gọi dịch vụ nào và không giữ credential nào. Nếu muốn có tool, hãy tự kết nối MCP server ([Các MCP client khác](#other-mcp-clients)).
-- **ChatGPT** — một gói tên **iMBrace** kết nối ChatGPT với MCP server production qua đăng nhập OAuth, và kèm theo cùng các skill đó.
-
-Các gói Codex và ChatGPT chưa có trong thư mục plugin của OpenAI ([xem bên dưới](#chatgpt-and-codex)).
+**iMBrace Agent Toolkit** là bộ plugin chính thức của iMBrace cho AI agent. Mỗi plugin kết nối agent của bạn với [MCP server của iMBrace](/mcp/overview/) được host sẵn trên iMBrace Cloud, nơi bạn đăng nhập bằng chính tài khoản iMBrace của mình, và thêm các skill hướng dẫn agent cách dùng server đó.
 
 Mã nguồn và báo lỗi: [github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit) (MIT).
 
-## Toolkit gồm những gì
+## Tôi cần plugin nào?
 
-| Skill | Dùng để |
-|---|---|
-| `imbrace-get-started` | Lần đầu dùng: chọn môi trường, lấy API key an toàn, thực hiện một lời gọi đã xác minh |
-| `imbrace-sdk` | TypeScript `@imbrace/sdk` và Python `imbrace`: khởi tạo client, namespace, xử lý lỗi |
-| `imbrace-mcp` | Kết nối MCP server được host sẵn trong mọi client; đăng nhập OAuth, API key làm phương án dự phòng |
-| `imbrace-cli` | Cài đặt, đăng nhập và viết script với CLI `imbrace`; chạy `imbrace mcp` trên máy |
-| `imbrace-build-agents-workflows` | AI agent + chat streaming, workflow, knowledge hub, board CRM từ đầu đến cuối |
-| `imbrace-vibe-code` | Xây dựng, deploy và host một ứng dụng hoàn chỉnh trên iMBrace bằng CLI [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) |
+| | **iMBrace** | **iMBrace Developer** |
+|---|---|---|
+| Dùng để | Làm việc với dữ liệu iMBrace ngay trong chat: board và bản ghi, contact, conversation, workflow, AI agent, ứng dụng vibe code | Xây dựng trên iMBrace: viết code với SDK, viết script với CLI, dựng agent và workflow, xây dựng và deploy ứng dụng vibe code |
+| Gồm | MCP server + một skill `imbrace`, chứa quy tắc dùng các tool an toàn | Cùng MCP server đó + sáu skill cho developer ([danh sách](#whats-in-it)) |
+| Lấy ở đâu | Claude plugin directory (claude.ai, Claude Desktop, Cowork, Claude Code); GitHub cho Qwen Code, CodeBuddy Code và Kimi Code | GitHub, cho Claude Code; gói chỉ có skill cho Codex |
 
-Skill tự được nạp khi yêu cầu của bạn khớp. Mở một phiên mới và hỏi, ví dụ: *"Help me get started with iMBrace"*.
+Bạn chỉ cần một plugin: cả hai kết nối tới cùng một server, và iMBrace Developer đã có sẵn server đó. Chưa chắc chọn gì? Hãy bắt đầu với **iMBrace**.
 
-Skill `imbrace-vibe-code` chỉ giữ lại các quy tắc đúng với mọi phiên bản CLI (đăng nhập qua trình duyệt, không bao giờ tự chọn iMBrace hay tự phê duyệt trên dashboard thay bạn, URL tương đối, các hợp đồng Hono và function, dữ liệu nằm trên board, giới hạn runtime, kiểm tra các URL đã deploy). Lệnh và các bước đến từ CLI đã cài: `--help` của nó, hướng dẫn bên trong gói npm và các file dự án do `create` tạo ra. Agent hỏi trước khi cài `imbrace-vibe-code`, và không tải hướng dẫn từ web về để làm theo. App được phục vụ tại `<dashboard host>/<org>/<app>/`.
+## Cài plugin iMBrace
 
-## Cài đặt trong Claude Code
+<Tabs>
+<TabItem label="Ứng dụng Claude">
 
-Cần Claude Code 2.1.275 trở lên. Từ terminal:
+Trên claude.ai, Claude Desktop và Cowork:
 
-```bash
-claude plugin marketplace add imbrace-co/imbrace-agent-toolkit
-claude plugin install imbrace-developer@imbrace-developer-tools
-```
+1. Mở [plugin iMBrace trong Claude directory](https://claude.ai/customize/plugins/id/a6b707b8-dfec-49a7-8903-daffc6b8b515%40anthropic-plugin-directory), hoặc vào **Customize → Plugins** và tìm *iMBrace*.
+2. Chọn **Add**.
+3. Trong mục **Connectors** của plugin, kết nối connector iMBrace và [đăng nhập](#sign-in-with-oauth). Với gói Team hoặc Enterprise, Owner thêm connector cho tổ chức trước; sau đó mỗi thành viên tự kết nối bằng tài khoản của mình.
 
-Hoặc trong một phiên Claude Code:
+Sau đó thử hỏi, ví dụ: *"List my iMBrace boards"*.
+
+</TabItem>
+<TabItem label="Claude Code">
+
+**Từ Claude directory:** thêm plugin trên claude.ai (xem tab *Ứng dụng Claude*), rồi mở Claude Code đăng nhập cùng tài khoản Claude đó. Plugin tự đồng bộ; nếu phiên đang mở sẵn, chạy `/reload-plugins`. `claude plugin list` sẽ hiện plugin dưới tên `imbrace@synced`.
+
+**Từ GitHub** (ví dụ khi Claude Code không đăng nhập bằng tài khoản claude.ai):
 
 ```text
 /plugin marketplace add imbrace-co/imbrace-agent-toolkit
-/plugin install imbrace-developer@imbrace-developer-tools
+/plugin install imbrace@imbrace-developer-tools
 ```
 
-Cập nhật bằng `claude plugin marketplace update imbrace-developer-tools`; gỡ bằng `claude plugin uninstall imbrace-developer`.
+Sau đó chạy `/mcp`, chọn `imbrace` rồi chọn **Authenticate** ([đăng nhập](#sign-in-with-oauth)).
 
-<a id="environments"></a>
-
-### Chọn môi trường
-
-Plugin thêm MCP server với tên `imbrace`, **không lưu credential nào trong plugin**. Server này kết nối tới production; MCP URL của từng môi trường:
-
-| Môi trường | MCP URL |
-|---|---|
-| Production (server của plugin) | `https://app-gatewayv2.imbrace.co/mcp` |
-| Sandbox | `https://app-gateway.sandbox.imbrace.co/mcp` |
-| On-premise | `https://<gateway của bạn>/mcp` |
-
-Với môi trường khác, hãy tự thêm một server ([bên dưới](#multiple-environments)). Mỗi môi trường có tài khoản, tổ chức và API key riêng: hãy đăng nhập, hoặc tạo key, trong đúng môi trường bạn kết nối. Thêm `?services=` hoặc `?tags=` vào URL sẽ thu hẹp các tool được liệt kê và gọi được (xem [MCP Server](/mcp/overview/#read-only-by-default)); đó là bộ lọc, không phải kiểm soát quyền truy cập.
-
-<a id="multiple-environments"></a>
-
-### Dùng nhiều môi trường
-
-Server `imbrace` của plugin luôn trỏ tới production. Thêm mỗi môi trường khác dưới một tên riêng; mỗi server đăng nhập riêng (tắt server của plugin bằng `/mcp` nếu bạn chỉ muốn dùng môi trường kia):
-
-```bash
-claude mcp add --transport http imbrace-sandbox https://app-gateway.sandbox.imbrace.co/mcp
-claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
-```
-
-Sau đó `/mcp` → từng server → **Authenticate**. Với gateway chưa có OAuth, hãy thêm `--header "Authorization: Bearer $IMBRACE_SANDBOX_API_KEY"` vào lệnh, mỗi môi trường một biến key. Tool được liệt kê theo từng server (ví dụ `mcp__imbrace-sandbox__listBoards`), nên khi hỏi hãy nói rõ bạn muốn môi trường nào.
-
-## ChatGPT và Codex
-
-Có hai gói được đóng cho thư mục plugin của OpenAI; chưa gói nào được niêm yết, và link sẽ được thêm vào README của toolkit khi phát hành:
-
-- **iMBrace Developer** (Codex) — chỉ có skill. Để Codex dùng được cả tool iMBrace, hãy thêm MCP server vào Codex như hướng dẫn ở [Các MCP client khác](#other-mcp-clients).
-- **iMBrace** (ChatGPT) — MCP server production (`https://app-gatewayv2.imbrace.co/mcp`) với đăng nhập OAuth và bộ chọn tổ chức, cùng các skill đó.
-
-## Kết nối MCP server
-
-Có hai cách đăng nhập, mỗi kết nối dùng một cách: **OAuth** (đăng nhập trên trình duyệt, không phải sao chép gì) và **API key** (`api_...`).
-
-<Aside type="note" title="OAuth có ở đâu">
-Production và sandbox đã có đăng nhập OAuth. Gateway on-premise có thể chưa có; khi đó hãy dùng **API key** ([bên dưới](#api-key-instead)). Skill hoạt động với cả hai cách.
-
-Để kiểm tra một gateway: `GET <gateway>/.well-known/oauth-protected-resource/mcp` trả về JSON khi OAuth đã bật và 404 khi chưa bật.
-</Aside>
-
-### Đăng nhập bằng OAuth
-
-Trên gateway đã bật OAuth:
-
-1. Trong Claude Code, chạy `/mcp`, chọn `imbrace` rồi chọn **Authenticate**.
-2. Đăng nhập iMBrace trên trình duyệt vừa mở.
-3. Ở màn hình đồng ý (consent), chọn **tổ chức** mà kết nối này làm việc.
-4. Chọn **quyền** cấp: chỉ đọc, hoặc đọc + ghi (và xóa, nếu cần). Bạn có thể bỏ chọn ghi và xóa.
-5. Quay lại Claude Code, các tool sẽ xuất hiện. Thử *"List my iMBrace boards"* — agent sẽ gọi một tool như `listBoards`.
-
-### Quyền bạn cấp
-
-| Scope | Cho phép |
-|---|---|
-| `imbrace.read` | Tool đọc. Luôn được cấp. |
-| `imbrace.write` | Tool tạo và cập nhật |
-| `imbrace.delete` | Tool xóa (bao gồm quyền ghi) |
-
-- **Tổ chức được cố định bởi lần cấp quyền.** Mọi lời gọi chạy trong tổ chức bạn đã chọn ở màn hình đồng ý; tổ chức do client hoặc model gửi lên sẽ bị ghi đè. Muốn làm việc ở tổ chức khác, hãy đăng nhập lại.
-- Quyền ghi và xóa **chỉ** đến từ các scope này. Với OAuth, `?allowWrite` và `?allowDestructive` trên URL bị bỏ qua.
-- Mỗi lời gọi tool được phát lại qua API thông thường dưới danh nghĩa của bạn, nên tư cách thành viên, quyền theo vai trò và license của bạn trong tổ chức đó vẫn được áp dụng.
-
-### Phiên, chuyển đổi và thu hồi
-
-- Client tự lưu và làm mới token. Access token có hiệu lực **1 giờ** và được gia hạn bằng refresh token, nên bạn không phải đăng nhập lại mỗi giờ.
-- **Đổi tổ chức hoặc quyền:** `/mcp` → `imbrace` → clear authentication, rồi **Authenticate** lại và chọn lại.
-- **Thu hồi:** clear authentication trong client để xóa các token nó đã lưu. Access token không được đối chiếu với danh sách thu hồi, nên token đã cấp vẫn hợp lệ cho đến khi hết hạn (tối đa 1 giờ). Việc xóa một người khỏi tổ chức hoặc đổi vai trò của họ có hiệu lực ngay, vì gateway kiểm tra tư cách thành viên và vai trò ở mỗi lời gọi.
-
-### Dùng API key thay thế
-
-Dùng API key khi gateway chưa bật OAuth, cho CI và máy không có giao diện, và cho client không hỗ trợ OAuth. Tạo key của tổ chức (`api_...`) trong dashboard iMBrace tại **GovernCore → Generate External Token** (xem [Lấy API Key](/guides/api-key/)), trong cùng môi trường với gateway bạn kết nối tới, rồi tự đặt nó vào biến môi trường — đừng bao giờ dán key vào khung chat hay commit nó.
-
-Trong Claude Code, thêm server bằng key, và tắt server `imbrace` của plugin (hoặc tắt plugin) nếu không muốn có hai mục:
-
-```bash
-claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp \
-  --header "Authorization: Bearer $IMBRACE_API_KEY"
-```
-
-Kết nối bằng API key là **chỉ đọc** trừ khi URL có `?allowWrite=1` (tạo và cập nhật) hoặc `?allowDestructive=1` (thêm cả xóa). Header `Authorization` cố định sẽ tắt luồng OAuth của client, nên mỗi kết nối chỉ dùng một cách.
-
-## Qwen Code, CodeBuddy Code và Kimi Code
-
-Các coding agent này cài plugin **iMBrace** thẳng từ repository toolkit trên GitHub: skill `imbrace` và MCP server hosted của iMBrace Cloud, đăng nhập bằng OAuth. Không cần listing ở đâu cả, chỉ cần chạy các lệnh dưới đây.
-
-<Tabs>
+</TabItem>
 <TabItem label="Qwen Code">
 
 ```bash
 qwen extensions install https://github.com/imbrace-co/imbrace-agent-toolkit:imbrace
 ```
 
-Trong một phiên, chạy `/mcp auth imbrace`, đăng nhập trên trình duyệt rồi chọn tổ chức và quyền. `/mcp` hiển thị server và các tool.
+Trong một phiên, chạy `/mcp auth imbrace` và đăng nhập trên trình duyệt. `/mcp` hiện server và các tool của nó.
 
 </TabItem>
 <TabItem label="CodeBuddy Code">
@@ -156,7 +63,7 @@ codebuddy plugin marketplace add imbrace-co/imbrace-agent-toolkit
 codebuddy plugin install imbrace@imbrace-developer-tools
 ```
 
-Mở phiên mới (hoặc chạy `/reload-plugins`). `/mcp` hiển thị server `imbrace`; đăng nhập khi CodeBuddy yêu cầu.
+Mở phiên mới (hoặc chạy `/reload-plugins`). `/mcp` hiện server `imbrace`; đăng nhập khi CodeBuddy yêu cầu.
 
 </TabItem>
 <TabItem label="Kimi Code">
@@ -174,11 +81,90 @@ Lệnh cuối mở trang đăng nhập iMBrace trên trình duyệt.
 </TabItem>
 </Tabs>
 
-Để kết nối môi trường khác, hoặc kết nối bằng API key, thêm server thủ công như ở [Các MCP client khác](#other-mcp-clients).
+Plugin iMBrace cũng đã được nộp lên thư mục plugin của ChatGPT và marketplace của Qoder; link sẽ được thêm vào đây khi được niêm yết. Trong lúc chờ, hãy kết nối các client đó trực tiếp với MCP server ([Các MCP client khác](#other-mcp-clients)).
+
+## Cài iMBrace Developer
+
+### Plugin gồm những gì
+
+| Skill | Dùng để |
+|---|---|
+| `imbrace-get-started` | Lần đầu dùng: lấy API key an toàn và thực hiện một lời gọi đã xác minh |
+| `imbrace-sdk` | TypeScript `@imbrace/sdk` và Python `imbrace`: khởi tạo client, namespace, xử lý lỗi |
+| `imbrace-mcp` | Kết nối MCP server được host sẵn trong mọi client; đăng nhập OAuth, API key làm phương án dự phòng |
+| `imbrace-cli` | Cài đặt, đăng nhập và viết script với CLI `imbrace` |
+| `imbrace-build-agents-workflows` | AI agent + chat streaming, workflow, knowledge hub, board CRM từ đầu đến cuối |
+| `imbrace-vibe-code` | Xây dựng, deploy và host một ứng dụng hoàn chỉnh trên iMBrace bằng CLI [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) |
+
+Skill tự nạp khi yêu cầu của bạn khớp. Mở phiên mới và hỏi, ví dụ: *"Help me get started with iMBrace"*.
+
+Skill `imbrace-vibe-code` chỉ giữ các quy tắc đúng với mọi phiên bản CLI; lệnh và các bước lấy từ CLI đã cài (`--help` của nó, hướng dẫn trong gói npm và các file project mà `create` tạo ra). Agent hỏi trước khi cài `imbrace-vibe-code` và không tải hướng dẫn từ web về để làm theo. Ứng dụng được phục vụ tại `<dashboard host>/<org>/<app>/`.
+
+### Claude Code
+
+Cần Claude Code 2.1.275 trở lên. Trong một phiên:
+
+```text
+/plugin marketplace add imbrace-co/imbrace-agent-toolkit
+/plugin install imbrace-developer@imbrace-developer-tools
+```
+
+Hoặc từ terminal: `claude plugin marketplace add imbrace-co/imbrace-agent-toolkit`, rồi `claude plugin install imbrace-developer@imbrace-developer-tools`. Cập nhật bằng `claude plugin marketplace update imbrace-developer-tools`; gỡ bằng `claude plugin uninstall imbrace-developer`.
+
+Sau đó `/mcp` → `imbrace` → **Authenticate** ([đăng nhập](#sign-in-with-oauth)). Nếu bạn có cả plugin iMBrace, chỉ bật một trong hai để tool không bị liệt kê hai lần.
+
+### Codex
+
+Sáu skill đó cũng được đóng thành gói chỉ có skill cho Codex. Gói chỉ chứa hướng dẫn: không gọi dịch vụ nào và không giữ credential nào. Gói chưa có trong thư mục plugin của OpenAI. Để Codex có các tool iMBrace, hãy thêm MCP server vào Codex như trong [Các MCP client khác](#other-mcp-clients).
+
+## Kết nối MCP server
+
+Mọi plugin, connector và client trên trang này đều kết nối tới cùng một server, `https://app-gatewayv2.imbrace.co/mcp` (iMBrace Cloud). Có hai cách đăng nhập, mỗi kết nối dùng một cách: **OAuth** (đăng nhập trên trình duyệt, không phải sao chép gì) và **API key** (`api_...`).
+
+### Đăng nhập bằng OAuth
+
+1. Bắt đầu đăng nhập: trên ứng dụng Claude, kết nối connector; trong Claude Code, chạy `/mcp`, chọn `imbrace` rồi chọn **Authenticate**; với client khác, xem tab của client đó ở trên hoặc trong [Các MCP client khác](#other-mcp-clients).
+2. Đăng nhập iMBrace trên trình duyệt vừa mở.
+3. Trên màn hình đồng ý, chọn **tổ chức** mà kết nối này làm việc.
+4. Chọn **quyền** muốn cấp: chỉ đọc, hoặc đọc + ghi (và xoá, nếu cần). Bạn có thể bỏ chọn ghi và xoá.
+5. Quay lại agent, các tool sẽ xuất hiện. Thử *"List my iMBrace boards"* — agent sẽ gọi một tool như `listBoards`.
+
+Gói của tổ chức phải có quyền truy cập MCP; quản trị viên iMBrace bật quyền này.
+
+### Quyền bạn cấp
+
+| Scope | Cho phép |
+|---|---|
+| `imbrace.read` | Các tool đọc. Luôn được cấp. |
+| `imbrace.write` | Các tool tạo và cập nhật |
+| `imbrace.delete` | Các tool xoá (bao gồm cả ghi) |
+
+- **Tổ chức được cố định theo lần cấp quyền.** Mọi lời gọi chạy trong tổ chức bạn đã chọn ở màn hình đồng ý; tổ chức mà client hay model gửi lên sẽ bị ghi đè. Muốn làm việc ở tổ chức khác, hãy đăng nhập lại.
+- Quyền ghi và xoá **chỉ** đến từ các scope này. Khi dùng OAuth, `?allowWrite` và `?allowDestructive` trên URL bị bỏ qua.
+- Mọi lời gọi tool được chạy lại qua API thông thường với danh tính của bạn, nên tư cách thành viên, quyền theo vai trò và license của bạn trong tổ chức đó vẫn được áp dụng.
+
+### Phiên, chuyển đổi và thu hồi
+
+- Client tự lưu và làm mới token. Access token có hiệu lực **1 giờ** và được gia hạn bằng refresh token, nên bạn không phải đăng nhập lại mỗi giờ.
+- **Đổi tổ chức hoặc quyền:** xoá xác thực (Claude Code: `/mcp` → `imbrace`; ứng dụng Claude: ngắt kết nối connector), rồi đăng nhập lại và chọn lại.
+- **Thu hồi:** xoá xác thực trong client để xoá các token nó đã lưu. Access token không được kiểm tra với danh sách thu hồi, nên token đã cấp vẫn dùng được cho tới khi hết hạn (tối đa 1 giờ). Xoá một người khỏi tổ chức hoặc đổi vai trò của họ có hiệu lực ngay, vì gateway kiểm tra tư cách thành viên và vai trò ở mọi lời gọi.
+
+### Dùng API key thay thế
+
+Dùng API key cho CI và máy không có giao diện, cho client không hỗ trợ OAuth, và ở gateway chưa bật OAuth. Tạo org key (`api_...`) trong dashboard iMBrace tại **GovernCore → Generate External Token** (xem [Lấy API Key](/guides/api-key/)), trong cùng môi trường với gateway bạn kết nối, và tự đặt nó vào biến môi trường — không bao giờ dán key vào chat hay commit nó.
+
+Trong Claude Code, thêm server kèm key, và tắt server `imbrace` của plugin (hoặc cả plugin) nếu không muốn có hai mục:
+
+```bash
+claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp \
+  --header "Authorization: Bearer $IMBRACE_API_KEY"
+```
+
+Kết nối bằng API key là **chỉ đọc**, trừ khi URL có `?allowWrite=1` (tạo và cập nhật) hoặc `?allowDestructive=1` (thêm cả xoá). Header `Authorization` cố định sẽ tắt luồng OAuth của client, nên mỗi kết nối chỉ dùng một cách.
 
 ## Các MCP client khác
 
-Ví dụ dùng production; thay host bằng gateway của môi trường bạn. Cách OAuth chỉ áp dụng khi gateway đã bật OAuth.
+Không cần plugin: tự thêm server. Các biến thể OAuth áp dụng cho iMBrace Cloud và mọi gateway đã bật OAuth.
 
 <Tabs>
 <TabItem label="Claude Code (không dùng plugin)">
@@ -189,12 +175,12 @@ OAuth:
 claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp
 ```
 
-Sau đó `/mcp` → `imbrace` → **Authenticate**. Với API key, dùng lệnh ở [Dùng API key thay thế](#api-key-instead).
+Sau đó `/mcp` → `imbrace` → **Authenticate**. Với API key, dùng lệnh trong [Dùng API key thay thế](#api-key-instead).
 
 </TabItem>
 <TabItem label="Cursor">
 
-Trong `.cursor/mcp.json` (hoặc `~/.cursor/mcp.json` cho mọi project). OAuth — sau đó Cursor sẽ đề nghị đăng nhập vào server:
+Trong `.cursor/mcp.json` (hoặc `~/.cursor/mcp.json` cho mọi project). OAuth — Cursor sẽ đề nghị đăng nhập vào server:
 
 ```json
 {
@@ -227,12 +213,12 @@ Trong `~/.codex/config.toml`:
 url = "https://app-gatewayv2.imbrace.co/mcp"
 ```
 
-OAuth: chạy `codex mcp login imbrace` (với các phiên bản Codex có hỗ trợ MCP OAuth). API key: thay vào đó thêm `bearer_token_env_var = "IMBRACE_API_KEY"` dưới `[mcp_servers.imbrace]`.
+OAuth: chạy `codex mcp login imbrace` (với các phiên bản Codex hỗ trợ MCP OAuth). API key: thay vào đó, thêm `bearer_token_env_var = "IMBRACE_API_KEY"` dưới `[mcp_servers.imbrace]`.
 
 </TabItem>
 <TabItem label="TRAE">
 
-TRAE không có plugin: thêm server thủ công. Trong cửa sổ IDE hoặc Agent, mở **Settings → MCP → Add → Add Manually**, dán JSON rồi xác nhận. Tài liệu của TRAE chỉ mô tả xác thực bằng header, nên hãy kết nối bằng [API key](#api-key-instead):
+TRAE không có plugin: tự thêm server. Trong cửa sổ IDE hoặc Agent, mở **Settings → MCP → Add → Add Manually**, dán JSON rồi xác nhận. Tài liệu của TRAE chỉ mô tả xác thực bằng header, nên hãy kết nối bằng [API key](#api-key-instead):
 
 ```json
 {
@@ -245,21 +231,21 @@ TRAE không có plugin: thêm server thủ công. Trong cửa sổ IDE hoặc Ag
 }
 ```
 
-TRAE không đọc biến môi trường trong file này, nên key được lưu trong cài đặt của TRAE. Chỉ dùng cho một project: bật **Project MCP** trong Settings → MCP và đặt cùng JSON vào `.trae/mcp.json` ở thư mục gốc project; đừng bao giờ commit file đó khi có key.
+TRAE không đọc biến môi trường trong file này, nên key được lưu trong cài đặt của TRAE. Chỉ cho một project: bật **Project MCP** trong Settings → MCP và đặt cùng JSON đó vào `.trae/mcp.json` ở thư mục gốc project; không bao giờ commit file đó khi có key.
 
-**Agent** có sẵn tự nhận mọi MCP server đã cấu hình; với agent tự tạo, chọn `imbrace` trong **Tools → MCP**. Kết nối chỉ đọc, trừ khi URL kết thúc bằng `?allowWrite=1` (hoặc `?allowDestructive=1`).
+**Agent** có sẵn nhận mọi MCP server đã cấu hình; với agent tự tạo, chọn `imbrace` trong **Tools → MCP**. Kết nối là chỉ đọc, trừ khi URL kết thúc bằng `?allowWrite=1` (hoặc `?allowDestructive=1`).
 
 </TabItem>
 <TabItem label="Claude Desktop / claude.ai">
 
-OAuth: thêm iMBrace dưới dạng **custom connector** — xem [Claude trên web, desktop và mobile](#custom-connector).
+Dùng [plugin iMBrace](#install-the-imbrace-plugin) từ Claude directory. Với gateway khác iMBrace Cloud, thêm [custom connector](#custom-connector).
 
-Với API key (chỉ Claude Desktop), bridge qua `mcp-remote` trong `claude_desktop_config.json`, như trên trang [MCP Server](/mcp/overview/).
+Với API key (chỉ Claude Desktop), bắc cầu qua `mcp-remote` trong `claude_desktop_config.json`, như trên trang [MCP Server](/mcp/overview/).
 
 </TabItem>
 <TabItem label="Client chỉ hỗ trợ stdio">
 
-Bridge URL bằng `mcp-remote`, công cụ này sẽ mở trình duyệt để đăng nhập (OAuth):
+Bắc cầu URL bằng `mcp-remote`, công cụ này mở trang đăng nhập trên trình duyệt (OAuth):
 
 ```bash
 npx -y mcp-remote https://app-gatewayv2.imbrace.co/mcp
@@ -272,7 +258,7 @@ npx -y mcp-remote https://app-gatewayv2.imbrace.co/mcp \
   --header "Authorization: Bearer $IMBRACE_API_KEY"
 ```
 
-Không dùng URL: CLI chạy một stdio server cục bộ từ profile đã lưu — [`imbrace mcp`](/cli/commands/#mcp-server).
+Không có URL nào: CLI chạy một stdio server cục bộ từ profile đã lưu — [`imbrace mcp`](/cli/commands/#mcp-server).
 
 </TabItem>
 </Tabs>
@@ -281,31 +267,60 @@ Không dùng URL: CLI chạy một stdio server cục bộ từ profile đã lư
 
 ## Claude trên web, desktop và mobile (custom connector)
 
-Không dùng Claude Code? Hãy kết nối iMBrace với Claude — claude.ai, Claude Desktop và ứng dụng mobile — dưới dạng **custom connector**. Cách này cần gateway đã bật OAuth: custom connector không gửi được API key.
+Với iMBrace Cloud, [plugin iMBrace](#install-the-imbrace-plugin) là cách đơn giản nhất. Thay vào đó, hãy thêm **custom connector** khi bạn kết nối một gateway khác (xem [Các môi trường iMBrace khác](#environments)) hoặc không muốn dùng plugin. Cách này cần gateway đã bật OAuth: custom connector không gửi được API key.
 
-1. Mở **Settings → Connectors** và chọn **Add custom connector**. Với gói Team hoặc Enterprise, Owner cần thêm connector trước trong phần cài đặt connector của tổ chức; sau đó thành viên kết nối từ cài đặt của mình.
-2. Đặt tên theo môi trường, ví dụ `iMBrace` hoặc `iMBrace (sandbox)`, rồi dán MCP URL từ [Chọn môi trường](#environments). Để trống OAuth client ID và secret trong phần nâng cao: Claude tự đăng ký với iMBrace.
-3. Chọn **Connect**, đăng nhập iMBrace, và ở màn hình đồng ý (consent) chọn tổ chức và quyền truy cập (đọc, ghi, xóa).
-4. Trong một cuộc trò chuyện, bật connector từ menu công cụ, rồi hỏi, ví dụ *"List my iMBrace boards"*.
+1. Mở **Settings → Connectors** và chọn **Add custom connector**. Với gói Team hoặc Enterprise, Owner thêm connector trước trong cài đặt connector của tổ chức; sau đó các thành viên kết nối nó từ cài đặt của riêng mình.
+2. Đặt tên theo môi trường, ví dụ `iMBrace (sandbox)`, và dán MCP URL của gateway. Để trống OAuth client ID và secret nâng cao: Claude tự đăng ký với iMBrace.
+3. Chọn **Connect**, đăng nhập iMBrace, và trên màn hình đồng ý chọn tổ chức và quyền (đọc, ghi, xoá).
+4. Trong chat, bật connector từ menu tool, rồi hỏi, ví dụ: *"List my iMBrace boards"*.
 
-- **Mỗi môi trường và tổ chức một connector.** Muốn đổi tổ chức hoặc quyền, hãy ngắt kết nối connector rồi kết nối lại.
-- **Gateway phải truy cập được từ internet.** Claude kết nối từ cloud của Anthropic, không phải từ máy của bạn. Gateway on-premise nằm sau VPN hoặc firewall chỉ dùng được từ Claude Code, hoặc từ một client khác chạy trên máy truy cập được gateway đó.
+- **Mỗi môi trường và tổ chức một connector.** Để đổi tổ chức hoặc quyền, ngắt kết nối connector rồi kết nối lại.
+- **Gateway phải truy cập được từ internet.** Claude kết nối từ cloud của Anthropic, không phải từ máy của bạn. Gateway on-premise nằm sau VPN hoặc firewall chỉ dùng được từ Claude Code, hoặc từ client khác chạy trên máy truy cập được gateway đó.
 - Connector thêm trên claude.ai cũng có trong Claude Desktop và ứng dụng mobile.
+
+<a id="environments"></a>
+<a id="multiple-environments"></a>
+
+## Các môi trường iMBrace khác
+
+Các plugin chỉ kết nối tới **iMBrace Cloud**. Để dùng môi trường khác, tự thêm server của môi trường đó dưới một tên riêng:
+
+| Môi trường | MCP URL |
+|---|---|
+| iMBrace Cloud (server của các plugin) | `https://app-gatewayv2.imbrace.co/mcp` |
+| Sandbox | `https://app-gateway.sandbox.imbrace.co/mcp` |
+| On-premise | `https://<your gateway>/mcp` |
+
+```bash
+claude mcp add --transport http imbrace-sandbox https://app-gateway.sandbox.imbrace.co/mcp
+claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
+```
+
+Sau đó `/mcp` → từng server → **Authenticate**. Mỗi môi trường có tài khoản, tổ chức và API key riêng: đăng nhập, hoặc tạo key, trong đúng môi trường bạn kết nối. Tool được liệt kê theo từng server (ví dụ `mcp__imbrace-sandbox__listBoards`), nên hãy nói rõ môi trường khi hỏi.
+
+<Aside type="note" title="OAuth có ở đâu">
+iMBrace Cloud và sandbox có đăng nhập OAuth. Gateway on-premise có thể chưa có; khi đó, thêm `--header "Authorization: Bearer $IMBRACE_ONPREM_API_KEY"` vào lệnh và dùng [API key](#api-key-instead). Để kiểm tra một gateway: `GET <gateway>/.well-known/oauth-protected-resource/mcp` trả về JSON khi OAuth đã bật và 404 khi chưa.
+</Aside>
+
+Thêm `?services=` hoặc `?tags=` vào URL sẽ thu hẹp các tool được liệt kê và gọi được (xem [MCP Server](/mcp/overview/#read-only-by-default)); đó là bộ lọc, không phải kiểm soát truy cập.
 
 ## Xử lý sự cố
 
 | Triệu chứng | Nguyên nhân | Cách xử lý |
 |---|---|---|
-| `/mcp` báo `imbrace` lỗi: *Dynamic Client Registration rejected (HTTP 404)* … `Cannot POST /register` | Gateway đó chưa bật OAuth, nên không thể bắt đầu đăng nhập | Tắt server `imbrace` của plugin và [kết nối bằng API key](#api-key-instead) |
-| `401` kèm `invalid_token` | Chưa đăng nhập, hoặc phiên đăng nhập đã hết hạn | `/mcp` → `imbrace` → clear authentication, rồi **Authenticate** lại |
+| Thêm plugin rồi mà tool iMBrace không hiện trong Claude | Connector chưa được kết nối | Mở plugin, kết nối connector iMBrace trong mục **Connectors** và đăng nhập |
+| Plugin thêm trên claude.ai không có trong Claude Code | Claude Code đăng nhập tài khoản khác, hoặc chưa đồng bộ | Đăng nhập cùng tài khoản Claude, rồi chạy `/reload-plugins`; `claude plugin list` phải hiện `imbrace@synced` |
+| `/mcp` báo `imbrace` lỗi: *Dynamic Client Registration rejected (HTTP 404)* … `Cannot POST /register` | Gateway đó chưa bật OAuth nên không bắt đầu đăng nhập được | [Kết nối bằng API key](#api-key-instead) |
+| `401` kèm `invalid_token` | Chưa đăng nhập, hoặc phiên đăng nhập đã hết hạn | Xoá xác thực, rồi đăng nhập lại |
 | `401` khi dùng API key | Key sai, hết hạn, thuộc môi trường khác, hoặc rỗng | Kiểm tra key và host của gateway |
-| `403` | Vai trò của bạn trong tổ chức đó thiếu quyền | Liên hệ admin của tổ chức |
-| `402` `plan_feature_unavailable` (*MCP access is not included in your plan*) | Gói của tổ chức không bao gồm quyền dùng MCP | Nhờ admin iMBrace bật MCP access cho gói đó, hoặc Authenticate lại và chọn tổ chức có gói hỗ trợ MCP |
-| Thiếu tool ghi hoặc xóa, hoặc lỗi *tool not enabled* | OAuth: lần cấp quyền thiếu `imbrace.write` / `imbrace.delete`. API key: URL thiếu `?allowWrite=1` / `?allowDestructive=1`. Hoặc bộ lọc `?services=` / `?tags=` đã loại tool đó | Xác thực lại và cấp quyền ghi (hoặc xóa), hoặc sửa URL |
+| `403` | Vai trò của bạn trong tổ chức đó thiếu quyền | Nhờ quản trị viên của tổ chức |
+| `402` `plan_feature_unavailable` (*MCP access is not included in your plan*) | Gói của tổ chức không có quyền truy cập MCP | Nhờ quản trị viên iMBrace bật quyền MCP cho gói, hoặc đăng nhập lại và chọn tổ chức có gói hỗ trợ |
+| Thiếu tool ghi hoặc xoá, hoặc báo *tool not enabled* | OAuth: lần cấp quyền thiếu `imbrace.write` / `imbrace.delete`. API key: URL thiếu `?allowWrite=1` / `?allowDestructive=1`. Hoặc bộ lọc `?services=` / `?tags=` loại tool đó ra | Đăng nhập lại và cấp quyền ghi (hoặc xoá), hoặc sửa URL |
+| Mỗi tool hiện hai lần | Cả hai plugin, hoặc một plugin và một server bạn tự thêm, đều đang bật | Chỉ bật một |
 | Custom connector không kết nối được | Gateway chưa có OAuth, hoặc không truy cập được từ internet | Kiểm tra `<gateway>/.well-known/oauth-protected-resource/mcp`. Dùng gateway có OAuth, hoặc Claude Code với API key |
 
 ## Hỗ trợ
 
 Báo lỗi và đặt câu hỏi tại [GitHub Issues](https://github.com/imbrace-co/imbrace-agent-toolkit/issues) của toolkit.
 
-MCP server do iMBrace Limited vận hành. Các lời gọi chạy dưới danh nghĩa người dùng và tổ chức iMBrace bạn đăng nhập (hoặc bằng API key của bạn), theo [chính sách quyền riêng tư](https://www.imbrace.co/privacy-policy/) và [điều khoản](https://www.imbrace.co/terms-and-conditions/) của iMBrace. Các skill chỉ gợi ý lệnh và code; khi bạn chạy, chúng gọi các service của iMBrace (và npm hoặc PyPI để cài SDK và CLI), liệt kê ở mục [Network and data](https://github.com/imbrace-co/imbrace-agent-toolkit/blob/main/plugins/imbrace-developer/README.md#network-and-data) trong README của plugin.
+MCP server do iMBrace Inc vận hành. Các lời gọi chạy với người dùng và tổ chức iMBrace mà bạn đăng nhập (hoặc với API key của bạn), theo [chính sách quyền riêng tư](https://www.imbrace.co/privacy-policy/) và [điều khoản](https://www.imbrace.co/terms-and-conditions/) của iMBrace. Các skill cho developer chỉ gợi ý lệnh và code; khi bạn chạy chúng, chúng gọi tới dịch vụ iMBrace (và npm hoặc PyPI để cài SDK và CLI), được liệt kê trong mục [Network and data](https://github.com/imbrace-co/imbrace-agent-toolkit/blob/main/plugins/imbrace-developer/README.md#network-and-data) của README plugin.

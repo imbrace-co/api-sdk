@@ -8,7 +8,7 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 把你的 AI 工具 — Claude Code、Cursor、Codex、Claude Desktop 等 — 連接到 Imbrace，它就能直接操作你的 Imbrace 資料：列出 CRM 看板、讀取對話、查看工作流程執行等。
 
 <Aside type="tip">
-正在使用 Claude Code？[Agent Toolkit](/mcp/agent-toolkit/) 外掛會教你的 agent 使用 iMBrace SDK、CLI 與 MCP 伺服器，並自動為你新增此伺服器 — 在你的環境已啟用時支援 OAuth 登入。在 claude.ai、Claude Desktop 或行動應用程式中，已啟用 OAuth 的閘道（正式環境、sandbox）可以新增為[自訂連接器](/mcp/agent-toolkit/#custom-connector)，無需 API key。
+想用外掛？[Agent Toolkit](/mcp/agent-toolkit/) 會為你新增此伺服器，並支援 OAuth 登入：**iMBrace** 外掛（已上架 Claude 外掛目錄，適用於 claude.ai、Claude Desktop、Cowork 與 Claude Code）用來處理你的資料；**iMBrace Developer**（Claude Code）還會教 agent 使用 SDK、CLI 與 vibe code。對於其他已啟用 OAuth 的閘道（例如 sandbox），可在 claude.ai 中新增[自訂連接器](/mcp/agent-toolkit/#custom-connector)，無需 API key。
 </Aside>
 
 你只需要兩樣東西：
@@ -134,7 +134,7 @@ npx -y mcp-remote "https://app-gateway.sandbox.imbrace.co/mcp" \
 - **Claude Code：** 輸入 `/` 並選擇 `vibe-code`。它顯示為 `/mcp__<server name>__vibe-code`，例如 `/mcp__imbrace__vibe-code`。
 - **其他支援提示的 MCP 用戶端** 會在該伺服器的提示清單中列出它。
 
-使用 [Agent Toolkit](/mcp/agent-toolkit/) 外掛時，其 `imbrace-vibe-code` 技能也能做到同樣的事。Vibe code 需要執行 CLI 並在終端機中部署，所以請使用程式設計 agent（Claude Code、Cursor、Codex）；沒有終端機時（claude.ai、Claude Desktop），agent 會直接說明這一點，而不會自行臆造步驟。
+使用 [Agent Toolkit](/mcp/agent-toolkit/) 的 **iMBrace Developer** 外掛時，其 `imbrace-vibe-code` 技能也能做到同樣的事。Vibe code 需要執行 CLI 並在終端機中部署，所以請使用程式設計 agent（Claude Code、Cursor、Codex）；沒有終端機時（claude.ai、Claude Desktop），agent 會直接說明這一點，而不會自行臆造步驟。
 
 ### 預設唯讀
 

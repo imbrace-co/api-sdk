@@ -1,152 +1,59 @@
 ---
 title: Agent Toolkit
-description: The iMBrace Developer plugin for Claude Code, ChatGPT and Codex — six skills that teach your coding agent to build on iMBrace, plus the hosted MCP server with OAuth sign-in.
+description: The official iMBrace plugins for AI agents — iMBrace, to work with your iMBrace data from Claude and other agents, and iMBrace Developer, to build on iMBrace with the SDK, CLI and vibe code. Both include the hosted MCP server with OAuth sign-in.
 ---
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-The **iMBrace Agent Toolkit** is the official iMBrace plugin for AI coding agents. Install it once, and your agent knows how to build on iMBrace: the TypeScript/Python SDK, the hosted [MCP server](/mcp/overview/), the CLI, AI agents, workflows, knowledge hubs and CRM boards.
-
-The plugin is called **iMBrace Developer** (current version `0.3.6`). It is built in three packages:
-
-- **Claude Code** — the six skills **plus** the hosted iMBrace MCP server, so the agent can also read (and, if you allow it, change) your iMBrace data.
-- **Codex** — the same six skills, as a skills-only plugin. It contains instructions only; it does not call any service and holds no credentials. Connect the MCP server yourself if you want tools ([Other MCP clients](#other-mcp-clients)).
-- **ChatGPT** — a package named **iMBrace** that connects ChatGPT to the production MCP server with OAuth sign-in and includes the same skills.
-
-The Codex and ChatGPT packages are not listed in the OpenAI plugin directory yet ([below](#chatgpt-and-codex)).
+The **iMBrace Agent Toolkit** is the set of official iMBrace plugins for AI agents. Each plugin connects your agent to the hosted [iMBrace MCP server](/mcp/overview/) on iMBrace Cloud, where you sign in with your own iMBrace account, and adds skills that tell the agent how to use it.
 
 Source and issues: [github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit) (MIT).
 
-## What's in the toolkit
+## Which plugin do I need?
 
-| Skill | Use it for |
-|---|---|
-| `imbrace-get-started` | First use: pick an environment, get an API key safely, make one verified call |
-| `imbrace-sdk` | TypeScript `@imbrace/sdk` and Python `imbrace`: client setup, namespaces, errors |
-| `imbrace-mcp` | Connect the hosted MCP server in any client; OAuth sign-in, API key fallback |
-| `imbrace-cli` | Install, sign in and script the `imbrace` CLI; run `imbrace mcp` locally |
-| `imbrace-build-agents-workflows` | AI agent + streaming chat, workflows, knowledge hubs, CRM boards end to end |
-| `imbrace-vibe-code` | Build, deploy and host a full app on iMBrace with the [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) CLI |
+| | **iMBrace** | **iMBrace Developer** |
+|---|---|---|
+| Use it to | Work with your iMBrace data in chat: boards and records, contacts, conversations, workflows, AI agents, vibe-code apps | Build on iMBrace: write code with the SDK, script the CLI, build agents and workflows, build and deploy vibe-code apps |
+| Contains | The MCP server + one skill, `imbrace`, with the rules for using the tools safely | The same MCP server + six developer skills ([list](#whats-in-it)) |
+| Get it from | The Claude plugin directory (claude.ai, Claude Desktop, Cowork, Claude Code); GitHub for Qwen Code, CodeBuddy Code and Kimi Code | GitHub, for Claude Code; a skills-only package for Codex |
 
-Skills load on their own when your request matches. Start a new session and ask, for example, *"Help me get started with iMBrace"*.
+You only need one: both connect to the same server, and iMBrace Developer already includes it. Not sure? Start with **iMBrace**.
 
-The `imbrace-vibe-code` skill keeps only the rules that hold for every CLI version (browser sign-in, never choosing an iMBrace or approving in the dashboard for you, relative URLs, the Hono and function contracts, data on boards, runtime limits, verifying the deployed URLs). Commands and steps come from the installed CLI: its `--help`, the guide inside the npm package and the project files `create` writes. The agent asks before installing `imbrace-vibe-code`, and does not download instructions from the web to follow. Apps are served at `<dashboard host>/<org>/<app>/`.
+## Install the iMBrace plugin
 
-## Install in Claude Code
+<Tabs>
+<TabItem label="Claude apps">
 
-Requires Claude Code 2.1.275 or later. From a terminal:
+In claude.ai, Claude Desktop and Cowork:
 
-```bash
-claude plugin marketplace add imbrace-co/imbrace-agent-toolkit
-claude plugin install imbrace-developer@imbrace-developer-tools
-```
+1. Open the [iMBrace plugin in the Claude directory](https://claude.ai/customize/plugins/id/a6b707b8-dfec-49a7-8903-daffc6b8b515%40anthropic-plugin-directory), or go to **Customize → Plugins** and search for *iMBrace*.
+2. Select **Add**.
+3. In the plugin's **Connectors** section, connect the iMBrace connector and [sign in](#sign-in-with-oauth). On a Team or Enterprise plan, an Owner adds the connector for the organization first; each member then connects it with their own account.
 
-Or inside a Claude Code session:
+Then ask, for example, *"List my iMBrace boards"*.
+
+</TabItem>
+<TabItem label="Claude Code">
+
+**From the Claude directory:** add the plugin on claude.ai (see the *Claude apps* tab), then start Claude Code signed in to the same Claude account. The plugin syncs on its own; in a session that is already open, run `/reload-plugins`. `claude plugin list` shows it as `imbrace@synced`.
+
+**From GitHub** (for example when Claude Code is not signed in with a claude.ai account):
 
 ```text
 /plugin marketplace add imbrace-co/imbrace-agent-toolkit
-/plugin install imbrace-developer@imbrace-developer-tools
+/plugin install imbrace@imbrace-developer-tools
 ```
 
-Update with `claude plugin marketplace update imbrace-developer-tools`; remove with `claude plugin uninstall imbrace-developer`.
+Then run `/mcp`, select `imbrace` and choose **Authenticate** ([sign in](#sign-in-with-oauth)).
 
-<a id="environments"></a>
-
-### Choose the environment
-
-The plugin adds the MCP server as `imbrace`, with **no credential stored in the plugin**. It connects to production; the MCP URLs of every environment are:
-
-| Environment | MCP URL |
-|---|---|
-| Production (the plugin's server) | `https://app-gatewayv2.imbrace.co/mcp` |
-| Sandbox | `https://app-gateway.sandbox.imbrace.co/mcp` |
-| On-premise | `https://<your gateway>/mcp` |
-
-For another environment, add a server of your own ([below](#multiple-environments)). Each environment has its own accounts, organizations and API keys: sign in, or generate the key, in the environment you connect to. Adding `?services=` or `?tags=` to the URL narrows the tools that are listed and can be called (see [MCP Server](/mcp/overview/#read-only-by-default)); that is a filter, not access control.
-
-<a id="multiple-environments"></a>
-
-### Use several environments
-
-The plugin's `imbrace` server always points to production. Add each other environment under its own name; each one signs in separately (disable the plugin's server with `/mcp` if you only want the other environment):
-
-```bash
-claude mcp add --transport http imbrace-sandbox https://app-gateway.sandbox.imbrace.co/mcp
-claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
-```
-
-Then `/mcp` → each server → **Authenticate**. On a gateway without OAuth, add `--header "Authorization: Bearer $IMBRACE_SANDBOX_API_KEY"` to the command instead, with one key variable per environment. Tools are listed per server (for example `mcp__imbrace-sandbox__listBoards`), so say which environment you mean when you ask.
-
-## ChatGPT and Codex
-
-Two packages are built for the OpenAI plugin directory; neither is listed yet, and the listing link is added to the toolkit README on release:
-
-- **iMBrace Developer** (Codex) — skills only. To give Codex the iMBrace tools as well, add the MCP server to Codex as shown under [Other MCP clients](#other-mcp-clients).
-- **iMBrace** (ChatGPT) — the production MCP server (`https://app-gatewayv2.imbrace.co/mcp`) with OAuth sign-in and an organization picker, plus the same skills.
-
-## Connect the MCP server
-
-There are two ways to sign in, one per connection: **OAuth** (sign in in the browser, nothing to copy) and an **API key** (`api_...`).
-
-<Aside type="note" title="Where OAuth is available">
-Production and sandbox have OAuth sign-in. On-premise gateways may not have it yet; there, use an **API key** ([below](#api-key-instead)). The skills work either way.
-
-To check a gateway: `GET <gateway>/.well-known/oauth-protected-resource/mcp` returns JSON when OAuth is enabled and 404 when it is not.
-</Aside>
-
-### Sign in with OAuth
-
-Where the gateway has OAuth enabled:
-
-1. In Claude Code, run `/mcp`, select `imbrace` and choose **Authenticate**.
-2. Sign in to iMBrace in the browser that opens.
-3. On the consent screen, pick the **organization** this connection works in.
-4. Choose the **access** to grant: read only, or read + write (and delete, if you need it). You can untick write and delete.
-5. Back in Claude Code the tools appear. Try *"List my iMBrace boards"* — it should call a tool such as `listBoards`.
-
-### What you grant
-
-| Scope | Allows |
-|---|---|
-| `imbrace.read` | Read tools. Always granted. |
-| `imbrace.write` | Create and update tools |
-| `imbrace.delete` | Delete tools (implies write) |
-
-- **The organization is fixed by the grant.** Every call runs in the organization you picked on the consent screen; an organization the client or the model sends is overwritten. To work in another organization, sign in again.
-- Write and delete come **only** from these scopes. With OAuth, `?allowWrite` and `?allowDestructive` on the URL are ignored.
-- Every tool call is replayed through the normal API as you, so your membership, role permissions and licences in that organization still apply.
-
-### Sessions, switching and revoking
-
-- The client stores and refreshes the token itself. An access token lasts **1 hour** and is renewed with a refresh token, so you don't sign in every hour.
-- **Switch organization or access:** `/mcp` → `imbrace` → clear authentication, then **Authenticate** again and make a new choice.
-- **Revoke:** clear authentication in the client to delete the tokens it stored. Access tokens are not checked against a revocation list, so one that was already issued stays valid until it expires (at most 1 hour). Removing a person from the organization or changing their role takes effect immediately, because the gateway checks membership and role on every call.
-
-### API key instead
-
-Use an API key where the gateway does not have OAuth enabled yet, for CI and headless machines, and for clients without OAuth. Generate an org key (`api_...`) in the iMBrace dashboard under **GovernCore → Generate External Token** (see [Getting an API Key](/guides/api-key/)), in the same environment as the gateway you connect to, and put it in an environment variable yourself — never paste the key into the chat or commit it.
-
-In Claude Code, add the server with the key, and disable the plugin's `imbrace` server (or the plugin) if you don't want two entries:
-
-```bash
-claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp \
-  --header "Authorization: Bearer $IMBRACE_API_KEY"
-```
-
-An API-key connection is **read-only** unless the URL has `?allowWrite=1` (create and update) or `?allowDestructive=1` (also delete). A static `Authorization` header turns off the client's OAuth flow, so use one method per connection.
-
-## Qwen Code, CodeBuddy Code and Kimi Code
-
-These coding agents install the **iMBrace** plugin straight from the toolkit repository on GitHub: the `imbrace` skill and the hosted MCP server of iMBrace Cloud, with OAuth sign-in. None of them needs a listing, so install with the commands below.
-
-<Tabs>
+</TabItem>
 <TabItem label="Qwen Code">
 
 ```bash
 qwen extensions install https://github.com/imbrace-co/imbrace-agent-toolkit:imbrace
 ```
 
-In a session, run `/mcp auth imbrace`, sign in in the browser and pick the organization and access. `/mcp` shows the server and its tools.
+In a session, run `/mcp auth imbrace` and sign in in the browser. `/mcp` shows the server and its tools.
 
 </TabItem>
 <TabItem label="CodeBuddy Code">
@@ -174,11 +81,90 @@ The last command opens the iMBrace sign-in in the browser.
 </TabItem>
 </Tabs>
 
-For another environment, or to connect with an API key, add the server by hand as under [Other MCP clients](#other-mcp-clients).
+The iMBrace plugin is also submitted to the ChatGPT plugin directory and the Qoder marketplace; the links are added here once they are listed. Until then, connect those clients to the MCP server directly ([Other MCP clients](#other-mcp-clients)).
+
+## Install iMBrace Developer
+
+### What's in it
+
+| Skill | Use it for |
+|---|---|
+| `imbrace-get-started` | First use: get an API key safely and make one verified call |
+| `imbrace-sdk` | TypeScript `@imbrace/sdk` and Python `imbrace`: client setup, namespaces, errors |
+| `imbrace-mcp` | Connect the hosted MCP server in any client; OAuth sign-in, API key fallback |
+| `imbrace-cli` | Install, sign in and script the `imbrace` CLI |
+| `imbrace-build-agents-workflows` | AI agent + streaming chat, workflows, knowledge hubs, CRM boards end to end |
+| `imbrace-vibe-code` | Build, deploy and host a full app on iMBrace with the [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) CLI |
+
+Skills load on their own when your request matches. Start a new session and ask, for example, *"Help me get started with iMBrace"*.
+
+The `imbrace-vibe-code` skill keeps only the rules that hold for every CLI version; commands and steps come from the installed CLI (its `--help`, the guide inside the npm package and the project files `create` writes). The agent asks before installing `imbrace-vibe-code` and does not download instructions from the web to follow. Apps are served at `<dashboard host>/<org>/<app>/`.
+
+### Claude Code
+
+Requires Claude Code 2.1.275 or later. In a session:
+
+```text
+/plugin marketplace add imbrace-co/imbrace-agent-toolkit
+/plugin install imbrace-developer@imbrace-developer-tools
+```
+
+Or from a terminal: `claude plugin marketplace add imbrace-co/imbrace-agent-toolkit`, then `claude plugin install imbrace-developer@imbrace-developer-tools`. Update with `claude plugin marketplace update imbrace-developer-tools`; remove with `claude plugin uninstall imbrace-developer`.
+
+Then `/mcp` → `imbrace` → **Authenticate** ([sign in](#sign-in-with-oauth)). If you also have the iMBrace plugin, keep only one of the two enabled so the tools are not listed twice.
+
+### Codex
+
+The same six skills are built as a skills-only package for Codex. It contains instructions only: it calls no service and holds no credentials. It is not listed in the OpenAI plugin directory yet. To give Codex the iMBrace tools, add the MCP server to Codex as shown under [Other MCP clients](#other-mcp-clients).
+
+## Connect the MCP server
+
+Every plugin, connector and client on this page connects to the same server, `https://app-gatewayv2.imbrace.co/mcp` (iMBrace Cloud). There are two ways to sign in, one per connection: **OAuth** (sign in in the browser, nothing to copy) and an **API key** (`api_...`).
+
+### Sign in with OAuth
+
+1. Start the sign-in: in the Claude apps, connect the connector; in Claude Code, run `/mcp`, select `imbrace` and choose **Authenticate**; in other clients, see their tab above or under [Other MCP clients](#other-mcp-clients).
+2. Sign in to iMBrace in the browser that opens.
+3. On the consent screen, pick the **organization** this connection works in.
+4. Choose the **access** to grant: read only, or read + write (and delete, if you need it). You can untick write and delete.
+5. Back in your agent the tools appear. Try *"List my iMBrace boards"* — it should call a tool such as `listBoards`.
+
+The organization's plan must include MCP access; an iMBrace admin enables it.
+
+### What you grant
+
+| Scope | Allows |
+|---|---|
+| `imbrace.read` | Read tools. Always granted. |
+| `imbrace.write` | Create and update tools |
+| `imbrace.delete` | Delete tools (implies write) |
+
+- **The organization is fixed by the grant.** Every call runs in the organization you picked on the consent screen; an organization the client or the model sends is overwritten. To work in another organization, sign in again.
+- Write and delete come **only** from these scopes. With OAuth, `?allowWrite` and `?allowDestructive` on the URL are ignored.
+- Every tool call is replayed through the normal API as you, so your membership, role permissions and licences in that organization still apply.
+
+### Sessions, switching and revoking
+
+- The client stores and refreshes the token itself. An access token lasts **1 hour** and is renewed with a refresh token, so you don't sign in every hour.
+- **Switch organization or access:** clear the authentication (Claude Code: `/mcp` → `imbrace`; Claude apps: disconnect the connector), then sign in again and make a new choice.
+- **Revoke:** clear the authentication in the client to delete the tokens it stored. Access tokens are not checked against a revocation list, so one that was already issued stays valid until it expires (at most 1 hour). Removing a person from the organization or changing their role takes effect immediately, because the gateway checks membership and role on every call.
+
+### API key instead
+
+Use an API key for CI and headless machines, for clients without OAuth, and where a gateway does not have OAuth enabled. Generate an org key (`api_...`) in the iMBrace dashboard under **GovernCore → Generate External Token** (see [Getting an API Key](/guides/api-key/)), in the same environment as the gateway you connect to, and put it in an environment variable yourself — never paste the key into the chat or commit it.
+
+In Claude Code, add the server with the key, and disable the plugin's `imbrace` server (or the plugin) if you don't want two entries:
+
+```bash
+claude mcp add --transport http imbrace https://app-gatewayv2.imbrace.co/mcp \
+  --header "Authorization: Bearer $IMBRACE_API_KEY"
+```
+
+An API-key connection is **read-only** unless the URL has `?allowWrite=1` (create and update) or `?allowDestructive=1` (also delete). A static `Authorization` header turns off the client's OAuth flow, so use one method per connection.
 
 ## Other MCP clients
 
-The examples use production; replace the host with your environment's gateway. The OAuth variants apply only where the gateway has OAuth enabled.
+No plugin needed: add the server by hand. The OAuth variants apply to iMBrace Cloud and to any gateway with OAuth enabled.
 
 <Tabs>
 <TabItem label="Claude Code (no plugin)">
@@ -252,7 +238,7 @@ The built-in **Agent** gets every configured MCP server; for a custom agent, sel
 </TabItem>
 <TabItem label="Claude Desktop / claude.ai">
 
-OAuth: add iMBrace as a **custom connector** — see [Claude on the web, desktop and mobile](#custom-connector).
+Use the [iMBrace plugin](#install-the-imbrace-plugin) from the Claude directory. For a gateway other than iMBrace Cloud, add a [custom connector](#custom-connector).
 
 With an API key (Claude Desktop only), bridge through `mcp-remote` in `claude_desktop_config.json`, as shown on [MCP Server](/mcp/overview/).
 
@@ -281,10 +267,10 @@ No URL at all: the CLI runs a local stdio server from a saved profile — [`imbr
 
 ## Claude on the web, desktop and mobile (custom connector)
 
-Without Claude Code, connect iMBrace to Claude — claude.ai, Claude Desktop and the mobile apps — as a **custom connector**. This needs a gateway with OAuth enabled: a custom connector cannot send an API key.
+For iMBrace Cloud, the [iMBrace plugin](#install-the-imbrace-plugin) is the simplest way. Add a **custom connector** instead when you connect another gateway (see [Other iMBrace environments](#environments)) or don't want the plugin. This needs a gateway with OAuth enabled: a custom connector cannot send an API key.
 
 1. Open **Settings → Connectors** and choose **Add custom connector**. On a Team or Enterprise plan, an Owner adds it first in the organization's connector settings; members then connect it from their own settings.
-2. Name it after the environment, for example `iMBrace` or `iMBrace (sandbox)`, and paste the MCP URL from [Choose the environment](#environments). Leave the advanced OAuth client ID and secret empty: Claude registers itself with iMBrace.
+2. Name it after the environment, for example `iMBrace (sandbox)`, and paste the gateway's MCP URL. Leave the advanced OAuth client ID and secret empty: Claude registers itself with iMBrace.
 3. Choose **Connect**, sign in to iMBrace, and on the consent screen pick the organization and the access (read, write, delete).
 4. In a chat, turn the connector on from the tools menu, then ask, for example, *"List my iMBrace boards"*.
 
@@ -292,20 +278,49 @@ Without Claude Code, connect iMBrace to Claude — claude.ai, Claude Desktop and
 - **The gateway must be reachable from the internet.** Claude connects from Anthropic's cloud, not from your computer. An on-premise gateway behind a VPN or firewall works only from Claude Code, or from another client running on a machine that can reach it.
 - A connector added on claude.ai is also available in Claude Desktop and the mobile apps.
 
+<a id="environments"></a>
+<a id="multiple-environments"></a>
+
+## Other iMBrace environments
+
+The plugins connect to **iMBrace Cloud** only. To use another environment, add its server yourself, under its own name:
+
+| Environment | MCP URL |
+|---|---|
+| iMBrace Cloud (the plugins' server) | `https://app-gatewayv2.imbrace.co/mcp` |
+| Sandbox | `https://app-gateway.sandbox.imbrace.co/mcp` |
+| On-premise | `https://<your gateway>/mcp` |
+
+```bash
+claude mcp add --transport http imbrace-sandbox https://app-gateway.sandbox.imbrace.co/mcp
+claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
+```
+
+Then `/mcp` → each server → **Authenticate**. Each environment has its own accounts, organizations and API keys: sign in, or generate the key, in the environment you connect to. Tools are listed per server (for example `mcp__imbrace-sandbox__listBoards`), so say which environment you mean when you ask.
+
+<Aside type="note" title="Where OAuth is available">
+iMBrace Cloud and sandbox have OAuth sign-in. On-premise gateways may not have it yet; there, add `--header "Authorization: Bearer $IMBRACE_ONPREM_API_KEY"` to the command and use an [API key](#api-key-instead). To check a gateway: `GET <gateway>/.well-known/oauth-protected-resource/mcp` returns JSON when OAuth is enabled and 404 when it is not.
+</Aside>
+
+Adding `?services=` or `?tags=` to the URL narrows the tools that are listed and can be called (see [MCP Server](/mcp/overview/#read-only-by-default)); that is a filter, not access control.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `/mcp` shows `imbrace` as failed: *Dynamic Client Registration rejected (HTTP 404)* … `Cannot POST /register` | OAuth is not enabled on that gateway, so sign-in cannot start | Disable the plugin's `imbrace` server and [connect with an API key](#api-key-instead) |
-| `401` with `invalid_token` | Not signed in, or the sign-in expired | `/mcp` → `imbrace` → clear authentication, then **Authenticate** again |
+| The iMBrace tools don't appear in Claude after adding the plugin | The connector is not connected yet | Open the plugin, connect the iMBrace connector under **Connectors** and sign in |
+| The plugin added on claude.ai is missing in Claude Code | Claude Code is signed in to another account, or has not synced yet | Sign in to the same Claude account, then run `/reload-plugins`; `claude plugin list` should show `imbrace@synced` |
+| `/mcp` shows `imbrace` as failed: *Dynamic Client Registration rejected (HTTP 404)* … `Cannot POST /register` | OAuth is not enabled on that gateway, so sign-in cannot start | [Connect with an API key](#api-key-instead) |
+| `401` with `invalid_token` | Not signed in, or the sign-in expired | Clear the authentication, then sign in again |
 | `401` with an API key | The key is wrong, expired, from another environment, or empty | Check the key and the gateway host |
 | `403` | Your role in that organization lacks the permission | Ask an organization admin |
-| `402` `plan_feature_unavailable` (*MCP access is not included in your plan*) | The organization's plan does not include MCP access | Ask an iMBrace admin to enable MCP access for the plan, or re-authenticate and pick an organization whose plan includes it |
-| Write or delete tools missing, or *tool not enabled* | OAuth: the grant lacks `imbrace.write` / `imbrace.delete`. API key: the URL lacks `?allowWrite=1` / `?allowDestructive=1`. Or a `?services=` / `?tags=` filter excludes the tool | Re-authenticate and grant write (or delete), or fix the URL |
+| `402` `plan_feature_unavailable` (*MCP access is not included in your plan*) | The organization's plan does not include MCP access | Ask an iMBrace admin to enable MCP access for the plan, or sign in again and pick an organization whose plan includes it |
+| Write or delete tools missing, or *tool not enabled* | OAuth: the grant lacks `imbrace.write` / `imbrace.delete`. API key: the URL lacks `?allowWrite=1` / `?allowDestructive=1`. Or a `?services=` / `?tags=` filter excludes the tool | Sign in again and grant write (or delete), or fix the URL |
+| Every tool is listed twice | Both plugins, or a plugin and a server you added, are enabled | Keep one enabled |
 | A custom connector cannot connect | The gateway has no OAuth, or is not reachable from the internet | Check `<gateway>/.well-known/oauth-protected-resource/mcp`. Use a gateway with OAuth, or Claude Code with an API key |
 
 ## Support
 
 Report problems and ask questions in the toolkit's [GitHub Issues](https://github.com/imbrace-co/imbrace-agent-toolkit/issues).
 
-The MCP server is operated by iMBrace Limited. Calls run as the iMBrace user and organization you sign in with (or with your API key), under the [iMBrace privacy policy](https://www.imbrace.co/privacy-policy/) and [terms](https://www.imbrace.co/terms-and-conditions/). The skills only suggest commands and code; when you run them, they call iMBrace services (and npm or PyPI to install the SDK and CLI), listed under [Network and data](https://github.com/imbrace-co/imbrace-agent-toolkit/blob/main/plugins/imbrace-developer/README.md#network-and-data) in the plugin README.
+The MCP server is operated by iMBrace Inc. Calls run as the iMBrace user and organization you sign in with (or with your API key), under the [iMBrace privacy policy](https://www.imbrace.co/privacy-policy/) and [terms](https://www.imbrace.co/terms-and-conditions/). The developer skills only suggest commands and code; when you run them, they call iMBrace services (and npm or PyPI to install the SDK and CLI), listed under [Network and data](https://github.com/imbrace-co/imbrace-agent-toolkit/blob/main/plugins/imbrace-developer/README.md#network-and-data) in the plugin README.
