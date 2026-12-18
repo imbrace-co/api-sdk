@@ -15,7 +15,7 @@ Mã nguồn và báo lỗi: [github.com/imbrace-co/imbrace-agent-toolkit](https:
 |---|---|---|
 | Dùng để | Làm việc với dữ liệu iMBrace ngay trong chat: board và bản ghi, contact, conversation, workflow, AI agent, ứng dụng vibe code | Xây dựng trên iMBrace: viết code với SDK, viết script với CLI, dựng agent và workflow, xây dựng và deploy ứng dụng vibe code |
 | Gồm | MCP server + một skill `imbrace`, chứa quy tắc dùng các tool an toàn | Cùng MCP server đó + sáu skill cho developer ([danh sách](#whats-in-it)) |
-| Lấy ở đâu | Claude plugin directory (claude.ai, Claude Desktop, Cowork, Claude Code); GitHub cho Qwen Code, CodeBuddy Code và Kimi Code | GitHub, cho Claude Code; gói chỉ có skill cho Codex |
+| Lấy ở đâu | Claude plugin directory (claude.ai, Claude Desktop, Cowork, Claude Code); marketplace của Qoder; GitHub cho Qwen Code, CodeBuddy Code và Kimi Code | GitHub, cho Claude Code; gói chỉ có skill cho Codex |
 
 Bạn chỉ cần một plugin: cả hai kết nối tới cùng một server, và iMBrace Developer đã có sẵn server đó. Chưa chắc chọn gì? Hãy bắt đầu với **iMBrace**.
 
@@ -45,6 +45,15 @@ Sau đó thử hỏi, ví dụ: *"List my iMBrace boards"*.
 ```
 
 Sau đó chạy `/mcp`, chọn `imbrace` rồi chọn **Authenticate** ([đăng nhập](#sign-in-with-oauth)).
+
+</TabItem>
+<TabItem label="Qoder">
+
+1. Mở [plugin iMBrace trên marketplace của Qoder](https://qoder.com/marketplace/plugin?id=a8d03655-b228-4d37-891e-d95774408527), hoặc tìm *iMBrace* trong marketplace của Qoder.
+2. Cài bằng nút cài một chạm cho **Qoder** hoặc **Qoder IDE**. Với **Qoder CLI**, sao chép lệnh `qodercli plugin install …` trên trang và chạy.
+3. Đăng nhập: trong Qoder CLI, chạy `/mcp`, mở tab **Plugin**, chọn `imbrace` rồi chọn **Authenticate**; trong ứng dụng Qoder, đăng nhập khi server `imbrace` báo cần xác thực. Hoàn tất đăng nhập trên trình duyệt trong vài phút; nếu Qoder báo callback timeout, chọn **Authenticate** lại.
+
+Qoder hỏi bạn đồng ý trước mỗi lần gọi tool iMBrace.
 
 </TabItem>
 <TabItem label="Qwen Code">
@@ -81,7 +90,7 @@ Kimi đặt tên server của plugin là `plugin-imbrace:imbrace`; lệnh cuối
 </TabItem>
 </Tabs>
 
-Plugin iMBrace cũng đã được nộp lên thư mục plugin của ChatGPT và marketplace của Qoder; link sẽ được thêm vào đây khi được niêm yết. Trong lúc chờ, hãy kết nối các client đó trực tiếp với MCP server ([Các MCP client khác](#other-mcp-clients)).
+Plugin iMBrace cũng đã được nộp lên thư mục plugin của ChatGPT; link sẽ được thêm vào đây khi được niêm yết. Trong lúc chờ, hãy kết nối ChatGPT trực tiếp với MCP server ([Các MCP client khác](#other-mcp-clients)).
 
 ## Cài iMBrace Developer
 
