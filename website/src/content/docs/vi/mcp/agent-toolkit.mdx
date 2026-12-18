@@ -53,7 +53,7 @@ Sau đó chạy `/mcp`, chọn `imbrace` rồi chọn **Authenticate** ([đăng 
 qwen extensions install https://github.com/imbrace-co/imbrace-agent-toolkit:imbrace
 ```
 
-Trong một phiên, chạy `/mcp auth imbrace` và đăng nhập trên trình duyệt. `/mcp` hiện server và các tool của nó.
+Trong một phiên, chạy `/mcp`, chọn `imbrace` rồi chọn **Authenticate**, sau đó đăng nhập trên trình duyệt. `qwen mcp list` sẽ báo `imbrace` đã kết nối. Agent gọi được tool khi Qwen Code có model để dùng (gói Qwen hoặc API key).
 
 </TabItem>
 <TabItem label="CodeBuddy Code">
@@ -73,10 +73,10 @@ Trong một phiên:
 ```
 /plugins install https://github.com/imbrace-co/imbrace-agent-toolkit
 /reload
-/mcp-config login imbrace
+/mcp-config login plugin-imbrace:imbrace
 ```
 
-Lệnh cuối mở trang đăng nhập iMBrace trên trình duyệt.
+Kimi đặt tên server của plugin là `plugin-imbrace:imbrace`; lệnh cuối mở trang đăng nhập iMBrace trên trình duyệt. Bản thân Kimi Code cần gói Kimi Code.
 
 </TabItem>
 </Tabs>
@@ -218,22 +218,21 @@ OAuth: chạy `codex mcp login imbrace` (với các phiên bản Codex hỗ tr�
 </TabItem>
 <TabItem label="TRAE">
 
-TRAE không có plugin: tự thêm server. Trong cửa sổ IDE hoặc Agent, mở **Settings → MCP → Add → Add Manually**, dán JSON rồi xác nhận. Tài liệu của TRAE chỉ mô tả xác thực bằng header, nên hãy kết nối bằng [API key](#api-key-instead):
+**Một chạm:** mở [Thêm iMBrace vào TRAE](trae://trae.ai-ide/mcp-import?type=http&name=imbrace&config=eyJ1cmwiOiJodHRwczovL2FwcC1nYXRld2F5djIuaW1icmFjZS5jby9tY3AifQ==) (TRAE CN: [Thêm iMBrace vào TRAE CN](trae-cn://trae.ai-ide/mcp-import?type=http&name=imbrace&config=eyJ1cmwiOiJodHRwczovL2FwcC1nYXRld2F5djIuaW1icmFjZS5jby9tY3AifQ==)). TRAE thêm server; sau đó đăng nhập.
+
+**Tự thêm:** mở **Marketplace → Manage → MCP → Add**, thêm server thủ công và dán:
 
 ```json
 {
   "mcpServers": {
-    "imbrace": {
-      "url": "https://app-gatewayv2.imbrace.co/mcp",
-      "headers": { "Authorization": "Bearer api_..." }
-    }
+    "imbrace": { "url": "https://app-gatewayv2.imbrace.co/mcp" }
   }
 }
 ```
 
-TRAE không đọc biến môi trường trong file này, nên key được lưu trong cài đặt của TRAE. Chỉ cho một project: bật **Project MCP** trong Settings → MCP và đặt cùng JSON đó vào `.trae/mcp.json` ở thư mục gốc project; không bao giờ commit file đó khi có key.
+TRAE báo server cần đăng nhập: đăng nhập iMBrace trên trình duyệt, chọn tổ chức và quyền. Sau đó TRAE liệt kê các tool iMBrace. **Agent** có sẵn nhận mọi MCP server đã cấu hình; với agent tự tạo, chọn `imbrace` trong **Tools → MCP**.
 
-**Agent** có sẵn nhận mọi MCP server đã cấu hình; với agent tự tạo, chọn `imbrace` trong **Tools → MCP**. Kết nối là chỉ đọc, trừ khi URL kết thúc bằng `?allowWrite=1` (hoặc `?allowDestructive=1`).
+**Dùng API key thay thế** (CI, hoặc gateway chưa có OAuth): thêm `"headers": { "Authorization": "Bearer api_..." }` cạnh `url`. TRAE không đọc biến môi trường trong file này, nên key được lưu trong cài đặt của TRAE. Chỉ cho một project: bật **Project MCP** trong Settings → MCP và đặt JSON vào `.trae/mcp.json` ở thư mục gốc project; không bao giờ commit file đó khi có key. Kết nối bằng API key là chỉ đọc, trừ khi URL kết thúc bằng `?allowWrite=1` (hoặc `?allowDestructive=1`).
 
 </TabItem>
 <TabItem label="Claude Desktop / claude.ai">

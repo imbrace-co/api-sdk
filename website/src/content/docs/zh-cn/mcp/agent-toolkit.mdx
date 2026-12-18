@@ -53,7 +53,7 @@ import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 qwen extensions install https://github.com/imbrace-co/imbrace-agent-toolkit:imbrace
 ```
 
-在会话中运行 `/mcp auth imbrace`，并在浏览器中登录。`/mcp` 会显示该服务器及其工具。
+在会话中运行 `/mcp`，选择 `imbrace` 并选择 **Authenticate**，然后在浏览器中登录。之后 `qwen mcp list` 会显示 `imbrace` 已连接。Qwen Code 需要有可用的模型（Qwen 订阅或 API Key），代理才能调用这些工具。
 
 </TabItem>
 <TabItem label="CodeBuddy Code">
@@ -73,10 +73,10 @@ codebuddy plugin install imbrace@imbrace-developer-tools
 ```
 /plugins install https://github.com/imbrace-co/imbrace-agent-toolkit
 /reload
-/mcp-config login imbrace
+/mcp-config login plugin-imbrace:imbrace
 ```
 
-最后一条命令会在浏览器中打开 iMBrace 登录页面。
+Kimi 将插件的服务器命名为 `plugin-imbrace:imbrace`；最后一条命令会在浏览器中打开 iMBrace 登录页面。使用 Kimi Code 本身需要 Kimi Code 套餐。
 
 </TabItem>
 </Tabs>
@@ -218,22 +218,21 @@ OAuth：运行 `codex mcp login imbrace`（适用于支持 MCP OAuth 的 Codex �
 </TabItem>
 <TabItem label="TRAE">
 
-TRAE 没有插件：需手动添加服务器。在 IDE 或 Agent 窗口中打开 **设置 → MCP → 添加 → 手动添加**，粘贴 JSON 并确认。TRAE 文档只介绍了请求头认证，因此请使用 [API Key](#api-key-instead) 连接：
+**一键添加：**打开[将 iMBrace 添加到 TRAE CN](trae-cn://trae.ai-ide/mcp-import?type=http&name=imbrace&config=eyJ1cmwiOiJodHRwczovL2FwcC1nYXRld2F5djIuaW1icmFjZS5jby9tY3AifQ==)（国际版 TRAE：[将 iMBrace 添加到 TRAE](trae://trae.ai-ide/mcp-import?type=http&name=imbrace&config=eyJ1cmwiOiJodHRwczovL2FwcC1nYXRld2F5djIuaW1icmFjZS5jby9tY3AifQ==)）。TRAE 会添加该服务器，然后登录即可。
+
+**手动添加：**打开 **插件市场 → 管理 → MCP → 添加**，手动添加服务器并粘贴：
 
 ```json
 {
   "mcpServers": {
-    "imbrace": {
-      "url": "https://app-gatewayv2.imbrace.co/mcp",
-      "headers": { "Authorization": "Bearer api_..." }
-    }
+    "imbrace": { "url": "https://app-gatewayv2.imbrace.co/mcp" }
   }
 }
 ```
 
-TRAE 不会读取此文件中的环境变量，因此密钥会保存在 TRAE 的设置中。如只用于单个项目，可在 设置 → MCP 中开启**项目级 MCP**，并把同样的 JSON 放到项目根目录的 `.trae/mcp.json`；切勿提交包含密钥的该文件。
+TRAE 会提示该服务器需要登录：在浏览器中登录 iMBrace，选择组织和权限。之后 TRAE 会列出 iMBrace 工具。内置的**智能体**会获得所有已配置的 MCP 服务器；对于自定义智能体，请在 **工具 → MCP** 中选择 `imbrace`。
 
-内置的**智能体**会获得所有已配置的 MCP 服务器；对于自定义智能体，请在 **工具 → MCP** 中选择 `imbrace`。除非 URL 以 `?allowWrite=1`（或 `?allowDestructive=1`）结尾，否则连接为只读。
+**改用 API Key**（CI，或未启用 OAuth 的网关）：在 `url` 旁添加 `"headers": { "Authorization": "Bearer api_..." }`。TRAE 不会读取此文件中的环境变量，因此密钥会保存在 TRAE 的设置中。如只用于单个项目，可在 设置 → MCP 中开启**项目级 MCP**，并把 JSON 放到项目根目录的 `.trae/mcp.json`；切勿提交包含密钥的该文件。除非 URL 以 `?allowWrite=1`（或 `?allowDestructive=1`）结尾，否则 API Key 连接为只读。
 
 </TabItem>
 <TabItem label="Claude Desktop / claude.ai">
