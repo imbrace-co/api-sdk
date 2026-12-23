@@ -67,7 +67,8 @@ Every page is also served as plain Markdown: add `.md` to its path (e.g. https:/
 - [Quick Start](https://engineer.imbrace.co/sdk/quick-start.md) - Make your first API call.
 
 ### MCP and AI coding agents
-- [MCP Server](https://engineer.imbrace.co/mcp/overview.md) - The hosted MCP server at `<gateway>/mcp` and the local `imbrace mcp`: OAuth or API key, per-client setup.
+- [iMBrace connector](https://engineer.imbrace.co/mcp/overview.md) - The hosted connector for iMBrace Cloud at `https://cloud.imbrace.co/api/mcp`: browser sign-in, nothing to install.
+- [MCP from developer tools](https://engineer.imbrace.co/mcp/developers.md) - The hosted MCP server at `<gateway>/mcp` and the local `imbrace mcp`: OAuth or API key, per-client setup.
 - [Agent Toolkit](https://engineer.imbrace.co/mcp/agent-toolkit.md) - The iMBrace Developer plugin for Claude Code, ChatGPT and Codex: six skills plus the hosted MCP server.
 - [Vibe Coding](https://engineer.imbrace.co/guides/vibe-coding.md) - Build and host an app on iMBrace with an AI coding agent and imbrace-vibe-code.
 
@@ -305,7 +306,7 @@ A workflow = nodes: trigger → actions.
 
 ## MCP server (local, stdio)
 
-`imbrace mcp` serves the iMBrace API as MCP tools over stdio, using the logged-in profile (log in first: stdout is the JSON-RPC channel, so it never prompts). Read-only by default (148 tools); `--allow-write` (243); `--allow-destructive` (288). Filter with `--services dataBoard,channel,platform,marketplace,workflow,aiAgent` and `--tags`; `--profile <name>`. Register: `claude mcp add imbrace -- imbrace mcp`. The gateway also hosts these tools over HTTP at `<gateway>/mcp` (no install, OAuth sign-in): see https://engineer.imbrace.co/mcp/overview.md
+`imbrace mcp` serves the iMBrace API as MCP tools over stdio, using the logged-in profile (log in first: stdout is the JSON-RPC channel, so it never prompts). Read-only by default (148 tools); `--allow-write` (243); `--allow-destructive` (288). Filter with `--services dataBoard,channel,platform,marketplace,workflow,aiAgent` and `--tags`; `--profile <name>`. Register: `claude mcp add imbrace -- imbrace mcp`. The gateway also hosts these tools over HTTP at `<gateway>/mcp` (no install, OAuth sign-in): see https://engineer.imbrace.co/mcp/developers.md
 
 ## Other commands
 

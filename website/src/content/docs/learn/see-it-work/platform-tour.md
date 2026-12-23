@@ -106,7 +106,7 @@ ConnectIQ connects the platform outward, two ways. Its Channels tab lists where 
 actually reaches an agent - a Web Widget (Active, Allow Files Upload), plus rows to add LINE,
 Facebook, Instagram, WeChat and WhatsApp. Its MCP tab is the address and key an AI coding tool
 connects with to see and build on an organisation directly - the full guide is at
-[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/mcp/overview/). Show Channels
+[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/mcp/developers/). Show Channels
 first, the apps a customer's own customers already use, and keep MCP for a technical audience.
 
 ![ConnectIQ Channels tab listing the Web Widget and messaging channels](../../../../assets/learn/en/platform-tour/actions-connectiq.jpg)

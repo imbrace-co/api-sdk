@@ -5,7 +5,7 @@ description: The official iMBrace plugins for AI agents — iMBrace, to work wit
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-The **iMBrace Agent Toolkit** is the set of official iMBrace plugins for AI agents. Each plugin connects your agent to the hosted [iMBrace MCP server](/mcp/overview/) on iMBrace Cloud, where you sign in with your own iMBrace account, and adds skills that tell the agent how to use it.
+The **iMBrace Agent Toolkit** is the set of official iMBrace plugins for AI agents. Each plugin connects your agent to the hosted [iMBrace MCP server](/mcp/developers/) on iMBrace Cloud, where you sign in with your own iMBrace account, and adds skills that tell the agent how to use it.
 
 Source and issues: [github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit) (MIT).
 
@@ -248,7 +248,7 @@ TRAE shows that the server needs sign-in: sign in to iMBrace in the browser and 
 
 Use the [iMBrace plugin](#install-the-imbrace-plugin) from the Claude directory. For a gateway other than iMBrace Cloud, add a [custom connector](#custom-connector).
 
-With an API key (Claude Desktop only), bridge through `mcp-remote` in `claude_desktop_config.json`, as shown on [MCP Server](/mcp/overview/).
+With an API key (Claude Desktop only), bridge through `mcp-remote` in `claude_desktop_config.json`, as shown on [MCP Server](/mcp/developers/).
 
 </TabItem>
 <TabItem label="stdio-only clients">
@@ -310,7 +310,7 @@ Then `/mcp` → each server → **Authenticate**. Each environment has its own a
 iMBrace Cloud and sandbox have OAuth sign-in. On-premise gateways may not have it yet; there, add `--header "Authorization: Bearer $IMBRACE_ONPREM_API_KEY"` to the command and use an [API key](#api-key-instead). To check a gateway: `GET <gateway>/.well-known/oauth-protected-resource/mcp` returns JSON when OAuth is enabled and 404 when it is not.
 </Aside>
 
-Adding `?services=` or `?tags=` to the URL narrows the tools that are listed and can be called (see [MCP Server](/mcp/overview/#read-only-by-default)); that is a filter, not access control.
+Adding `?services=` or `?tags=` to the URL narrows the tools that are listed and can be called (see [MCP Server](/mcp/developers/#read-only-by-default)); that is a filter, not access control.
 
 ## Troubleshooting
 

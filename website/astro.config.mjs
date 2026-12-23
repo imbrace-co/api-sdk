@@ -384,6 +384,11 @@ export default defineConfig({
               link: '/mcp/overview/',
             },
             {
+              label: 'Developer tools',
+              translations: { vi: 'Công cụ lập trình', 'zh-CN': '开发工具', 'zh-TW': '開發工具' },
+              link: '/mcp/developers/',
+            },
+            {
               label: 'Agent Toolkit',
               translations: { vi: 'Agent Toolkit', 'zh-CN': 'Agent Toolkit', 'zh-TW': 'Agent Toolkit' },
               link: '/mcp/agent-toolkit/',

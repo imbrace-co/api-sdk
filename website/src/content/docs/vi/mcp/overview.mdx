@@ -1,170 +1,68 @@
 ---
-title: MCP Server
-description: Cho AI agent truy cập API Imbrace — một URL, một API key, không cần cài gì.
+title: Connector iMBrace
+description: Kết nối Claude, ChatGPT hoặc trợ lý khác với tổ chức của bạn trên iMBrace Cloud. Đăng nhập bằng trình duyệt, chọn quyền rồi bắt đầu hỏi.
 ---
 
-import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+Connector iMBrace cho phép trợ lý AI làm việc với tổ chức của bạn trên iMBrace Cloud: data board, liên hệ, hội thoại, workflow, AI agent và app vibe code. Đây là một MCP server từ xa. Bạn không phải cài gì và không cần API key.
 
-Kết nối công cụ AI của bạn — Claude Code, Cursor, Codex, Claude Desktop, … — với Imbrace, và nó có thể làm việc trực tiếp với dữ liệu Imbrace của bạn: liệt kê board CRM, đọc hội thoại, xem lượt chạy workflow, v.v.
-
-<Aside type="tip">
-Muốn dùng plugin? [Agent Toolkit](/mcp/agent-toolkit/) tự thêm server này cho bạn, kèm đăng nhập OAuth: plugin **iMBrace** (có trong Claude directory cho claude.ai, Claude Desktop, Cowork và Claude Code) để làm việc với dữ liệu của bạn, hoặc **iMBrace Developer** (Claude Code) để agent biết thêm SDK, CLI và vibe code. Với gateway khác có OAuth (ví dụ sandbox), hãy thêm [custom connector](/mcp/agent-toolkit/#custom-connector) trên claude.ai, không cần API key.
-</Aside>
-
-Bạn chỉ cần hai thứ:
-
-- **Một URL** — gateway Imbrace host sẵn một server [Model Context Protocol](https://modelcontextprotocol.io) tại `/mcp`. Không phải cài hay chạy gì cả.
-- **Một API key** — gửi dưới dạng Bearer token. Agent chỉ thấy đúng những gì tổ chức của key cho phép, không hơn.
-
-Các client hỗ trợ MCP OAuth có thể bỏ qua key trên gateway có đăng nhập OAuth (hiện là production và sandbox): bạn đăng nhập trên trình duyệt rồi chọn tổ chức và quyền truy cập. Xem [Agent Toolkit → Kết nối MCP server](/mcp/agent-toolkit/#connect-the-mcp-server). Trang này dùng API key, cách hoạt động trên mọi gateway, kể cả on-premise.
-
-### Bước 1 — Lấy API key
-
-Tạo external token trong Imbrace Dashboard tại **GovernCore → Generate External Token** (xem [Lấy API Key](/guides/api-key/)). Key có dạng `api_...` và chỉ hoạt động trên môi trường đã cấp nó.
-
-### Bước 2 — Kết nối công cụ của bạn
-
-Chọn công cụ bên dưới và dán config. Ví dụ dùng gateway **sandbox** — thay host bằng gateway môi trường của bạn.
-
-<Tabs>
-<TabItem label="Claude Code">
-
-Một lệnh duy nhất:
-
-```bash
-claude mcp add --transport http imbrace "https://app-gateway.sandbox.imbrace.co/mcp" \
-  --header "Authorization: Bearer api_xxx..."
+```
+https://cloud.imbrace.co/api/mcp
 ```
 
-</TabItem>
-<TabItem label="Cursor">
+### Trước khi bắt đầu
 
-Thêm vào `.cursor/mcp.json` trong project — hoặc `~/.cursor/mcp.json` để dùng ở mọi nơi:
+Bạn cần một tài khoản iMBrace trên [cloud.imbrace.co](https://cloud.imbrace.co), thuộc tổ chức có gói bao gồm quyền dùng MCP.
 
-```json
-{
-  "mcpServers": {
-    "imbrace": {
-      "url": "https://app-gateway.sandbox.imbrace.co/mcp",
-      "headers": { "Authorization": "Bearer api_xxx..." }
-    }
-  }
-}
-```
+### Kết nối
 
-</TabItem>
-<TabItem label="Codex CLI">
+1. Trong trợ lý của bạn, thêm một custom connector (với Claude: **Settings → Connectors → Add custom connector**) rồi dán địa chỉ ở trên.
+2. Đăng nhập tài khoản iMBrace trong cửa sổ trình duyệt vừa mở. Trang đăng nhập nằm ở `auth.imbrace.co`, dịch vụ đăng nhập của chính iMBrace.
+3. Chọn tổ chức và chọn những gì trợ lý được làm.
 
-Thêm vào `~/.codex/config.toml` (bản Codex mới có hỗ trợ HTTP MCP), với key đặt trong biến môi trường `IMBRACE_API_KEY`:
+### Quyền
 
-```toml
-[mcp_servers.imbrace]
-url = "https://app-gateway.sandbox.imbrace.co/mcp"
-bearer_token_env_var = "IMBRACE_API_KEY"
-```
-
-Với bản Codex cũ chưa hỗ trợ HTTP, bắc cầu qua `mcp-remote`:
-
-```toml
-[mcp_servers.imbrace]
-command = "npx"
-args = ["-y", "mcp-remote", "https://app-gateway.sandbox.imbrace.co/mcp", "--header", "Authorization: Bearer api_xxx..."]
-```
-
-</TabItem>
-<TabItem label="Claude Desktop">
-
-Với gateway có OAuth (production, sandbox), không cần key hay file cấu hình: hãy thêm [custom connector](/mcp/agent-toolkit/#custom-connector). Với API key:
-
-Claude Desktop chỉ khởi chạy server local, nên bắc cầu URL qua `mcp-remote`. Vào **Settings → Developer → Edit Config**, thêm vào `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "imbrace": {
-      "command": "npx",
-      "args": [
-        "-y", "mcp-remote",
-        "https://app-gateway.sandbox.imbrace.co/mcp",
-        "--header", "Authorization: Bearer api_xxx..."
-      ]
-    }
-  }
-}
-```
-
-</TabItem>
-<TabItem label="Client khác">
-
-Mọi MCP client nhận URL kèm header đều dùng dạng chuẩn:
-
-```json
-{
-  "mcpServers": {
-    "imbrace": {
-      "url": "https://app-gateway.sandbox.imbrace.co/mcp",
-      "headers": { "Authorization": "Bearer api_xxx..." }
-    }
-  }
-}
-```
-
-Nếu client chỉ hỗ trợ server local (stdio), bắc cầu bằng:
-
-```bash
-npx -y mcp-remote "https://app-gateway.sandbox.imbrace.co/mcp" \
-  --header "Authorization: Bearer api_xxx..."
-```
-
-</TabItem>
-</Tabs>
-
-### Bước 3 — Thử ngay
-
-Hỏi agent của bạn, ví dụ *"Liệt kê các board Imbrace của tôi"* hoặc *"Xem các hội thoại mới nhất"*. Nó sẽ tự chọn các tool như `listBoards`, `listConversations`, `listFlows`.
-
-<a id="vibe-code"></a>
-
-### Xây app trên iMBrace (vibe code)
-
-Xây dựng và host một app trên iMBrace (phục vụ tại `<dashboard host>/<org>/<app>/`) không phải là một tool MCP: việc này chạy qua CLI [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace). Hướng dẫn của server cho agent biết điều đó, và đưa cho nó các quy tắc đúng với mọi phiên bản CLI: kiểm tra CLI bằng `imbrace-vibe-code --version` và chỉ cài gói npm khi bạn đồng ý; coi `--help` của CLI đã cài và hướng dẫn đi kèm trong gói của nó là nguồn chuẩn về lệnh; đăng nhập qua đường link trình duyệt mà `imbrace-vibe-code login` in ra (không bao giờ dùng API key hay mật khẩu); không bao giờ tự chọn iMBrace nào để deploy, hay tự phê duyệt bất cứ điều gì trên dashboard thay bạn. Chỉ cần nói điều bạn muốn, ví dụ *"Làm trang đặt lịch cho tiệm spa của tôi và chạy nó trên iMBrace"*.
-
-Muốn bắt đầu một cách tường minh, dùng prompt **`vibe-code`** của server (tham số tuỳ chọn: `idea`, app cần làm gì):
-
-- **Claude Code:** gõ `/` rồi chọn `vibe-code`. Lệnh hiện dạng `/mcp__<tên server>__vibe-code`, ví dụ `/mcp__imbrace__vibe-code`.
-- **Các MCP client khác** có hỗ trợ prompt sẽ liệt kê nó trong danh sách prompt của server.
-
-Với plugin **iMBrace Developer** của [Agent Toolkit](/mcp/agent-toolkit/), skill `imbrace-vibe-code` làm điều tương tự. Vibe code chạy một CLI và deploy từ terminal, nên hãy dùng coding agent (Claude Code, Cursor, Codex); khi không có terminal (claude.ai, Claude Desktop), agent sẽ nói rõ điều đó thay vì tự ứng biến các bước.
-
-### Mặc định chỉ đọc
-
-Mặc định agent chỉ được **xem chứ không được sửa** — chỉ các tool đọc được mở. Muốn thêm quyền, thêm query parameter vào URL đã cấu hình:
-
-| Thêm vào URL | Tác dụng |
+| Quyền | Trợ lý làm được gì |
 |---|---|
-| `?allowWrite=1` | Agent được thêm quyền tạo và sửa dữ liệu |
-| `?allowDestructive=1` | Agent được thêm quyền xóa dữ liệu (bao hàm write) |
-| `?services=dataBoard,workflow` | Thu hẹp: chỉ các service này |
-| `?tags=boards,records` | Thu hẹp: chỉ các chủ đề này |
+| Đọc | Tra cứu bản ghi, liên hệ, hội thoại, team, AI agent, workflow, file và app. Không thay đổi gì |
+| Ghi | Thêm: tạo và cập nhật các mục trên, trả lời khách trong hội thoại, sửa workflow và bật hoặc tắt workflow, thêm thành viên vào team và hội thoại, deploy app. CommsIQ cũng cần quyền này |
+| Xoá | Thêm: xoá dữ liệu vĩnh viễn, gỡ thành viên, sửa nhiều bản ghi cùng lúc, và publish workflow (thay thế bản đang chạy) |
 
-Ví dụ — chỉ data board, có quyền ghi:
+Connector dùng đúng quyền iMBrace của bạn, trong tổ chức mà bạn đã chọn.
 
-```
-https://app-gateway.sandbox.imbrace.co/mcp?services=dataBoard&allowWrite=1
-```
+### Bạn có thể làm gì
 
-Service: `dataBoard`, `channel`, `platform`, `marketplace`, `workflow`, `aiAgent`. Agent gọi tool chưa được bật sẽ nhận lỗi rõ ràng — không có gì thất bại âm thầm. `?services=` và `?tags=` chỉ thu hẹp danh sách; chúng không phải là cơ chế kiểm soát truy cập. Với đăng nhập OAuth, quyền ghi và xóa đến từ quyền truy cập bạn cấp trên màn hình đồng ý, và `?allowWrite` / `?allowDestructive` bị bỏ qua.
+| Phần | Ví dụ |
+|---|---|
+| Data board | Liệt kê board và trường; tìm, đọc, thêm và cập nhật bản ghi |
+| Mô hình tài liệu (DocIQ) | Xem và quản lý schema, danh mục tài liệu |
+| Liên hệ và hội thoại | Tìm liên hệ, đọc lịch sử hội thoại, trả lời, phân công |
+| Kênh | Liệt kê và quản lý các kênh nhắn tin đã kết nối |
+| Workflow (FlowOps) | Liệt kê workflow và lượt chạy, tạo và sửa bản nháp, publish, bật hoặc tắt |
+| AI agent (AgentIQ) | Liệt kê, tạo, cập nhật và xoá agent. Connector không chạy agent |
+| CommsIQ | Xem email, chat và cuộc họp nào đã được xử lý và kết quả tìm được |
+| Vibe Coding | Deploy một web app nhỏ, cập nhật, xem log, xoá |
 
-Kết quả luôn đủ ngắn để agent đọc được: `listFlows` và `listPieces` trả bản tóm tắt từng mục (`getFlow` / `getPiece` có định nghĩa đầy đủ), còn danh sách quá dài cho một lần trả về sẽ chỉ gồm các mục đầu kèm `_truncated: { returned, total }` — thu hẹp bằng bộ lọc hoặc phân trang của tool.
+Hãy thử hỏi:
 
-### Cách hoạt động
+- *"Liệt kê các board iMBrace của tôi."*
+- *"Cho tôi xem năm liên hệ được cập nhật gần nhất."*
+- *"Workflow nào đang bật, và lượt chạy nào bị lỗi hôm nay?"*
+- *"Làm một trang đặt lịch đơn giản và deploy lên iMBrace."*
 
-Mỗi lần gọi tool được phát lại qua chính các route API của gateway với token **của bạn**, nên phạm vi tổ chức, quyền hạn và kiểm tra license áp dụng đúng như khi bạn tự gọi API. Tool chính là bộ operation `agent-tools` được tuyển chọn, cùng nguồn với bề mặt [`client.api`](/sdk/overview/#the-full-api-surface--clientapi-typescript) của SDK. Endpoint là JSON-RPC stateless qua HTTP `POST` — không phải quản lý session.
+### Khi có thứ đi ra ngoài iMBrace
 
-### Không dùng MCP? OpenAPI hợp nhất
+Hầu hết các tool chỉ đọc hoặc thay đổi dữ liệu trong tổ chức của bạn. Những việc sau đi xa hơn:
 
-Nền tảng dùng spec OpenAPI thay vì MCP (ví dụ Open WebUI) có thể trỏ vào `GET /agent-tools/openapi.json` với cùng header `Authorization`: agent-tools của tất cả service gộp thành **một** spec, cùng bộ lọc `?services=` / `?tags=` — một tool server thay vì mỗi service một tool server. Executor tự ghép base URL với path của operation (request thành `/agent-tools/<op-path>`) cũng được chấp nhận: gateway bỏ prefix và phát lại request với thông tin xác thực của bạn.
+- **Trả lời trong hội thoại** gửi tin nhắn của bạn tới khách đó, qua kênh mà họ đã nhắn.
+- **Workflow đang bật** tự chạy khi trigger xảy ra, và có thể gửi dữ liệu tới các dịch vụ bên ngoài được thiết lập trong các bước của nó.
+- **Deploy app** đưa app lên một địa chỉ công khai. Ai có link cũng mở được, nên đừng đặt mật khẩu, key hay dữ liệu riêng tư trong đó. Mỗi app tối đa 200 file và 2 MB.
 
-### Lựa chọn local — CLI
+### Ngắt kết nối
 
-Muốn một stdio server chạy local (thông tin xác thực lấy từ profile CLI, không cấu hình URL)? CLI có sẵn cùng bộ registry tool: [`imbrace mcp`](/cli/commands/#mcp-server).
+Bạn có thể gỡ connector trong phần cài đặt của trợ lý bất cứ lúc nào.
+
+### Quyền riêng tư và hỗ trợ
+
+Đọc [chính sách quyền riêng tư](https://www.imbrace.co/privacy-policy/). Cần trợ giúp, hãy mở issue trên [GitHub](https://github.com/imbrace-co/imbrace-agent-toolkit/issues); đừng đưa dữ liệu riêng tư vào vì issue là công khai.
+
+Bạn đang tự xây tích hợp, hoặc dùng môi trường iMBrace khác? Xem [Kết nối từ công cụ lập trình](/mcp/developers/).

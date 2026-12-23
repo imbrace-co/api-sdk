@@ -32,7 +32,7 @@ verified_on: 2026-09-29
 
 平台的閘道搭載了一個 Model Context Protocol（MCP）伺服器，因此不需要安裝或執行任何東西。你只要把伺服器位址與金鑰交給你的工具，它就能看到該金鑰所屬角色允許的範圍，不多也不少——而且在你加入寫入權限之前，只能看到其中可讀的部分（詳見下文）。
 
-各工具個別的設定步驟都在 [MCP 頁面](https://engineer.imbrace.co/zh-tw/mcp/overview/)上。請直接照那裡的步驟做，而不要用複製下來的版本，因為位址與旗標由該網站決定，隨時可能變動。如果你比較想執行本機伺服器，[CLI](https://engineer.imbrace.co/zh-tw/cli/overview/)也做得到。
+各工具個別的設定步驟都在 [MCP 頁面](https://engineer.imbrace.co/zh-tw/mcp/developers/)上。請直接照那裡的步驟做，而不要用複製下來的版本，因為位址與旗標由該網站決定，隨時可能變動。如果你比較想執行本機伺服器，[CLI](https://engineer.imbrace.co/zh-tw/cli/overview/)也做得到。
 
 這個連線涵蓋的範圍：
 

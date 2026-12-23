@@ -46,7 +46,7 @@ the items and the rule for your own before you show this to anyone.
 - An AI coding tool connected to that organisation over MCP, so it can see your boards and
   workflows directly instead of guessing. This page names no tool; any coding assistant
   that can hold an MCP connection and read a text file works. The [MCP
-  guide](https://engineer.imbrace.co/mcp/overview/) has the exact connection steps for
+  guide](https://engineer.imbrace.co/mcp/developers/) has the exact connection steps for
   your tool - do that first, before Step 1 below. If MCP is not enabled on your installation,
   [Set up your coding tool](set-up-your-coding-tool.md) shows the SDK route.
 - If your tool prefers to write real SDK code rather than call the platform directly, install

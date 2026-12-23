@@ -5,7 +5,7 @@ description: Các plugin chính thức của iMBrace cho AI agent — iMBrace, �
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-**iMBrace Agent Toolkit** là bộ plugin chính thức của iMBrace cho AI agent. Mỗi plugin kết nối agent của bạn với [MCP server của iMBrace](/mcp/overview/) được host sẵn trên iMBrace Cloud, nơi bạn đăng nhập bằng chính tài khoản iMBrace của mình, và thêm các skill hướng dẫn agent cách dùng server đó.
+**iMBrace Agent Toolkit** là bộ plugin chính thức của iMBrace cho AI agent. Mỗi plugin kết nối agent của bạn với [MCP server của iMBrace](/mcp/developers/) được host sẵn trên iMBrace Cloud, nơi bạn đăng nhập bằng chính tài khoản iMBrace của mình, và thêm các skill hướng dẫn agent cách dùng server đó.
 
 Mã nguồn và báo lỗi: [github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit) (MIT).
 
@@ -248,7 +248,7 @@ TRAE báo server cần đăng nhập: đăng nhập iMBrace trên trình duyệt
 
 Dùng [plugin iMBrace](#install-the-imbrace-plugin) từ Claude directory. Với gateway khác iMBrace Cloud, thêm [custom connector](#custom-connector).
 
-Với API key (chỉ Claude Desktop), bắc cầu qua `mcp-remote` trong `claude_desktop_config.json`, như trên trang [MCP Server](/mcp/overview/).
+Với API key (chỉ Claude Desktop), bắc cầu qua `mcp-remote` trong `claude_desktop_config.json`, như trên trang [MCP Server](/mcp/developers/).
 
 </TabItem>
 <TabItem label="Client chỉ hỗ trợ stdio">
@@ -310,7 +310,7 @@ Sau đó `/mcp` → từng server → **Authenticate**. Mỗi môi trường có
 iMBrace Cloud và sandbox có đăng nhập OAuth. Gateway on-premise có thể chưa có; khi đó, thêm `--header "Authorization: Bearer $IMBRACE_ONPREM_API_KEY"` vào lệnh và dùng [API key](#api-key-instead). Để kiểm tra một gateway: `GET <gateway>/.well-known/oauth-protected-resource/mcp` trả về JSON khi OAuth đã bật và 404 khi chưa.
 </Aside>
 
-Thêm `?services=` hoặc `?tags=` vào URL sẽ thu hẹp các tool được liệt kê và gọi được (xem [MCP Server](/mcp/overview/#read-only-by-default)); đó là bộ lọc, không phải kiểm soát truy cập.
+Thêm `?services=` hoặc `?tags=` vào URL sẽ thu hẹp các tool được liệt kê và gọi được (xem [MCP Server](/mcp/developers/#read-only-by-default)); đó là bộ lọc, không phải kiểm soát truy cập.
 
 ## Xử lý sự cố
 

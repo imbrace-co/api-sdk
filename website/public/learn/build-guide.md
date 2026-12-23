@@ -40,7 +40,7 @@ The guide is method only: how to design and build well. It never copies SDK, CLI
 facts, because a copied fact goes stale. Instead it tells your tool to fetch
 [https://engineer.imbrace.co/llms.txt](https://engineer.imbrace.co/llms.txt) live and read
 the page it points to. Connect your tool to a test organisation the same way: see the
-[MCP page](https://engineer.imbrace.co/mcp/overview/).
+[MCP page](https://engineer.imbrace.co/mcp/developers/).
 
 ## Downloads
 

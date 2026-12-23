@@ -214,7 +214,7 @@ available generally. Edition and pricing questions go to your iMBrace contact.
 | What you can do | Where to see it |
 |---|---|
 | Build against iMBrace with an official SDK in TypeScript or Python | https://engineer.imbrace.co/sdk/installation |
-| Connect an AI coding tool to a live organisation over one URL and one key - read-only until you turn on write access, one permission at a time | https://engineer.imbrace.co/mcp/overview |
+| Connect an AI coding tool to a live organisation over one URL and one key - read-only until you turn on write access, one permission at a time | https://engineer.imbrace.co/mcp/developers |
 | Hand your coding tool the platform's own map of itself, so it writes correct code on the first try instead of guessing a method name | https://engineer.imbrace.co/llms.txt |
 | Manage boards, agents, workflows, and document-extraction jobs from the terminal | https://engineer.imbrace.co/cli/overview |
 
@@ -335,7 +335,7 @@ ConnectIQ connects the platform outward, two ways. Its Channels tab lists where 
 actually reaches an agent - a Web Widget (Active, Allow Files Upload), plus rows to add LINE,
 Facebook, Instagram, WeChat and WhatsApp. Its MCP tab is the address and key an AI coding tool
 connects with to see and build on an organisation directly - the full guide is at
-[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/mcp/overview/). Show Channels
+[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/mcp/developers/). Show Channels
 first, the apps a customer's own customers already use, and keep MCP for a technical audience.
 
 Screen: ConnectIQ Channels tab listing the Web Widget and messaging channels
@@ -679,7 +679,7 @@ install or run. You give your tool the server's address and your key, and it the
 what that key's role allows and no more - and, until you add write access, only the reading
 side of it (see below).
 
-The per-tool steps are on the [MCP page](https://engineer.imbrace.co/mcp/overview/). Follow
+The per-tool steps are on the [MCP page](https://engineer.imbrace.co/mcp/developers/). Follow
 them there rather than from a copy, because the address and the flags are the site's to
 change. If you would rather run a local server, the [CLI](https://engineer.imbrace.co/cli/overview/)
 can do that too.
@@ -776,7 +776,7 @@ the items and the rule for your own before you show this to anyone.
 - An AI coding tool connected to that organisation over MCP, so it can see your boards and
   workflows directly instead of guessing. This page names no tool; any coding assistant
   that can hold an MCP connection and read a text file works. The [MCP
-  guide](https://engineer.imbrace.co/mcp/overview/) has the exact connection steps for
+  guide](https://engineer.imbrace.co/mcp/developers/) has the exact connection steps for
   your tool - do that first, before Step 1 below. If MCP is not enabled on your installation,
   [Set up your coding tool](/learn/build-it/set-up-your-coding-tool.md) shows the SDK route.
 - If your tool prefers to write real SDK code rather than call the platform directly, install
@@ -1672,14 +1672,14 @@ writing a line of anything.
 
 In the sidebar this lives under **Actions > ConnectIQ**, on the **MCP** tab, and it opens
 the very guide you would read directly at
-[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/mcp/overview/).
+[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/mcp/developers/).
 [Set up your coding tool](/learn/build-it/set-up-your-coding-tool.md) walks through connecting a coding tool to a test
 organisation this way, step by step.
 
 Screen: ConnectIQ MCP tab opening the MCP connection guide
 *ConnectIQ MCP tab opening the MCP connection guide*
 
-Do it in code: [MCP Server guide](https://engineer.imbrace.co/mcp/overview/).
+Do it in code: [MCP Server guide](https://engineer.imbrace.co/mcp/developers/).
 
 ### Installing a module
 
@@ -1766,7 +1766,7 @@ The guide is method only: how to design and build well. It never copies SDK, CLI
 facts, because a copied fact goes stale. Instead it tells your tool to fetch
 [https://engineer.imbrace.co/llms.txt](https://engineer.imbrace.co/llms.txt) live and read
 the page it points to. Connect your tool to a test organisation the same way: see the
-[MCP page](https://engineer.imbrace.co/mcp/overview/).
+[MCP page](https://engineer.imbrace.co/mcp/developers/).
 
 ## Downloads
 

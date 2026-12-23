@@ -77,6 +77,6 @@ verified_on: '2026-09-30'
 | 你可以做什么 | 在哪里查看 |
 |---|---|
 | 使用官方的 TypeScript 或 Python SDK 针对 iMBrace 进行开发 | https://engineer.imbrace.co/zh-cn/sdk/installation |
-| 用一个 URL 和一个密钥，把 AI 编程工具连接到一个正式运行的组织——在你逐项开启写入权限之前，始终是只读的 | https://engineer.imbrace.co/zh-cn/mcp/overview |
+| 用一个 URL 和一个密钥，把 AI 编程工具连接到一个正式运行的组织——在你逐项开启写入权限之前，始终是只读的 | https://engineer.imbrace.co/zh-cn/mcp/developers |
 | 把平台自身的结构地图交给你的编程工具，让它第一次就能写出正确的代码，而不是去猜方法名 | https://engineer.imbrace.co/llms.txt |
 | 从终端管理数据表、智能体、工作流程和文档提取任务 | https://engineer.imbrace.co/zh-cn/cli/overview |

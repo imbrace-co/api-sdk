@@ -67,7 +67,7 @@ AI智能助手是建立與設定代理人的地方。它會先打開三個分頁
 
 ## 連接模組（ConnectIQ）
 
-連接模組以兩種方式把平台向外連接。它的「渠道設定」（Channels）分頁列出一個人實際聯繫到代理人的管道——一個網頁小工具（Web Widget）（使用中、允許上傳檔案），還有可以新增 LINE、Facebook、Instagram、WeChat 與 WhatsApp 的項目。它的 MCP 分頁，則是 AI 程式設計工具用來直接連接、查看並在一個組織上建置所需要的位址與金鑰——完整指南在 [engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/zh-tw/mcp/overview/)。先展示頻道設定，也就是客戶自己的客戶已經在用的應用程式，再把 MCP 留給技術背景的聽眾。
+連接模組以兩種方式把平台向外連接。它的「渠道設定」（Channels）分頁列出一個人實際聯繫到代理人的管道——一個網頁小工具（Web Widget）（使用中、允許上傳檔案），還有可以新增 LINE、Facebook、Instagram、WeChat 與 WhatsApp 的項目。它的 MCP 分頁，則是 AI 程式設計工具用來直接連接、查看並在一個組織上建置所需要的位址與金鑰——完整指南在 [engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/zh-tw/mcp/developers/)。先展示頻道設定，也就是客戶自己的客戶已經在用的應用程式，再把 MCP 留給技術背景的聽眾。
 
 ![連接模組的渠道設定分頁，列出網頁小工具與各通訊頻道](../../../../../assets/learn/zh-tw/platform-tour/actions-connectiq.jpg)
 <span class="imb-legend">1 「行動模組」（Actions）>「連接模組」（ConnectIQ）。2 「網頁小工具」通訊頻道。</span>
