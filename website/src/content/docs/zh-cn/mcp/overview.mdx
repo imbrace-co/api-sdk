@@ -127,14 +127,9 @@ npx -y mcp-remote "https://app-gateway.sandbox.imbrace.co/mcp" \
 
 ### 在 iMBrace 上构建应用（vibe code）
 
-在 iMBrace 上构建并托管应用（访问地址为 `<dashboard host>/<org>/<app>/`）不是一个 MCP 工具：它通过 [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) CLI 完成。服务器的说明会告诉你的代理这一点，并给出适用于所有 CLI 版本的规则：用 `imbrace-vibe-code --version` 检查 CLI，只有在你同意后才安装 npm 包；以已安装 CLI 的 `--help` 和随软件包附带的指南作为命令的权威说明；通过 `imbrace-vibe-code login` 打印的浏览器链接登录（绝不使用 API Key 或密码）；绝不替你决定部署到哪个 iMBrace，也绝不替你在控制台中批准任何操作。直接说出你想要的即可，例如*“给我的水疗店做一个预约页面，并托管在 iMBrace 上”*。
+直接说出你想要的即可，例如*“给我的水疗店做一个预约页面，并部署到 iMBrace”*。助手会编写源文件，并通过 `deployVibeApp` 工具发送；iMBrace 负责构建应用，并在 `<dashboard host>/<org>/<app>/` 提供访问。你的电脑上无需安装任何东西。该地址是公开的：任何拥有链接的人都能打开应用。`getVibeApp`、`getVibeAppLogs` 和 `deleteVibeApp` 用于查看状态、查看日志和删除应用。部署功能在 iMBrace Cloud 上提供，并需要写入权限。
 
-如果想明确地开始，使用服务器的 **`vibe-code`** 提示（可选参数：`idea`，应用要做什么）：
-
-- **Claude Code：** 输入 `/` 并选择 `vibe-code`。它显示为 `/mcp__<server name>__vibe-code`，例如 `/mcp__imbrace__vibe-code`。
-- **其他支持提示的 MCP 客户端** 会在该服务器的提示列表中列出它。
-
-使用 [Agent Toolkit](/mcp/agent-toolkit/) 的 **iMBrace Developer** 插件时，其 `imbrace-vibe-code` 技能也能做到同样的事。Vibe code 需要运行 CLI 并从终端部署，所以请使用编程代理（Claude Code、Cursor、Codex）；没有终端时（claude.ai、Claude Desktop），代理会说明这一点，而不会自行拼凑步骤。
+对于保存在自己电脑上的较大项目，开发者可以使用 [Vibe coding](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) 中介绍的 CLI。
 
 ### 默认只读
 

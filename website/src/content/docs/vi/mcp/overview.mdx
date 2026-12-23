@@ -127,14 +127,9 @@ Hỏi agent của bạn, ví dụ *"Liệt kê các board Imbrace của tôi"* h
 
 ### Xây app trên iMBrace (vibe code)
 
-Xây dựng và host một app trên iMBrace (phục vụ tại `<dashboard host>/<org>/<app>/`) không phải là một tool MCP: việc này chạy qua CLI [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace). Hướng dẫn của server cho agent biết điều đó, và đưa cho nó các quy tắc đúng với mọi phiên bản CLI: kiểm tra CLI bằng `imbrace-vibe-code --version` và chỉ cài gói npm khi bạn đồng ý; coi `--help` của CLI đã cài và hướng dẫn đi kèm trong gói của nó là nguồn chuẩn về lệnh; đăng nhập qua đường link trình duyệt mà `imbrace-vibe-code login` in ra (không bao giờ dùng API key hay mật khẩu); không bao giờ tự chọn iMBrace nào để deploy, hay tự phê duyệt bất cứ điều gì trên dashboard thay bạn. Chỉ cần nói điều bạn muốn, ví dụ *"Làm trang đặt lịch cho tiệm spa của tôi và chạy nó trên iMBrace"*.
+Chỉ cần nói điều bạn muốn, ví dụ *"Làm trang đặt lịch cho tiệm spa của tôi và deploy lên iMBrace"*. Trợ lý viết các file mã nguồn rồi gửi qua tool `deployVibeApp`; iMBrace build app và phục vụ tại `<dashboard host>/<org>/<app>/`. Máy của bạn không phải cài gì. Địa chỉ này là công khai: ai có link cũng mở được app. `getVibeApp`, `getVibeAppLogs` và `deleteVibeApp` dùng để kiểm tra, xem log và xoá app. Tính năng deploy có trên iMBrace Cloud và cần quyền ghi.
 
-Muốn bắt đầu một cách tường minh, dùng prompt **`vibe-code`** của server (tham số tuỳ chọn: `idea`, app cần làm gì):
-
-- **Claude Code:** gõ `/` rồi chọn `vibe-code`. Lệnh hiện dạng `/mcp__<tên server>__vibe-code`, ví dụ `/mcp__imbrace__vibe-code`.
-- **Các MCP client khác** có hỗ trợ prompt sẽ liệt kê nó trong danh sách prompt của server.
-
-Với plugin **iMBrace Developer** của [Agent Toolkit](/mcp/agent-toolkit/), skill `imbrace-vibe-code` làm điều tương tự. Vibe code chạy một CLI và deploy từ terminal, nên hãy dùng coding agent (Claude Code, Cursor, Codex); khi không có terminal (claude.ai, Claude Desktop), agent sẽ nói rõ điều đó thay vì tự ứng biến các bước.
+Với dự án lớn hơn nằm trên máy của bạn, lập trình viên có thể dùng CLI mô tả ở [Vibe coding](/guides/vibe-coding/#build-and-host-an-app-on-imbrace).
 
 ### Mặc định chỉ đọc
 

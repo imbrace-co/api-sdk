@@ -1,0 +1,65 @@
+---
+title: iMBrace connector
+description: Connect Claude, ChatGPT or another assistant to your iMBrace Cloud organization. Sign in with your browser, choose the access, and start asking.
+---
+
+The iMBrace connector lets an AI assistant work with your organization on iMBrace Cloud: data boards, contacts, conversations, workflows, AI agents and vibe-code apps. It is a remote MCP server. You install nothing, and you need no API key.
+
+```
+https://cloud.imbrace.co/api/mcp
+```
+
+### Before you start
+
+You need an iMBrace account on [cloud.imbrace.co](https://cloud.imbrace.co), in an organization whose plan includes MCP access.
+
+### Connect
+
+1. In your assistant, add a custom connector (in Claude: **Settings → Connectors → Add custom connector**) and paste the address above.
+2. Sign in with your iMBrace account in the browser window that opens. The sign-in page is on `auth.imbrace.co`, iMBrace's own sign-in service.
+3. Pick the organization, and choose what the assistant may do.
+
+| Access | What the assistant can do |
+|---|---|
+| Read | Look things up. It changes nothing |
+| Write | Also create and update data, reply to customers, turn workflows on or off, and deploy apps |
+| Delete | Also delete data permanently |
+
+The connector always works with your own iMBrace permissions, in the one organization you picked.
+
+### What you can do
+
+| Area | Examples |
+|---|---|
+| Data boards | List boards and fields; search, read, add and update records |
+| Document models (DocIQ) | Read and manage document schemas and categories |
+| Contacts and conversations | Find contacts, read conversation history, reply, assign |
+| Channels | List and manage the messaging channels you have connected |
+| Workflows (FlowOps) | List workflows and their runs, create and edit drafts, publish, turn on or off |
+| AI agents (AgentIQ) | List, create, update and delete agents. The connector does not run an agent |
+| CommsIQ | See which emails, chats and meetings were processed, and what was found in them |
+| Vibe Coding | Deploy a small web app, update it, read its logs, delete it |
+
+Try asking:
+
+- *"List my iMBrace boards."*
+- *"Show the five most recently updated contacts."*
+- *"Which workflows are on, and which runs failed today?"*
+- *"Build a simple booking page and deploy it to iMBrace."*
+
+### When something leaves iMBrace
+
+Most tools only read or change data inside your organization. These reach other people, and only when you ask for them:
+
+- **Replying in a conversation** sends your message to that customer, on the channel they wrote from.
+- **Commenting on or updating a ClickUp task** changes it in the ClickUp account your organization connected.
+- **Turning on a workflow** lets it run the steps it contains.
+- **Deploying an app** puts it at a public address. Anyone with the link can open it, so do not put passwords, keys or private data in it. An app can have up to 200 files and 2 MB.
+
+### Disconnect
+
+Remove the connector in your assistant's settings at any time.
+
+### Privacy and support
+
+Read the [privacy policy](https://www.imbrace.co/privacy-policy/). For help, open an issue on [GitHub](https://github.com/imbrace-co/imbrace-agent-toolkit/issues); do not include private data, because issues are public.

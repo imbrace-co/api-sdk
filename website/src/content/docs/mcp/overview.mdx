@@ -127,14 +127,9 @@ Ask your agent something like *"List my Imbrace boards"* or *"Show my latest con
 
 ### Build an app on iMBrace (vibe code)
 
-Building and hosting an app on iMBrace (served at `<dashboard host>/<org>/<app>/`) is not an MCP tool: it runs through the [`imbrace-vibe-code`](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) CLI. The server's instructions tell your agent so, and give it the rules that hold for every CLI version: check the CLI with `imbrace-vibe-code --version` and install the npm package only if you agree; treat the installed CLI's `--help` and the guide that ships inside its package as the authority on commands; sign in through the browser link that `imbrace-vibe-code login` prints (never an API key or password); never choose which iMBrace to deploy to, or approve anything in the dashboard, on your behalf. Just say what you want, for example *"Build a booking page for my spa and host it on iMBrace"*.
+Say what you want, for example *"Build a booking page for my spa and deploy it to iMBrace"*. The assistant writes the source files and sends them with the `deployVibeApp` tool; iMBrace builds the app and serves it at `<dashboard host>/<org>/<app>/`. Nothing is installed on your machine. The address is public: anyone with the link can open the app. `getVibeApp`, `getVibeAppLogs` and `deleteVibeApp` check, debug and remove it. Deploying is available on iMBrace Cloud and needs write access.
 
-To start it explicitly, use the server's **`vibe-code`** prompt (optional argument: `idea`, what the app should do):
-
-- **Claude Code:** type `/` and pick `vibe-code`. It is listed as `/mcp__<server name>__vibe-code`, e.g. `/mcp__imbrace__vibe-code`.
-- **Other MCP clients** that support prompts list it among the server's prompts.
-
-With the **iMBrace Developer** plugin of the [Agent Toolkit](/mcp/agent-toolkit/), its `imbrace-vibe-code` skill does the same. Vibe code runs a CLI and deploys from a terminal, so use a coding agent (Claude Code, Cursor, Codex); without a terminal (claude.ai, Claude Desktop) the agent says so instead of improvising the steps.
+For a larger project kept on your own machine, developers can use the CLI described in [Vibe coding](/guides/vibe-coding/#build-and-host-an-app-on-imbrace).
 
 ### Read-only by default
 
