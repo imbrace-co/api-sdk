@@ -5,7 +5,7 @@ description: iMBrace 官方的 AI agent 外掛 — iMBrace 外掛讓你在 Claud
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-**iMBrace Agent Toolkit** 是 iMBrace 官方的 AI agent 外掛組合。每個外掛都會將你的 agent 連接到 iMBrace Cloud 上託管的 [iMBrace MCP 伺服器](/mcp/overview/)（以你自己的 iMBrace 帳號登入），並附帶教 agent 如何使用它的技能。
+**iMBrace Agent Toolkit** 是 iMBrace 官方的 AI agent 外掛組合。每個外掛都會將你的 agent 連接到 iMBrace Cloud 上託管的 [iMBrace MCP 伺服器](/mcp/developers/)（以你自己的 iMBrace 帳號登入），並附帶教 agent 如何使用它的技能。
 
 原始碼與問題回報：[github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit)（MIT）。
 
@@ -248,7 +248,7 @@ TRAE 會提示該伺服器需要登入：在瀏覽器中登入 iMBrace，選擇�
 
 使用 Claude 外掛目錄中的 [iMBrace 外掛](#install-the-imbrace-plugin)。對於 iMBrace Cloud 以外的閘道，請新增[自訂連接器](#custom-connector)。
 
-使用 API key 時（僅限 Claude Desktop），請在 `claude_desktop_config.json` 中透過 `mcp-remote` 橋接，詳見 [MCP 伺服器](/mcp/overview/)。
+使用 API key 時（僅限 Claude Desktop），請在 `claude_desktop_config.json` 中透過 `mcp-remote` 橋接，詳見 [MCP 伺服器](/mcp/developers/)。
 
 </TabItem>
 <TabItem label="僅支援 stdio 的用戶端">
@@ -310,7 +310,7 @@ claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
 iMBrace Cloud 與 sandbox 支援 OAuth 登入。地端閘道可能尚未支援；此時請在指令中加上 `--header "Authorization: Bearer $IMBRACE_ONPREM_API_KEY"`，並使用 [API key](#api-key-instead)。檢查閘道的方法：啟用 OAuth 時，`GET <gateway>/.well-known/oauth-protected-resource/mcp` 回傳 JSON，未啟用時回傳 404。
 </Aside>
 
-在 URL 加上 `?services=` 或 `?tags=` 可縮小列出與可呼叫的工具範圍（參閱 [MCP 伺服器](/mcp/overview/#read-only-by-default)）；這只是篩選，不是存取控制。
+在 URL 加上 `?services=` 或 `?tags=` 可縮小列出與可呼叫的工具範圍（參閱 [MCP 伺服器](/mcp/developers/#read-only-by-default)）；這只是篩選，不是存取控制。
 
 ## 疑難排解
 

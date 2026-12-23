@@ -384,9 +384,9 @@ export default defineConfig({
               link: '/mcp/overview/',
             },
             {
-              label: 'iMBrace connector',
-              translations: { vi: 'Connector iMBrace', 'zh-CN': 'iMBrace 连接器', 'zh-TW': 'iMBrace 連接器' },
-              link: '/mcp/cloud-connector/',
+              label: 'Developer tools',
+              translations: { vi: 'Công cụ lập trình', 'zh-CN': '开发工具', 'zh-TW': '開發工具' },
+              link: '/mcp/developers/',
             },
             {
               label: 'Agent Toolkit',

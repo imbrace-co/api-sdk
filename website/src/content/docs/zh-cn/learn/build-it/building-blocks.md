@@ -87,12 +87,12 @@ iMBrace 上的每一个用例，不论外观差异有多大，都是用同样的
 
 MCP 连接让 AI 编程工具能够直接查看并更改一个组织，而不是靠别人转述来了解它。它是用来构建的：把编程工具指向它，给出一个地址和一个密钥，它就能在写下任何一行代码之前，列出已经存在哪些数据表和工作流程。
 
-在侧边栏中，它位于“行动模块”下的“连接模块”，在<strong>MCP</strong>标签页，点开后就是你原本会直接去读的那份指南：[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/zh-cn/mcp/overview/)。[设置你的编程工具](/learn/build-it/set-up-your-coding-tool/) 一步步演示了如何用这种方式把编程工具连接到测试组织。
+在侧边栏中，它位于“行动模块”下的“连接模块”，在<strong>MCP</strong>标签页，点开后就是你原本会直接去读的那份指南：[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/zh-cn/mcp/developers/)。[设置你的编程工具](/learn/build-it/set-up-your-coding-tool/) 一步步演示了如何用这种方式把编程工具连接到测试组织。
 
 ![连接模块的MCP标签页，打开MCP连接指南](../../../../../assets/learn/zh-cn/building-blocks/mcp.jpg)
 <span class="imb-legend">连接模块的MCP标签页，打开MCP连接指南</span>
 
-用代码实现：[MCP 服务器指南](https://engineer.imbrace.co/zh-cn/mcp/overview/)。
+用代码实现：[MCP 服务器指南](https://engineer.imbrace.co/zh-cn/mcp/developers/)。
 
 ### 安装模块
 

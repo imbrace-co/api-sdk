@@ -1,165 +1,68 @@
 ---
-title: MCP Server
-description: 讓 AI agent 存取 Imbrace API — 一個 URL、一個 API key，無需安裝。
+title: iMBrace 連接器
+description: 將 Claude、ChatGPT 或其他助理連接到你在 iMBrace Cloud 上的組織。用瀏覽器登入，選擇權限，即可開始提問。
 ---
 
-import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+iMBrace 連接器讓 AI 助理處理你在 iMBrace Cloud 上的組織：資料看板、聯絡人、對話、工作流程、AI agent 和 vibe code 應用程式。它是一個遠端 MCP 伺服器，無需安裝任何東西，也不需要 API key。
 
-把你的 AI 工具 — Claude Code、Cursor、Codex、Claude Desktop 等 — 連接到 Imbrace，它就能直接操作你的 Imbrace 資料：列出 CRM 看板、讀取對話、查看工作流程執行等。
-
-<Aside type="tip">
-想用外掛？[Agent Toolkit](/mcp/agent-toolkit/) 會為你新增此伺服器，並支援 OAuth 登入：**iMBrace** 外掛（已上架 Claude 外掛目錄，適用於 claude.ai、Claude Desktop、Cowork 與 Claude Code）用來處理你的資料；**iMBrace Developer**（Claude Code）還會教 agent 使用 SDK、CLI 與 vibe code。對於其他已啟用 OAuth 的閘道（例如 sandbox），可在 claude.ai 中新增[自訂連接器](/mcp/agent-toolkit/#custom-connector)，無需 API key。
-</Aside>
-
-你只需要兩樣東西：
-
-- **一個 URL** — Imbrace 閘道在 `/mcp` 託管了一個 [Model Context Protocol](https://modelcontextprotocol.io) 伺服器，無需安裝或自行執行任何東西。
-- **一個 API key** — 作為 Bearer token 送出。Agent 只能看到該 key 所屬組織允許的內容，不會更多。
-
-支援 MCP OAuth 的用戶端在提供 OAuth 登入的閘道上（目前為正式環境和 sandbox）可以不用 key：改為在瀏覽器中登入，並選擇組織與存取權限。請參閱 [Agent Toolkit → 連接 MCP 伺服器](/mcp/agent-toolkit/#connect-the-mcp-server)。本頁使用 API key，它在每個閘道上都能使用，包括地端部署。
-
-### 第 1 步 — 取得 API key
-
-在 Imbrace Dashboard 的 **GovernCore → Generate External Token** 產生外部 token（請參閱[取得 API Key](/guides/api-key/)），形如 `api_...`，且只能在核發它的環境中使用。
-
-### 第 2 步 — 連接你的工具
-
-在下方選擇你的工具並貼上設定。範例使用 **sandbox** 閘道 — 請替換為你所在環境的閘道主機名稱。
-
-<Tabs>
-<TabItem label="Claude Code">
-
-一條指令：
-
-```bash
-claude mcp add --transport http imbrace "https://app-gateway.sandbox.imbrace.co/mcp" \
-  --header "Authorization: Bearer api_xxx..."
+```
+https://cloud.imbrace.co/api/mcp
 ```
 
-</TabItem>
-<TabItem label="Cursor">
+### 開始之前
 
-加入專案中的 `.cursor/mcp.json` — 或 `~/.cursor/mcp.json` 以全域啟用：
+你需要一個 [cloud.imbrace.co](https://cloud.imbrace.co) 上的 iMBrace 帳號，且所屬組織的方案包含 MCP 存取。
 
-```json
-{
-  "mcpServers": {
-    "imbrace": {
-      "url": "https://app-gateway.sandbox.imbrace.co/mcp",
-      "headers": { "Authorization": "Bearer api_xxx..." }
-    }
-  }
-}
-```
+### 連接
 
-</TabItem>
-<TabItem label="Codex CLI">
+1. 在你的助理中新增自訂連接器（在 Claude 中：**Settings → Connectors → Add custom connector**），並貼上上面的網址。
+2. 在開啟的瀏覽器視窗中登入你的 iMBrace 帳號。登入頁面位於 `auth.imbrace.co`，這是 iMBrace 自己的登入服務。
+3. 選擇組織，並選擇助理可以做什麼。
 
-加入 `~/.codex/config.toml`（支援 HTTP MCP 的新版 Codex），並把 key 放在 `IMBRACE_API_KEY` 環境變數中：
+### 權限
 
-```toml
-[mcp_servers.imbrace]
-url = "https://app-gateway.sandbox.imbrace.co/mcp"
-bearer_token_env_var = "IMBRACE_API_KEY"
-```
-
-舊版 Codex 不支援 HTTP 時，透過 `mcp-remote` 橋接：
-
-```toml
-[mcp_servers.imbrace]
-command = "npx"
-args = ["-y", "mcp-remote", "https://app-gateway.sandbox.imbrace.co/mcp", "--header", "Authorization: Bearer api_xxx..."]
-```
-
-</TabItem>
-<TabItem label="Claude Desktop">
-
-對於已啟用 OAuth 的閘道（正式環境、sandbox），無需 key 或設定檔：改為新增[自訂連接器](/mcp/agent-toolkit/#custom-connector)。使用 API key 時：
-
-Claude Desktop 只會啟動本機伺服器，因此用 `mcp-remote` 橋接 URL。在 **Settings → Developer → Edit Config** 中，加入 `claude_desktop_config.json`：
-
-```json
-{
-  "mcpServers": {
-    "imbrace": {
-      "command": "npx",
-      "args": [
-        "-y", "mcp-remote",
-        "https://app-gateway.sandbox.imbrace.co/mcp",
-        "--header", "Authorization: Bearer api_xxx..."
-      ]
-    }
-  }
-}
-```
-
-</TabItem>
-<TabItem label="其他用戶端">
-
-任何接受 URL 加標頭的 MCP 用戶端都使用標準形式：
-
-```json
-{
-  "mcpServers": {
-    "imbrace": {
-      "url": "https://app-gateway.sandbox.imbrace.co/mcp",
-      "headers": { "Authorization": "Bearer api_xxx..." }
-    }
-  }
-}
-```
-
-如果用戶端只支援本機（stdio）伺服器，用以下方式橋接：
-
-```bash
-npx -y mcp-remote "https://app-gateway.sandbox.imbrace.co/mcp" \
-  --header "Authorization: Bearer api_xxx..."
-```
-
-</TabItem>
-</Tabs>
-
-### 第 3 步 — 試試看
-
-問你的 agent，例如*「列出我的 Imbrace 看板」*或*「看看最新的對話」*。它應該會選用 `listBoards`、`listConversations`、`listFlows` 等工具。
-
-<a id="vibe-code"></a>
-
-### 在 iMBrace 上打造應用程式（vibe code）
-
-直接說出你想要的，例如*「幫我的 SPA 店做一個預約頁面，並部署到 iMBrace」*。助理會撰寫原始檔，並透過 `deployVibeApp` 工具送出；iMBrace 負責建置應用程式，並在 `<dashboard host>/<org>/<app>/` 提供服務。你的電腦不需要安裝任何東西。這個網址是公開的：任何擁有連結的人都能開啟應用程式。`getVibeApp`、`getVibeAppLogs` 和 `deleteVibeApp` 用來查看狀態、查看記錄和刪除應用程式。部署功能於 iMBrace Cloud 提供，並需要寫入權限。
-
-若是存放在自己電腦上的較大型專案，開發者可以使用 [Vibe coding](/guides/vibe-coding/#build-and-host-an-app-on-imbrace) 介紹的 CLI。
-
-### 預設唯讀
-
-預設情況下 agent **只能看、不能改** — 只提供讀取工具。要開放更多權限，在所設定的 URL 上加查詢參數：
-
-| 加到 URL | 效果 |
+| 權限 | 助理可以做什麼 |
 |---|---|
-| `?allowWrite=1` | Agent 還可以建立和修改資料 |
-| `?allowDestructive=1` | Agent 還可以刪除資料（包含寫入權限） |
-| `?services=dataBoard,workflow` | 縮小範圍：僅這些服務 |
-| `?tags=boards,records` | 縮小範圍：僅這些主題 |
+| 讀取 | 查詢記錄、聯絡人、對話、團隊、AI agent、工作流程、檔案和應用程式。不會更改任何內容 |
+| 寫入 | 還可以建立和更新上述內容、在對話中回覆客戶、編輯工作流程並將其開啟或關閉、新增團隊和對話成員，以及部署應用程式。CommsIQ 也需要此權限 |
+| 刪除 | 還可以永久刪除資料、移除成員、一次更改多筆記錄，以及發布工作流程（會取代目前運作的版本） |
 
-範例 — 僅資料看板，帶寫入權限：
+連接器使用你自己的 iMBrace 權限，而且只在你選擇的那個組織中運作。
 
-```
-https://app-gateway.sandbox.imbrace.co/mcp?services=dataBoard&allowWrite=1
-```
+### 你可以做什麼
 
-服務：`dataBoard`、`channel`、`platform`、`marketplace`、`workflow`、`aiAgent`。Agent 呼叫未啟用的工具會收到明確錯誤 — 不會靜默失敗。`?services=` 和 `?tags=` 只會縮小清單範圍，並不是存取控制。使用 OAuth 登入時，寫入與刪除權限來自你在同意畫面上授予的存取權，`?allowWrite` / `?allowDestructive` 會被忽略。
+| 領域 | 範例 |
+|---|---|
+| 資料看板 | 列出看板和欄位；搜尋、讀取、新增和更新記錄 |
+| 文件模型（DocIQ） | 查看和管理文件結構與分類 |
+| 聯絡人和對話 | 尋找聯絡人、閱讀對話記錄、回覆、指派 |
+| 頻道 | 列出和管理你已連接的訊息頻道 |
+| 工作流程（FlowOps） | 列出工作流程及其執行記錄、建立和編輯草稿、發布、開啟或關閉 |
+| AI agent（AgentIQ） | 列出、建立、更新和刪除 agent。連接器不會執行 agent |
+| CommsIQ | 查看已處理的郵件、聊天和會議，以及從中發現的內容 |
+| Vibe Coding | 部署小型網頁應用程式、更新、查看記錄、刪除 |
 
-回傳結果會保持在 Agent 可讀的長度：`listFlows` 與 `listPieces` 回傳每一項的摘要（完整定義見 `getFlow` / `getPiece`）；一次回傳不下的長清單只包含前面的項目，並附上 `_truncated: { returned, total }` — 請用工具的篩選或分頁參數縮小範圍。
+試著這樣提問：
 
-### 運作原理
+- *「列出我的 iMBrace 看板。」*
+- *「顯示最近更新的五位聯絡人。」*
+- *「哪些工作流程是開啟的？今天哪些執行失敗了？」*
+- *「做一個簡單的預約頁面，並部署到 iMBrace。」*
 
-每次工具呼叫都會帶著**你的** token 經閘道的正常 API 路由重放，因此組織範圍、權限與 license 檢查與你親自呼叫 API 完全一致。工具即精選的 `agent-tools` 操作集，與 SDK 的 [`client.api`](/sdk/overview/#the-full-api-surface--clientapi-typescript) 介面同源。端點是基於 HTTP `POST` 的無狀態 JSON-RPC — 無需管理工作階段。
+### 哪些內容會離開 iMBrace
 
-### 不用 MCP？統一 OpenAPI
+大多數工具只讀取或更改你組織內的資料。以下操作的影響更大：
 
-使用 OpenAPI 工具規格而非 MCP 的平台（如 Open WebUI）可以指向 `GET /agent-tools/openapi.json`（同樣的 `Authorization` 標頭）：所有服務的 agent-tools 合併為**一份** spec，支援同樣的 `?services=` / `?tags=` 篩選 — 一個工具伺服器，而不是每個服務各一個。把基礎 URL 與操作路徑直接拼接的執行器（請求成 `/agent-tools/<op-path>`）也能相容：閘道會去掉前綴並帶你的憑證重放請求。
+- **在對話中回覆**：你的訊息會透過客戶使用的頻道傳送給該客戶。
+- **已開啟的工作流程**：觸發條件發生時會自動執行，並可能把資料傳送到其步驟中設定的外部服務。
+- **部署應用程式**：應用程式會放在公開網址上。任何擁有連結的人都能開啟，因此請勿放入密碼、金鑰或私人資料。每個應用程式最多 200 個檔案、2 MB。
 
-### 本機替代方案 — CLI
+### 中斷連接
 
-想要本機 stdio 伺服器（憑證來自 CLI profile，無需設定 URL）？CLI 內建同一套工具註冊表：[`imbrace mcp`](/cli/commands/#mcp-server)。
+你可以隨時在助理的設定中移除連接器。
+
+### 隱私與支援
+
+請閱讀[隱私權政策](https://www.imbrace.co/privacy-policy/)。如需協助，請在 [GitHub](https://github.com/imbrace-co/imbrace-agent-toolkit/issues) 上提交 issue；issue 是公開的，請勿包含私人資料。
+
+正在打造自己的整合，或使用其他 iMBrace 環境？請參閱[從開發工具連接](/mcp/developers/)。

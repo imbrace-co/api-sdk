@@ -24,7 +24,7 @@ iMBrace 建置指南就是本課程的[建置得好](/zh-tw/learn/build-it-well/
 
 ## 事實從哪裡來
 
-這份指南只談方法：如何把設計與建置做好。它從不複製 SDK、CLI 或 MCP 的事實，因為複製來的事實會過時。它會告訴你的工具即時抓取 [https://engineer.imbrace.co/llms.txt](https://engineer.imbrace.co/llms.txt)，並讀取它指向的那一頁。把你的工具連接到測試組織的方式也一樣：見 [MCP 指南](https://engineer.imbrace.co/zh-tw/mcp/overview/)。
+這份指南只談方法：如何把設計與建置做好。它從不複製 SDK、CLI 或 MCP 的事實，因為複製來的事實會過時。它會告訴你的工具即時抓取 [https://engineer.imbrace.co/llms.txt](https://engineer.imbrace.co/llms.txt)，並讀取它指向的那一頁。把你的工具連接到測試組織的方式也一樣：見 [MCP 指南](https://engineer.imbrace.co/zh-tw/mcp/developers/)。
 
 ## 下載
 

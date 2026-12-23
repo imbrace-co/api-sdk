@@ -98,7 +98,7 @@ description: 逐个区域走一遍某个实际运行的 iMBrace 组织的侧边�
 实际联系到智能体的各种方式——一个 Web Widget（状态为已启用，并允许上传文件），以及可以添加
 LINE、Facebook、Instagram、微信和 WhatsApp 的选项。它的“MCP”标签页则是 AI 编程工具用来连接、直接
 查看并在某个组织上构建所需的地址和密钥——完整指南见
-[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/zh-cn/mcp/overview/)。先展示
+[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/zh-cn/mcp/developers/)。先展示
 “渠道设定”，也就是客户自己的客户已经在用的这些应用，MCP 则留给懂技术的听众看。
 
 ![连接模块的渠道设定标签页，列出网页小部件和各消息渠道](../../../../../assets/learn/zh-cn/platform-tour/actions-connectiq.jpg)

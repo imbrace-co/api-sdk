@@ -21,7 +21,7 @@ iMBrace 构建指南就是本课程的[构建得好](/learn/build-it-well/)各�
 
 ## 事实从哪里来
 
-这份指南只讲方法：如何把设计与构建做好。它从不复制 SDK、CLI 或 MCP 的事实，因为复制来的事实会过时。它会告诉你的工具实时抓取 [https://engineer.imbrace.co/llms.txt](https://engineer.imbrace.co/llms.txt)，并读取它指向的那一页。把你的工具连接到测试组织的方式也一样：见 [MCP 指南](https://engineer.imbrace.co/zh-cn/mcp/overview/)。
+这份指南只讲方法：如何把设计与构建做好。它从不复制 SDK、CLI 或 MCP 的事实，因为复制来的事实会过时。它会告诉你的工具实时抓取 [https://engineer.imbrace.co/llms.txt](https://engineer.imbrace.co/llms.txt)，并读取它指向的那一页。把你的工具连接到测试组织的方式也一样：见 [MCP 指南](https://engineer.imbrace.co/zh-cn/mcp/developers/)。
 
 ## 下载
 

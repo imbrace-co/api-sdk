@@ -43,7 +43,7 @@ install or run. You give your tool the server's address and your key, and it the
 what that key's role allows and no more - and, until you add write access, only the reading
 side of it (see below).
 
-The per-tool steps are on the [MCP page](https://engineer.imbrace.co/mcp/overview/). Follow
+The per-tool steps are on the [MCP page](https://engineer.imbrace.co/mcp/developers/). Follow
 them there rather than from a copy, because the address and the flags are the site's to
 change. If you would rather run a local server, the [CLI](https://engineer.imbrace.co/cli/overview/)
 can do that too.

@@ -224,7 +224,7 @@ verified_on: '2026-09-30'
 | 你可以做什么 | 在哪里查看 |
 |---|---|
 | 使用官方的 TypeScript 或 Python SDK 针对 iMBrace 进行开发 | https://engineer.imbrace.co/zh-cn/sdk/installation |
-| 用一个 URL 和一个密钥，把 AI 编程工具连接到一个正式运行的组织——在你逐项开启写入权限之前，始终是只读的 | https://engineer.imbrace.co/zh-cn/mcp/overview |
+| 用一个 URL 和一个密钥，把 AI 编程工具连接到一个正式运行的组织——在你逐项开启写入权限之前，始终是只读的 | https://engineer.imbrace.co/zh-cn/mcp/developers |
 | 把平台自身的结构地图交给你的编程工具，让它第一次就能写出正确的代码，而不是去猜方法名 | https://engineer.imbrace.co/llms.txt |
 | 从终端管理数据表、智能体、工作流程和文档提取任务 | https://engineer.imbrace.co/zh-cn/cli/overview |
 
@@ -319,7 +319,7 @@ verified_on: 2026-09-29
 你开通写入权限之前，它只能看到其中的读取部分（见下文）。
 
 针对各工具的具体步骤见
-[MCP 页面](https://engineer.imbrace.co/zh-cn/mcp/overview/)。请照着那边操作，而不是照抄
+[MCP 页面](https://engineer.imbrace.co/zh-cn/mcp/developers/)。请照着那边操作，而不是照抄
 一份副本，因为地址和参数由网站自行更改。如果你更想运行本地服务器，
 [CLI](https://engineer.imbrace.co/zh-cn/cli/overview/) 也能做到。
 
@@ -400,7 +400,7 @@ verified_on: 2026-09-30
 ## 你需要什么
 
 - 一个测试组织和一个 API 密钥。如果你还没有，[API 密钥指南](https://engineer.imbrace.co/zh-cn/guides/api-key/)说明了如何从仪表板生成一个。这里请使用测试组织的密钥——绝不使用生产环境的密钥。
-- 一个通过 MCP 连接到该组织的 AI 编程工具，这样它就能直接看到你的数据表和工作流程，而不用猜测。本页不指定具体工具；任何能保持 MCP 连接并读取文本文件的编程助手都可以。[MCP 指南](https://engineer.imbrace.co/zh-cn/mcp/overview/)有你所用工具的具体连接步骤——请先完成这一步，再开始下面的第 1 步。如果你的部署未启用 MCP，[设置你的编程工具](set-up-your-coding-tool.md)展示了 SDK 的路径。
+- 一个通过 MCP 连接到该组织的 AI 编程工具，这样它就能直接看到你的数据表和工作流程，而不用猜测。本页不指定具体工具；任何能保持 MCP 连接并读取文本文件的编程助手都可以。[MCP 指南](https://engineer.imbrace.co/zh-cn/mcp/developers/)有你所用工具的具体连接步骤——请先完成这一步，再开始下面的第 1 步。如果你的部署未启用 MCP，[设置你的编程工具](set-up-your-coding-tool.md)展示了 SDK 的路径。
 - 如果你的工具更倾向于编写真正的 SDK 代码，而不是直接调用平台，请安装你所用语言的 SDK：
 
   ```bash
@@ -969,12 +969,12 @@ iMBrace 上的每一个用例，不论外观差异有多大，都是用同样的
 
 MCP 连接让 AI 编程工具能够直接查看并更改一个组织，而不是靠别人转述来了解它。它是用来构建的：把编程工具指向它，给出一个地址和一个密钥，它就能在写下任何一行代码之前，列出已经存在哪些数据表和工作流程。
 
-在侧边栏中，它位于“行动模块”下的“连接模块”，在**MCP**标签页，点开后就是你原本会直接去读的那份指南：[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/zh-cn/mcp/overview/)。[设置你的编程工具](set-up-your-coding-tool.md) 一步步演示了如何用这种方式把编程工具连接到测试组织。
+在侧边栏中，它位于“行动模块”下的“连接模块”，在**MCP**标签页，点开后就是你原本会直接去读的那份指南：[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/zh-cn/mcp/developers/)。[设置你的编程工具](set-up-your-coding-tool.md) 一步步演示了如何用这种方式把编程工具连接到测试组织。
 
 画面：连接模块的MCP标签页，打开MCP连接指南
 *连接模块的MCP标签页，打开MCP连接指南*
 
-用代码实现：[MCP 服务器指南](https://engineer.imbrace.co/zh-cn/mcp/overview/)。
+用代码实现：[MCP 服务器指南](https://engineer.imbrace.co/zh-cn/mcp/developers/)。
 
 ### 安装模块
 

@@ -486,7 +486,7 @@ imbrace workflow run-detail <runId> [--json]
 
 ## MCP Server
 
-> `@imbrace/cli` `v0.8.0`+. Đừng nhầm với `imbrace workflow mcp ...` ở trên — nhóm lệnh đó quản lý tài nguyên MCP-server của chính workflow engine. Muốn không phải cài gì? Gateway host sẵn cùng bộ tool này qua HTTP — xem [MCP Server](/mcp/overview/).
+> `@imbrace/cli` `v0.8.0`+. Đừng nhầm với `imbrace workflow mcp ...` ở trên — nhóm lệnh đó quản lý tài nguyên MCP-server của chính workflow engine. Muốn không phải cài gì? Gateway host sẵn cùng bộ tool này qua HTTP — xem [MCP Server](/mcp/developers/).
 
 `imbrace mcp` chạy một server [Model Context Protocol](https://modelcontextprotocol.io) qua **stdio**, mở API Imbrace thành tool cho AI agent (Claude Code, Claude Desktop, Cursor, …). Phần lớn tool được sinh từ cùng bộ spec OpenAPI `agent-tools` với bề mặt [`client.api`](/sdk/overview/#the-full-api-surface--clientapi-typescript) của SDK (272 operation trên 5 service, với `@imbrace/sdk` 1.10.1); CLI bổ sung 16 tool `aiAgent` viết tay (agent, chat, guardrail, provider, A2A), tổng cộng 288 tool. Tool được đặt tên dạng `<service>_<operationId>`, ví dụ `dataBoard_listBoards`, `workflow_listFlows`, `aiAgent_listAgents`, và mô tả của mỗi tool cho biết tool đó chỉ đọc, ghi hay xóa dữ liệu.
 

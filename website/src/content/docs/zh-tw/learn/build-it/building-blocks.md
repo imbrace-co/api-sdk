@@ -87,12 +87,12 @@ iMBrace 上的每一個使用案例，不論看起來有多不一樣，都是用
 
 MCP 連線讓一個 AI 程式碼工具能直接看到並變更一個組織，而不是靠別人轉述才知道。它的用途是建置：用一個位址與一把金鑰把程式碼工具指向組織，它就能在寫下任何一行內容之前，先列出組織裡已經有哪些數據表與工作流。
 
-在側邊欄中，這位於<strong>行動模組 > 連接模組</strong>之下的<strong>MCP</strong>分頁，而且它開啟的正是你原本會直接去讀的那份指南：[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/zh-tw/mcp/overview/)。[設定你的程式碼工具](/learn/build-it/set-up-your-coding-tool/)會一步步示範如何用這種方式，把程式碼工具連接到一個測試組織。
+在側邊欄中，這位於<strong>行動模組 > 連接模組</strong>之下的<strong>MCP</strong>分頁，而且它開啟的正是你原本會直接去讀的那份指南：[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/zh-tw/mcp/developers/)。[設定你的程式碼工具](/learn/build-it/set-up-your-coding-tool/)會一步步示範如何用這種方式，把程式碼工具連接到一個測試組織。
 
 ![連接模組的 MCP 分頁，開啟 MCP 連線指南](../../../../../assets/learn/zh-tw/building-blocks/mcp.jpg)
 <span class="imb-legend">連接模組的 MCP 分頁，開啟 MCP 連線指南</span>
 
-用程式碼實作：[MCP 伺服器指南](https://engineer.imbrace.co/zh-tw/mcp/overview/)。
+用程式碼實作：[MCP 伺服器指南](https://engineer.imbrace.co/zh-tw/mcp/developers/)。
 
 ### 安裝模組
 

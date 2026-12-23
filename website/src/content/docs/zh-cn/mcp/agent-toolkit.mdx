@@ -5,7 +5,7 @@ description: iMBrace 面向 AI 代理的官方插件 — iMBrace 插件用于在
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-**iMBrace Agent Toolkit** 是 iMBrace 面向 AI 代理的官方插件集。每个插件都会把你的代理连接到 iMBrace Cloud 上托管的 [iMBrace MCP 服务器](/mcp/overview/)（使用你自己的 iMBrace 账号登录），并附带教代理如何使用它的技能。
+**iMBrace Agent Toolkit** 是 iMBrace 面向 AI 代理的官方插件集。每个插件都会把你的代理连接到 iMBrace Cloud 上托管的 [iMBrace MCP 服务器](/mcp/developers/)（使用你自己的 iMBrace 账号登录），并附带教代理如何使用它的技能。
 
 源码与问题反馈：[github.com/imbrace-co/imbrace-agent-toolkit](https://github.com/imbrace-co/imbrace-agent-toolkit)（MIT）。
 
@@ -248,7 +248,7 @@ TRAE 会提示该服务器需要登录：在浏览器中登录 iMBrace，选择�
 
 使用 Claude 插件目录中的 [iMBrace 插件](#install-the-imbrace-plugin)。对于 iMBrace Cloud 以外的网关，请添加[自定义连接器](#custom-connector)。
 
-使用 API Key 时（仅限 Claude Desktop），请在 `claude_desktop_config.json` 中通过 `mcp-remote` 桥接，详见 [MCP 服务器](/mcp/overview/)。
+使用 API Key 时（仅限 Claude Desktop），请在 `claude_desktop_config.json` 中通过 `mcp-remote` 桥接，详见 [MCP 服务器](/mcp/developers/)。
 
 </TabItem>
 <TabItem label="仅支持 stdio 的客户端">
@@ -310,7 +310,7 @@ claude mcp add --transport http imbrace-onprem https://<your gateway>/mcp
 iMBrace Cloud 和 sandbox 支持 OAuth 登录。本地部署的网关可能尚未支持；此时请在命令中加上 `--header "Authorization: Bearer $IMBRACE_ONPREM_API_KEY"`，并使用 [API Key](#api-key-instead)。检查网关的方法：启用 OAuth 时，`GET <gateway>/.well-known/oauth-protected-resource/mcp` 返回 JSON，未启用时返回 404。
 </Aside>
 
-在 URL 中加上 `?services=` 或 `?tags=` 可以缩小列出和可调用的工具范围（参见 [MCP 服务器](/mcp/overview/#read-only-by-default)）；这只是筛选，不是访问控制。
+在 URL 中加上 `?services=` 或 `?tags=` 可以缩小列出和可调用的工具范围（参见 [MCP 服务器](/mcp/developers/#read-only-by-default)）；这只是筛选，不是访问控制。
 
 ## 故障排查
 

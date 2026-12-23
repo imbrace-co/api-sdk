@@ -44,7 +44,7 @@ verified_on: 2026-09-29
 你开通写入权限之前，它只能看到其中的读取部分（见下文）。
 
 针对各工具的具体步骤见
-[MCP 页面](https://engineer.imbrace.co/zh-cn/mcp/overview/)。请照着那边操作，而不是照抄
+[MCP 页面](https://engineer.imbrace.co/zh-cn/mcp/developers/)。请照着那边操作，而不是照抄
 一份副本，因为地址和参数由网站自行更改。如果你更想运行本地服务器，
 [CLI](https://engineer.imbrace.co/zh-cn/cli/overview/) 也能做到。
 

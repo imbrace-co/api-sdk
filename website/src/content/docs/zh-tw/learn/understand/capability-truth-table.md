@@ -71,6 +71,6 @@ description: 逐項列出 iMBrace 現在能做的事，並附上頁面或畫面�
 | 你可以做什麼 | 在哪裡查看 |
 |---|---|
 | 使用官方 SDK（TypeScript 或 Python）針對 iMBrace 進行開發 | https://engineer.imbrace.co/zh-tw/sdk/installation |
-| 透過一組網址與一把金鑰，將 AI 程式開發工具連接到正式運作中的組織——預設為唯讀，直到你逐一開啟寫入權限為止 | https://engineer.imbrace.co/zh-tw/mcp/overview |
+| 透過一組網址與一把金鑰，將 AI 程式開發工具連接到正式運作中的組織——預設為唯讀，直到你逐一開啟寫入權限為止 | https://engineer.imbrace.co/zh-tw/mcp/developers |
 | 讓你的程式開發工具取得平台自身的架構地圖，使它第一次就能寫出正確的程式碼，而不必猜測方法名稱 | https://engineer.imbrace.co/llms.txt |
 | 從終端機管理數據表、代理人、工作流與文件擷取工作 | https://engineer.imbrace.co/zh-tw/cli/overview |

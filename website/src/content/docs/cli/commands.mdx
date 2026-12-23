@@ -486,7 +486,7 @@ imbrace workflow run-detail <runId> [--json]
 
 ## MCP Server
 
-> `@imbrace/cli` `v0.8.0`+. Not to be confused with `imbrace workflow mcp ...` above, which manages the workflow engine's own MCP-server resources. Prefer zero install? The gateway hosts the same tools over HTTP — see [MCP Server](/mcp/overview/).
+> `@imbrace/cli` `v0.8.0`+. Not to be confused with `imbrace workflow mcp ...` above, which manages the workflow engine's own MCP-server resources. Prefer zero install? The gateway hosts the same tools over HTTP — see [MCP Server](/mcp/developers/).
 
 `imbrace mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io) server over **stdio**, exposing the Imbrace API as tools for AI agents (Claude Code, Claude Desktop, Cursor, …). Most tools are generated from the same `agent-tools` OpenAPI specs as the SDK's [`client.api`](/sdk/overview/#the-full-api-surface--clientapi-typescript) surface (272 operations across 5 services, with `@imbrace/sdk` 1.10.1); the CLI adds 16 hand-written `aiAgent` tools (agents, chat, guardrails, providers, A2A), for 288 in total. Tools are named `<service>_<operationId>`, e.g. `dataBoard_listBoards`, `workflow_listFlows`, `aiAgent_listAgents`, and each description says whether the tool is read-only, writes or deletes data.
 

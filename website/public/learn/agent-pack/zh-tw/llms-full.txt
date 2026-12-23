@@ -224,7 +224,7 @@ verified_on: '2026-09-30'
 | 你可以做什麼 | 在哪裡查看 |
 |---|---|
 | 使用官方 SDK（TypeScript 或 Python）針對 iMBrace 進行開發 | https://engineer.imbrace.co/zh-tw/sdk/installation |
-| 透過一組網址與一把金鑰，將 AI 程式開發工具連接到正式運作中的組織——預設為唯讀，直到你逐一開啟寫入權限為止 | https://engineer.imbrace.co/zh-tw/mcp/overview |
+| 透過一組網址與一把金鑰，將 AI 程式開發工具連接到正式運作中的組織——預設為唯讀，直到你逐一開啟寫入權限為止 | https://engineer.imbrace.co/zh-tw/mcp/developers |
 | 讓你的程式開發工具取得平台自身的架構地圖，使它第一次就能寫出正確的程式碼，而不必猜測方法名稱 | https://engineer.imbrace.co/llms.txt |
 | 從終端機管理數據表、代理人、工作流與文件擷取工作 | https://engineer.imbrace.co/zh-tw/cli/overview |
 
@@ -309,7 +309,7 @@ verified_on: 2026-09-29
 
 平台的閘道搭載了一個 Model Context Protocol（MCP）伺服器，因此不需要安裝或執行任何東西。你只要把伺服器位址與金鑰交給你的工具，它就能看到該金鑰所屬角色允許的範圍，不多也不少——而且在你加入寫入權限之前，只能看到其中可讀的部分（詳見下文）。
 
-各工具個別的設定步驟都在 [MCP 頁面](https://engineer.imbrace.co/zh-tw/mcp/overview/)上。請直接照那裡的步驟做，而不要用複製下來的版本，因為位址與旗標由該網站決定，隨時可能變動。如果你比較想執行本機伺服器，[CLI](https://engineer.imbrace.co/zh-tw/cli/overview/)也做得到。
+各工具個別的設定步驟都在 [MCP 頁面](https://engineer.imbrace.co/zh-tw/mcp/developers/)上。請直接照那裡的步驟做，而不要用複製下來的版本，因為位址與旗標由該網站決定，隨時可能變動。如果你比較想執行本機伺服器，[CLI](https://engineer.imbrace.co/zh-tw/cli/overview/)也做得到。
 
 這個連線涵蓋的範圍：
 
@@ -375,7 +375,7 @@ verified_on: 2026-09-30
 ## 你需要準備的東西
 
 - 一個測試組織和一組 API 金鑰。如果你還沒有，[API 金鑰指南](https://engineer.imbrace.co/zh-tw/guides/api-key/) 說明了如何從儀表板產生金鑰。這裡請使用測試組織的金鑰——絕不要使用正式環境的金鑰。
-- 一個透過 MCP 連接到該組織的 AI 程式碼工具，讓它能直接看到你的數據表和工作流，而不是用猜的。這一頁不指定特定工具；任何能建立 MCP 連線、又能讀取文字檔的程式碼助理都適用。[MCP 指南](https://engineer.imbrace.co/zh-tw/mcp/overview/) 有你所用工具的確切連線步驟——請先完成連線，再開始下面的步驟 1。如果你的安裝環境未啟用 MCP，[設定你的程式碼工具](set-up-your-coding-tool.md) 說明了改用 SDK 的做法。
+- 一個透過 MCP 連接到該組織的 AI 程式碼工具，讓它能直接看到你的數據表和工作流，而不是用猜的。這一頁不指定特定工具；任何能建立 MCP 連線、又能讀取文字檔的程式碼助理都適用。[MCP 指南](https://engineer.imbrace.co/zh-tw/mcp/developers/) 有你所用工具的確切連線步驟——請先完成連線，再開始下面的步驟 1。如果你的安裝環境未啟用 MCP，[設定你的程式碼工具](set-up-your-coding-tool.md) 說明了改用 SDK 的做法。
 - 如果你的工具偏好直接寫 SDK 程式碼，而不是直接呼叫平台，請安裝你所用語言的 SDK：
 
   ```bash
@@ -914,12 +914,12 @@ iMBrace 上的每一個使用案例，不論看起來有多不一樣，都是用
 
 MCP 連線讓一個 AI 程式碼工具能直接看到並變更一個組織，而不是靠別人轉述才知道。它的用途是建置：用一個位址與一把金鑰把程式碼工具指向組織，它就能在寫下任何一行內容之前，先列出組織裡已經有哪些數據表與工作流。
 
-在側邊欄中，這位於**行動模組 > 連接模組**之下的**MCP**分頁，而且它開啟的正是你原本會直接去讀的那份指南：[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/zh-tw/mcp/overview/)。[設定你的程式碼工具](set-up-your-coding-tool.md)會一步步示範如何用這種方式，把程式碼工具連接到一個測試組織。
+在側邊欄中，這位於**行動模組 > 連接模組**之下的**MCP**分頁，而且它開啟的正是你原本會直接去讀的那份指南：[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/zh-tw/mcp/developers/)。[設定你的程式碼工具](set-up-your-coding-tool.md)會一步步示範如何用這種方式，把程式碼工具連接到一個測試組織。
 
 畫面：連接模組的 MCP 分頁，開啟 MCP 連線指南
 *連接模組的 MCP 分頁，開啟 MCP 連線指南*
 
-用程式碼實作：[MCP 伺服器指南](https://engineer.imbrace.co/zh-tw/mcp/overview/)。
+用程式碼實作：[MCP 伺服器指南](https://engineer.imbrace.co/zh-tw/mcp/developers/)。
 
 ### 安裝模組
 

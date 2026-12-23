@@ -74,6 +74,6 @@ available generally. Edition and pricing questions go to your iMBrace contact.
 | What you can do | Where to see it |
 |---|---|
 | Build against iMBrace with an official SDK in TypeScript or Python | https://engineer.imbrace.co/sdk/installation |
-| Connect an AI coding tool to a live organisation over one URL and one key - read-only until you turn on write access, one permission at a time | https://engineer.imbrace.co/mcp/overview |
+| Connect an AI coding tool to a live organisation over one URL and one key - read-only until you turn on write access, one permission at a time | https://engineer.imbrace.co/mcp/developers |
 | Hand your coding tool the platform's own map of itself, so it writes correct code on the first try instead of guessing a method name | https://engineer.imbrace.co/llms.txt |
 | Manage boards, agents, workflows, and document-extraction jobs from the terminal | https://engineer.imbrace.co/cli/overview |

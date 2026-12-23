@@ -1,0 +1,165 @@
+---
+title: Connect from developer tools
+description: Give your AI agent access to the Imbrace API — one URL, one API key, nothing to install.
+---
+
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+
+Connect your AI tool — Claude Code, Cursor, Codex, Claude Desktop, … — to Imbrace, and it can work with your Imbrace data directly: list CRM boards, read conversations, check workflow runs, and more.
+
+<Aside type="tip">
+Prefer a plugin? The [Agent Toolkit](/mcp/agent-toolkit/) adds this server for you, with OAuth sign-in: the **iMBrace** plugin (in the Claude directory for claude.ai, Claude Desktop, Cowork and Claude Code) to work with your data, or **iMBrace Developer** (Claude Code) to also learn the SDK, CLI and vibe code. For another gateway with OAuth (for example sandbox), add a [custom connector](/mcp/agent-toolkit/#custom-connector) on claude.ai, with no API key.
+</Aside>
+
+You only need two things:
+
+- **One URL** — the Imbrace gateway hosts a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp`. Nothing to install or run yourself.
+- **One API key** — sent as a Bearer token. The agent sees exactly what the key's organization allows, nothing more.
+
+Clients that support MCP OAuth can skip the key on a gateway with OAuth sign-in (production and sandbox today): you sign in in the browser and pick the organization and access instead. See [Agent Toolkit → Connect the MCP server](/mcp/agent-toolkit/#connect-the-mcp-server). This page uses API keys, which work on every gateway, including on-premise.
+
+### Step 1 — Get an API key
+
+Generate an external token in the Imbrace Dashboard under **GovernCore → Generate External Token** (see [Getting an API Key](/guides/api-key/)). It looks like `api_...` and works only on the environment that issued it.
+
+### Step 2 — Connect your tool
+
+Pick your tool below and paste the config. The examples use the **sandbox** gateway — replace the host with your environment's gateway.
+
+<Tabs>
+<TabItem label="Claude Code">
+
+One command:
+
+```bash
+claude mcp add --transport http imbrace "https://app-gateway.sandbox.imbrace.co/mcp" \
+  --header "Authorization: Bearer api_xxx..."
+```
+
+</TabItem>
+<TabItem label="Cursor">
+
+Add to `.cursor/mcp.json` in your project — or `~/.cursor/mcp.json` to enable it everywhere:
+
+```json
+{
+  "mcpServers": {
+    "imbrace": {
+      "url": "https://app-gateway.sandbox.imbrace.co/mcp",
+      "headers": { "Authorization": "Bearer api_xxx..." }
+    }
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Codex CLI">
+
+Add to `~/.codex/config.toml` (recent Codex versions with HTTP MCP support), with the key in the `IMBRACE_API_KEY` environment variable:
+
+```toml
+[mcp_servers.imbrace]
+url = "https://app-gateway.sandbox.imbrace.co/mcp"
+bearer_token_env_var = "IMBRACE_API_KEY"
+```
+
+On an older Codex without HTTP support, bridge through `mcp-remote` instead:
+
+```toml
+[mcp_servers.imbrace]
+command = "npx"
+args = ["-y", "mcp-remote", "https://app-gateway.sandbox.imbrace.co/mcp", "--header", "Authorization: Bearer api_xxx..."]
+```
+
+</TabItem>
+<TabItem label="Claude Desktop">
+
+On a gateway with OAuth (production, sandbox) you need no key and no config file: add a [custom connector](/mcp/agent-toolkit/#custom-connector) instead. With an API key:
+
+Claude Desktop launches local servers, so bridge the URL with `mcp-remote`. In **Settings → Developer → Edit Config**, add to `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "imbrace": {
+      "command": "npx",
+      "args": [
+        "-y", "mcp-remote",
+        "https://app-gateway.sandbox.imbrace.co/mcp",
+        "--header", "Authorization: Bearer api_xxx..."
+      ]
+    }
+  }
+}
+```
+
+</TabItem>
+<TabItem label="Other clients">
+
+Any MCP client that accepts a URL plus headers uses the standard form:
+
+```json
+{
+  "mcpServers": {
+    "imbrace": {
+      "url": "https://app-gateway.sandbox.imbrace.co/mcp",
+      "headers": { "Authorization": "Bearer api_xxx..." }
+    }
+  }
+}
+```
+
+If a client only supports local (stdio) servers, bridge with:
+
+```bash
+npx -y mcp-remote "https://app-gateway.sandbox.imbrace.co/mcp" \
+  --header "Authorization: Bearer api_xxx..."
+```
+
+</TabItem>
+</Tabs>
+
+### Step 3 — Try it
+
+Ask your agent something like *"List my Imbrace boards"* or *"Show my latest conversations"*. It should reach for tools like `listBoards`, `listConversations`, `listFlows`.
+
+<a id="vibe-code"></a>
+
+### Build an app on iMBrace (vibe code)
+
+Say what you want, for example *"Build a booking page for my spa and deploy it to iMBrace"*. The assistant writes the source files and sends them with the `deployVibeApp` tool; iMBrace builds the app and serves it at `<dashboard host>/<org>/<app>/`. Nothing is installed on your machine. The address is public: anyone with the link can open the app. `getVibeApp`, `getVibeAppLogs` and `deleteVibeApp` check, debug and remove it. Deploying is available on iMBrace Cloud and needs write access.
+
+For a larger project kept on your own machine, developers can use the CLI described in [Vibe coding](/guides/vibe-coding/#build-and-host-an-app-on-imbrace).
+
+### Read-only by default
+
+Out of the box the agent can **look but not touch** — only read tools are exposed. You opt in to more by adding query parameters to the URL you configured:
+
+| Add to the URL | Effect |
+|---|---|
+| `?allowWrite=1` | The agent can also create and update data |
+| `?allowDestructive=1` | The agent can also delete data (includes write) |
+| `?services=dataBoard,workflow` | Narrow: only these services |
+| `?tags=boards,records` | Narrow: only these topics |
+
+Example — data boards only, with write access:
+
+```
+https://app-gateway.sandbox.imbrace.co/mcp?services=dataBoard&allowWrite=1
+```
+
+Services: `dataBoard`, `channel`, `platform`, `marketplace`, `workflow`, `aiAgent`. If the agent calls a tool that isn't enabled, it gets a clear error back — nothing fails silently. `?services=` and `?tags=` only narrow the list; they are not access control. With OAuth sign-in, write and delete come from the access you grant on the consent screen, and `?allowWrite` / `?allowDestructive` are ignored.
+
+Answers are kept short enough for the agent: `listFlows` and `listPieces` return a summary of each item (`getFlow` / `getPiece` give the full definition), and a list too long for one answer comes back as its first items with `_truncated: { returned, total }` — narrow it with the tool's filters or paging.
+
+### How it works
+
+Every tool call is replayed through the gateway's normal API routes with **your** token, so org scoping, permissions, and license checks apply exactly as if you had called the API yourself. The tools are the same curated `agent-tools` operations that power the SDK's [`client.api`](/sdk/overview/#the-full-api-surface--clientapi-typescript) surface. The endpoint is stateless JSON-RPC over HTTP `POST` — no session to manage.
+
+### Not using MCP? Unified OpenAPI
+
+Platforms that consume OpenAPI tool specs instead of MCP (e.g. Open WebUI) can point at `GET /agent-tools/openapi.json` with the same `Authorization` header: every service's agent-tools merged into **one** spec, with the same `?services=` / `?tags=` filters — one tool server instead of one per service. Executors that naively join their base URL with the op path (requesting `/agent-tools/<op-path>`) are accepted too: the gateway strips the prefix and replays the call with your credentials.
+
+### Local alternative — the CLI
+
+Prefer a local stdio server (credentials from a CLI profile, nothing configured with a URL)? The CLI ships the same tool registry: [`imbrace mcp`](/cli/commands/#mcp-server).

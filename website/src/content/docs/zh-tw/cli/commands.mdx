@@ -486,7 +486,7 @@ imbrace workflow run-detail <runId> [--json]
 
 ## MCP Server
 
-> `@imbrace/cli` `v0.8.0`+。請勿與上文的 `imbrace workflow mcp ...` 混淆 — 那組指令管理的是工作流程引擎自身的 MCP-server 資源。想零安裝？閘道透過 HTTP 託管同一套工具 — 請參閱 [MCP Server](/mcp/overview/)。
+> `@imbrace/cli` `v0.8.0`+。請勿與上文的 `imbrace workflow mcp ...` 混淆 — 那組指令管理的是工作流程引擎自身的 MCP-server 資源。想零安裝？閘道透過 HTTP 託管同一套工具 — 請參閱 [MCP Server](/mcp/developers/)。
 
 `imbrace mcp` 透過 **stdio** 執行一個 [Model Context Protocol](https://modelcontextprotocol.io) 伺服器，把 Imbrace API 作為工具提供給 AI agent（Claude Code、Claude Desktop、Cursor 等）。大多數工具與 SDK 的 [`client.api`](/sdk/overview/#the-full-api-surface--clientapi-typescript) 介面出自同一套 `agent-tools` OpenAPI 規格（搭配 `@imbrace/sdk` 1.10.1 時，5 個服務共 272 個操作）；CLI 另外加入 16 個手寫的 `aiAgent` 工具（代理、聊天、護欄、提供者、A2A），總計 288 個。工具的命名格式為 `<service>_<operationId>`，例如 `dataBoard_listBoards`、`workflow_listFlows`、`aiAgent_listAgents`，每個工具的說明都會註明它是唯讀、會寫入資料，還是會刪除資料。
 

@@ -140,14 +140,14 @@ writing a line of anything.
 
 In the sidebar this lives under **Actions > ConnectIQ**, on the **MCP** tab, and it opens
 the very guide you would read directly at
-[engineer.imbrace.co/mcp/overview](https://engineer.imbrace.co/mcp/overview/).
+[engineer.imbrace.co/mcp/developers](https://engineer.imbrace.co/mcp/developers/).
 [Set up your coding tool](/learn/build-it/set-up-your-coding-tool/) walks through connecting a coding tool to a test
 organisation this way, step by step.
 
 ![ConnectIQ MCP tab opening the MCP connection guide](../../../../assets/learn/en/building-blocks/mcp.jpg)
 *ConnectIQ MCP tab opening the MCP connection guide*
 
-Do it in code: [MCP Server guide](https://engineer.imbrace.co/mcp/overview/).
+Do it in code: [MCP Server guide](https://engineer.imbrace.co/mcp/developers/).
 
 ### Installing a module
 
